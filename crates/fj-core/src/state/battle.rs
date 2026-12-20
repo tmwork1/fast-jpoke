@@ -192,6 +192,7 @@ impl Battle {
         Battle {
             seed,
             reseed_count: 0,
+            suppress_berry_consumed: false,
             rng: LazyRandom::Seeded(seed),
             decision_rng: LazyRandom::Seeded(decision_seed(seed)),
             turn: -1,
