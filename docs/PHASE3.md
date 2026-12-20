@@ -79,3 +79,11 @@ ab1={a,ka,sa,na,ya,ra,wa} / ab2={ta,ha,ma}、move_* は {a,ka,sa,ta} / 残り、
 3. `supported/<stream>.json` 追記 + `FJ_FUZZ_N=500 pytest tests/diff -k fuzz` で xfail/divergence なし
    (xfail は未移植到達: `--scenario` か `-F panic-unported` で特定)。必要なら `tests/diff/scenarios/<stream>_*.json` を追加。
 4. `bash scripts/check.sh` (fmt / clippy -D warnings / test / pytest) 通過、commit。報告に: 移植数、common への依頼、engine の疑義。
+
+## 統合後の共通部 (Phase 3 統合で追加)
+- `common.rs`: `def`, `is_rainy`/`is_sunny`, `log_move_failure`/`fail_move`/`fail`, `pyval_i32`, `ranked_stat`, `last_damage_received`,
+  `toggle_move_handlers`, `pp_consumed_slot`, `ability_name_to_copy`, `heal_ratio`, `thaw_attacker`, きのみ (`is_ripen`/`BerryHeal`/
+  `berry_heal_amount`/`himeri_pp_restore_cap`/`himeri_select_move_to_restore`)。いずれも `pub(crate)` (gen_core は `pub fn` をハンドラ扱い)。
+- `ability/common.rs`: 旧 ab1_shared + H-ab2 ta.rs の private ヘルパ (`_apply_type_absorb`, スキン系, `_apply_contact_counter_*`,
+  `_cure_*_on_enable`, `_deactivate_strong_weather`, `_overwrite_ability_on_contact`, `_trigger_emergency_switch`, `_boost_on_move_ko` 等)。
+- `move_attack/common.rs`: `recoil_on_hit`/`drain_on_hit` (ON_HIT 値版), `sucker_punch_can_apply`, `remove_protect`。
