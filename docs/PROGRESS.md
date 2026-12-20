@@ -278,3 +278,38 @@ bash scripts/check.sh
 ### 注意
 - `maturin develop` はリポジトリ直下で実行すること (crates/fj-py で実行すると別名パッケージ fj-py が入り、古い `_native` が残る)。
 - 移植済み関数: 1 → 18 (lead 13 + 見本 4 + わるあがき)。
+
+## H-ms2 (move_status na〜wa 行) 完了
+
+### 実施内容
+- `handlers/move_status/{na,ha,ma,ya,ra,wa}.rs` に担当 112 関数を全移植 (champions 93/93, 全 112/112)。`gen_core.py` 再生成。
+- 単体テスト 37 件 (jpoke tests/moves_status を最小化: なまける/ねむる/のみこむ/のろい/ねがいごと/なやみのタネ・なかまづくり・なりきり/
+  ねごと (PP 非消費・ハンドラ off/on の復元)/はらだいこ/はいすいのじん/はねやすめ/ハートスワップ・ひっくりかえす/パワー系/バトンタッチ/
+  ほろびのうた (ぼうおん)/みがわり/まもる系・みちづれ連続/ミラータイプ/メロメロ/マジックルーム・ワンダールーム/みかづきのまい/みをけずる/
+  まねっこ/ゆびをふる/リサイクル/リフレクター・ロックオン 等)。
+- `tests/diff/supported/H-ms2.json`: 依存 (付与する揮発状態・場・状態異常) が全移植済みの 37 技を追加
+  (ランク変化技、なまける/ミルクのみ/みかづきのいのり、ねごと、まねっこ、のみこむ、なかまづくり、ミラータイプ、リサイクル、ふしょくガス、
+  ほおばる、パワー系、ハートスワップ、ひっくりかえす、バトンタッチ 等)。固定シナリオ `scenarios/H-ms2_{status_moves,heal_ability}.json`。
+- 差分: `FJ_FUZZ_N=500 -k fuzz` 1000 件一致 (xfail 0)、slow 含む tests/diff 全 464 件一致。
+- 差分用ビルドは worktree 内で `cargo build --release -p fj-py --features pyo3/extension-module` → `python/fast_jpoke/_native.pyd`
+  にコピーし `PYTHONPATH=python` で実行 (共有 .venv の fast_jpoke を上書きしないため)。
+
+### 未追加 (依存ハンドラ未移植)
+- 揮発状態 (H-vf): まもる/みきり/ニードルガード/ワイドガード/ファストガード/みがわり/やどりぎのタネ/のろい/ほろびのうた/みちづれ/メロメロ/
+  ロックオン/ねをはる/にげられない/はねやすめ/ハロウィン/もりののろい/みずびたし/まほうのこな/ふういん/こんらん (フラフラダンス)/まるくなる。
+- 場・状態異常 (H-it): 天候・地形技、リフレクター/ひかりのかべ/まきびし/ねばねばネット/ねがいごと/みかづきのまい/フェアリーロック/
+  マジックルーム/ワンダールーム、ねむる/ねむりごな (ねむり)/へびにらみ (まひ)。
+- なやみのタネ (ふみん: H-ab1)、ゆびをふる (全技から選ぶ)、なりきり (ごりむちゅう)、へんしん。
+
+### 共通化候補 (指揮者へ)
+- MOVE_FAILED + `HR::stop(false)` (`FailureLogPayload(move, display_reason)`): move_status 全体で多用 (各ファイル private `fail`)。
+- `toggle_move_handlers` (技自身の特定イベントのハンドラを attacker から off/on): ねごと/まねっこ/ゆびをふる (na/ma/ya に重複)。
+- `_ability_name_to_copy` (うつしえ = H-ms1 と共用)、HP 満タン失敗付き 1/2 回復 (じこさいせい等と共用)。
+
+### 契約・engine の疑義
+- `SwitchMem.move_override_types: ArrayVec<Type, 2>` だが jpoke ミラータイプは `list(defender.types)` (追加タイプ込みで最大 5)。
+  3 タイプ以上は `unsupported` を立てて先頭 2 つで代用中 → 容量拡張を依頼。
+
+### jpoke の疑わしい挙動 (再現済み)
+- みをけずる の HP 消費が `reason="self_cost"` / source 無しで `modify_hp(r=-0.5)` (はらだいこ・みがわりは self_cost)。マジックガード等の扱いが異なる可能性。
+- まほうのこな/みずびたし の失敗判定が `name in ("アルセウス", "シルヴァディ")` の完全一致 (別フォルム名は対象外)。
