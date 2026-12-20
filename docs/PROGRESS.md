@@ -278,3 +278,37 @@ bash scripts/check.sh
 ### 注意
 - `maturin develop` はリポジトリ直下で実行すること (crates/fj-py で実行すると別名パッケージ fj-py が入り、古い `_native` が残る)。
 - 移植済み関数: 1 → 18 (lead 13 + 見本 4 + わるあがき)。
+
+## Phase 3 H-ma2: move_attack {na,ha,ma,ya,ra,wa} (ブランチ実装済み・統合待ち)
+
+### 実施内容
+- 担当 171 関数を全て移植 (champions 124 / 全 171、わるあがき は移植済みだった)。単純ラッパ 94 件 (能力変化・状態異常・ひるみ・
+  こんらん・反動・吸収・自己解凍) は jpoke ソースから機械生成、残り 76 件は手書き。`gen_core.py` 再実行 (ported arms 212)。
+- 単体テスト 38 件 (na 8 / ha 12 / ma 7 / ya 1 / ra 4 / wa 2 + 既存)。jpoke `tests/moves_attack/test_move_{na,ha,ma,yarawa}.py` の
+  主要ケースを最小化 (なげつける・ふいうち・はやてがえし・はきだす・みらいよち・ふくろだたき・ミラーコート・みねうち 等)。
+- `tests/diff/supported/H-ma2.json`: 63 技 (依存が自ストリーム + 既存移植分だけで閉じるもの: 能力変化系・威力計算系・反動/吸収・
+  条件失敗系・なげつける/はたきおとす/ポルターガイスト/むしくい/ついばむ 等)。差分シナリオ `scenarios/H-ma2_{items,power}.json`。
+- 差分: 固定 5 本 + ファジング 基本/拡張 各 2,000 件 + slow 400 件 全一致 (xfail 0)。fj-py は共有 .venv を汚さないよう
+  `maturin build` → scratch に展開して `PYTHONPATH` で読み込んで実行。
+
+### 未追記 (依存待ち)
+- 状態異常 (H-it ailment.rs) 待ち: やけど/まひ/どく/こおり付与の追加効果技、フェイタルクロー、ひゃっきやこう、ふぶき 等。
+- 揮発状態 (H-vf) 待ち: ひるみ (ねこだまし・はやてがえし・〜キバ 等)、こんらん、リチャージ、あめまみれ、ブラッドムーン、れんぞくぎり、
+  メテオビーム。場 (H-it field.rs) 待ち: みらいよち・はめつのねがい・ひけん・ちえなみ (まきびし)。
+- はきだす は たくわえる (H-ms2) が無いと常に失敗するだけなので追記済み。
+
+### 共通化候補 (自ファイル内 `pub(super) fn ma2_*` で仮実装)
+- `ma2_recoil` / `ma2_drain` / `ma2_damage_of` (na.rs): `_recoil` / `_drain_hp` の PyVal (ON_HIT 値) 版。common の `_recoil` は `HR<i32>` を返すため ON_HIT から使いにくい。
+- `ma2_thaw` (na.rs): self_thaw 技の ON_TRY_ACTION 解凍 (H-ma1 の かえんぐるま・せいなるほのお 等も同じ)。
+- `ma2_fail` (na.rs): `MOVE_FAILED(FailureLogPayload(move, reason))` + `HR::stop(false)` (全 move_* ストリームで頻出)。
+- `ma2_rainy` / `ma2_sunny` (na.rs): jpoke `Weather.rainy/sunny`。`ma2_last_{physical,special}_damage` (ma.rs): Pokemon の同名プロパティ。
+- `ma2_defender_reserved_move` (ha.rs): `_ふいうち系_can_apply` (じんらい = H-ma1 も使う)。`ma2_weight_ratio_to_power` (ha.rs)。
+- きのみ系 `ma2_is_ripen` / `ma2_berry_heal_amount` / `ma2_himeri_select_move` (na.rs): jpoke `handlers/item.py` の `is_ripen` 等 (H-it と重複)。
+- `_NAGETSUKERU_BERRY_EFFECT_ITEMS` (na.rs): jpoke では はんすう (ability) も参照。
+
+### jpoke 疑義 (再現済み)
+- `apply_ailment_to_defender` 等の追加効果ヘルパは ON_HIT/ON_DAMAGE_HIT の値 (実ダメージ int) を bool に置き換える (後続ハンドラが値を読むと影響)。
+- フェイント: `volatile_manager.remove` 自体のログに加えて VOLATILE_REMOVED(display_reason="フェイント") をもう 1 回出す。
+  `_FAINT_REMOVE_VOLATILES` の "みきり" は揮発状態に存在しない (常に無視される)。
+- はきだす_check_can_use: `count == 0` 判定のため count=None のたくわえるでは失敗しない (はきだす_calc_power は 0 扱い)。
+- フライングプレス: 静的相性表 × `defender.types` で補正 (ON_CALC_DEF_TYPE_MODIFIER の他の特例を通らない)。
