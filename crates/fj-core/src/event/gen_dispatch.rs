@@ -37,6 +37,8 @@ pub fn on_calc_back_tier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: 
 pub fn on_setup_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
         922 => crate::handlers::move_attack::シャドーレイ_disable_defender_ability(b, c, v),
+        1203 => crate::handlers::move_attack::フォトンゲイザー_disable_defender_ability(b, c, v),
+        1322 => crate::handlers::move_attack::メテオドライブ_disable_defender_ability(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -44,18 +46,22 @@ pub fn on_setup_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) 
 pub fn on_teardown_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
         923 => crate::handlers::move_attack::シャドーレイ_restore_defender_ability(b, c, v),
+        1204 => crate::handlers::move_attack::フォトンゲイザー_restore_defender_ability(b, c, v),
+        1323 => crate::handlers::move_attack::メテオドライブ_restore_defender_ability(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_begin_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        1360 => crate::handlers::move_attack::りんしょう_record_use(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_end_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        1154 => crate::handlers::move_attack::はきだす_apply_after(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -170,6 +176,7 @@ pub fn on_modify_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Opt
 
 pub fn on_modify_hit_count(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1208 => crate::handlers::move_attack::ふくろだたき_hit_count(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -189,6 +196,12 @@ pub fn on_try_action(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool
         956 => crate::handlers::move_attack::スチームバースト_thaw_attacker(b, c, v),
         974 => crate::handlers::move_attack::せいなるほのお_thaw_attacker(b, c, v),
         1051 => crate::handlers::move_attack::でんこうそうげき_fail_if_no_electric_type(b, c, v),
+        1129 => crate::handlers::move_attack::ねっさのだいち_thaw_attacker(b, c, v),
+        1131 => crate::handlers::move_attack::ねっとう_thaw_attacker(b, c, v),
+        1148 => crate::handlers::move_attack::ハイドロスチーム_thaw_attacker(b, c, v),
+        1224 => crate::handlers::move_attack::フレアドライブ_thaw_attacker(b, c, v),
+        1330 => crate::handlers::move_attack::もえつきる_thaw_attacker(b, c, v),
+        1331 => crate::handlers::move_attack::もえつきる_fail_if_no_fire_type(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -210,7 +223,11 @@ pub fn on_move_charge(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: boo
         991 => crate::handlers::move_attack::ソーラーブレード_charge(b, c, v),
         1005 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::Dive),
         1068 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::Fly),
+        1160 => crate::handlers::move_attack::はめつのねがい_charge(b, c, v),
         1218 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::FreezeShock),
+        1301 => crate::handlers::move_attack::みらいよち_charge(b, c, v),
+        1324 => crate::handlers::move_attack::メテオビーム_boost_spa(b, c, v),
+        1325 => crate::handlers::move_attack::メテオビーム_charge(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -229,11 +246,23 @@ pub fn on_try_move_1(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool
         1046 => crate::handlers::move_attack::であいがしら_check_first_turn(b, c, v),
         1047 => crate::handlers::move_attack::デカハンマー_apply_reuse_block(b, c, v),
         1063 => crate::handlers::move_attack::とっておき_check_used_all_moves(b, c, v),
+        1105 => crate::handlers::move_attack::なげつける_check_item(b, c, v),
+        1122 => crate::handlers::move_attack::ねこだまし_check_first_turn(b, c, v),
         1124 => crate::handlers::move_status::ねごと_check_sleep(b, c, v),
         1136 => crate::handlers::move_status::ねむる_check(b, c, v),
         1142 => crate::handlers::move_status::のみこむ_check_can_use(b, c, v),
         1146 => crate::handlers::move_status::はいすいのじん_can_apply(b, c, v),
+        1153 => crate::handlers::move_attack::はきだす_check_can_use(b, c, v),
+        1161 => crate::handlers::move_attack::はめつのねがい_fail_check(b, c, v),
+        1163 => crate::handlers::move_attack::はやてがえし_try_move(b, c, v),
+        1196 => crate::handlers::move_attack::ふいうち_try_move(b, c, v),
+        1232 => crate::handlers::move_attack::ブラッドムーン_apply_reuse_block(b, c, v),
+        1237 => crate::handlers::move_attack::プレゼント_roll_outcome(b, c, v),
+        1250 => crate::handlers::move_attack::ほうふく_check_can_use(b, c, v),
         1252 => crate::handlers::move_status::ほおばる_check_has_berry(b, c, v),
+        1302 => crate::handlers::move_attack::みらいよち_fail_check(b, c, v),
+        1303 => crate::handlers::move_attack::ミラーコート_check_can_use(b, c, v),
+        1320 => crate::handlers::move_attack::メタルバースト_check_can_use(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -262,8 +291,10 @@ pub fn on_before_apply_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, 
         1165 => crate::handlers::move_status::はらだいこ_can_apply(b, c, v),
         1168 => crate::handlers::move_status::ハロウィン_can_apply(b, c, v),
         1174 => crate::handlers::move_status::バトンタッチ_check(b, c, v),
+        1238 => crate::handlers::move_attack::プレゼント_check_heal_full(b, c, v),
         1245 => crate::handlers::move_status::へんしん_can_apply(b, c, v),
         1262 => crate::handlers::move_status::ほろびのうた_can_apply(b, c, v),
+        1271 => crate::handlers::move_attack::ポルターガイスト_check_item(b, c, v),
         1277 => crate::handlers::move_status::まねっこ_can_use(b, c, v),
         1280 => crate::handlers::move_status::まほうのこな_can_apply(b, c, v),
         1285 => crate::handlers::move_status::みかづきのまい_can_apply(b, c, v),
@@ -390,6 +421,7 @@ pub fn on_status_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
 pub fn on_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     match key.0 {
         661 => crate::handlers::move_attack::わるあがき_self_damage(b, c, v),
+        668 => crate::handlers::move_attack::Vジェネレート_lower_attacker_def_spd_spe(b, c, v),
         673 => crate::handlers::move_attack::アイアンローラー_clear_terrain_on_zero_damage(b, c, v),
         674 => crate::handlers::move_attack::アイススピナー_clear_terrain_on_zero_damage_hit(b, c, v),
         676 => crate::handlers::move_attack::アイスハンマー_lower_attacker_spe(b, c, v),
@@ -444,6 +476,33 @@ pub fn on_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> H
         1062 => crate::handlers::move_attack::とっしん_recoil(b, c, v),
         1092 => crate::handlers::move_attack::ドレインキッス_drain(b, c, v),
         1093 => crate::handlers::move_attack::ドレインパンチ_drain(b, c, v),
+        1106 => crate::handlers::move_attack::なげつける_apply_item_effect(b, c, v),
+        1107 => crate::handlers::move_attack::なげつける_consume_item__ON_HIT(b, c, v),
+        1116 => crate::handlers::move_attack::ニトロチャージ_boost_attacker_spe(b, c, v),
+        1151 => crate::handlers::move_attack::はがねのつばさ_boost_attacker_def(b, c, v),
+        1162 => crate::handlers::move_attack::はめつのひかり_recoil(b, c, v),
+        1172 => crate::handlers::move_attack::ばかぢから_lower_attacker_atk_def(b, c, v),
+        1177 => crate::handlers::move_attack::バリアーラッシュ_boost_attacker_def(b, c, v),
+        1180 => crate::handlers::move_attack::パラボラチャージ_drain(b, c, v),
+        1185 => crate::handlers::move_attack::ひけんちえなみ_set_spikes(b, c, v),
+        1200 => crate::handlers::move_attack::フェイント_remove_protect(b, c, v),
+        1222 => crate::handlers::move_attack::フルールカノン_sharply_lower_attacker_spa(b, c, v),
+        1223 => crate::handlers::move_attack::フレアソング_boost_attacker_spa(b, c, v),
+        1225 => crate::handlers::move_attack::フレアドライブ_recoil(b, c, v),
+        1231 => crate::handlers::move_attack::ぶちかまし_lower_attacker_def_spd(b, c, v),
+        1236 => crate::handlers::move_attack::ブレイブバード_recoil(b, c, v),
+        1248 => crate::handlers::move_attack::ホイールスピン_sharply_lower_attacker_spe(b, c, v),
+        1260 => crate::handlers::move_attack::ほのおのまい_boost_attacker_spa(b, c, v),
+        1267 => crate::handlers::move_attack::ボルテッカー_recoil(b, c, v),
+        1314 => crate::handlers::move_attack::むねんのつるぎ_drain(b, c, v),
+        1317 => crate::handlers::move_attack::メガドレイン_drain(b, c, v),
+        1319 => crate::handlers::move_attack::メタルクロー_boost_attacker_atk(b, c, v),
+        1335 => crate::handlers::move_attack::もろはのずつき_recoil(b, c, v),
+        1345 => crate::handlers::move_attack::ゆめくい_drain(b, c, v),
+        1355 => crate::handlers::move_attack::りゅうせいぐん_sharply_lower_attacker_spa(b, c, v),
+        1361 => crate::handlers::move_attack::リーフストーム_sharply_lower_attacker_spa(b, c, v),
+        1364 => crate::handlers::move_attack::レイジングブル_break_screens(b, c, v),
+        1378 => crate::handlers::move_attack::ワイルドボルト_recoil(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -453,6 +512,7 @@ pub fn on_pay_hp(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> H
         938 => crate::handlers::move_attack::じばく_pay_hp(b, c, v),
         1004 => crate::handlers::move_attack::だいばくはつ_pay_hp(b, c, v),
         1034 => crate::handlers::move_attack::てっていこうせん_pay_hp(b, c, v),
+        1290 => crate::handlers::move_attack::ミストバースト_pay_hp(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -465,6 +525,13 @@ pub fn on_modify_move_damage(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
         813 => crate::handlers::move_attack::がむしゃら_modify_damage(b, c, v),
         947 => crate::handlers::move_attack::ohko_damage(b, c, v),
         1017 => crate::handlers::move_attack::level_fixed_damage(b, c, v),
+        1022 => crate::handlers::move_attack::むしくい_steal_and_use_berry(b, c, v),
+        1239 => crate::handlers::move_attack::プレゼント_apply_heal(b, c, v),
+        1251 => crate::handlers::move_attack::ほうふく_modify_damage(b, c, v),
+        1300 => crate::handlers::move_attack::みねうち_modify_damage(b, c, v),
+        1304 => crate::handlers::move_attack::ミラーコート_modify_damage(b, c, v),
+        1321 => crate::handlers::move_attack::メタルバースト_modify_damage(b, c, v),
+        1336 => crate::handlers::move_attack::やきつくす_burn_item(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -531,6 +598,7 @@ pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
         805 => crate::handlers::move_attack::かみなりパンチ_apply_paralysis_to_defender(b, c, v),
         809 => crate::handlers::move_attack::からみつく_lower_defender_spe(b, c, v),
         816 => crate::handlers::move_attack::がんせきふうじ_lower_defender_spe(b, c, v),
+        817 => crate::handlers::move_attack::リチャージ_apply(b, c, v),
         820 => crate::handlers::move_attack::きあいだま_lower_defender_spd(b, c, v),
         830 => crate::handlers::move_attack::キラースピン_apply_poison_to_defender(b, c, v),
         842 => crate::handlers::move_attack::くらいつく_apply_no_escape(b, c, v),
@@ -594,6 +662,79 @@ pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
         1094 => crate::handlers::move_attack::どろかけ_lower_defender_accuracy(b, c, v),
         1095 => crate::handlers::move_attack::どろばくだん_lower_defender_accuracy(b, c, v),
         1096 => crate::handlers::move_attack::どろぼう_steal_item(b, c, v),
+        1099 => crate::handlers::move_attack::ナイトバースト_lower_defender_accuracy(b, c, v),
+        1123 => crate::handlers::move_attack::ねこだまし_apply_flinch(b, c, v),
+        1128 => crate::handlers::move_attack::ねっさのあらし_apply_burn_to_defender(b, c, v),
+        1130 => crate::handlers::move_attack::ねっさのだいち_apply_burn_to_defender(b, c, v),
+        1132 => crate::handlers::move_attack::ねっとう_apply_burn_to_defender(b, c, v),
+        1133 => crate::handlers::move_attack::ねっぷう_apply_burn_to_defender(b, c, v),
+        1140 => crate::handlers::move_attack::ねんりき_apply_confusion_to_defender(b, c, v),
+        1141 => crate::handlers::move_attack::のしかかり_apply_paralysis_to_defender(b, c, v),
+        1150 => crate::handlers::move_attack::はいよるいちげき_lower_defender_spa(b, c, v),
+        1156 => crate::handlers::move_attack::はたきおとす_remove_item(b, c, v),
+        1157 => crate::handlers::move_attack::はっけい_apply_paralysis_to_defender(b, c, v),
+        1164 => crate::handlers::move_attack::はやてがえし_apply_flinch(b, c, v),
+        1167 => crate::handlers::move_attack::はるのあらし_lower_defender_atk(b, c, v),
+        1173 => crate::handlers::move_attack::ばくれつパンチ_apply_confusion_to_defender(b, c, v),
+        1176 => crate::handlers::move_attack::バブルこうせん_lower_defender_spe(b, c, v),
+        1178 => crate::handlers::move_attack::バークアウト_lower_defender_spa(b, c, v),
+        1179 => crate::handlers::move_attack::バーンアクセル_apply_burn_to_defender(b, c, v),
+        1187 => crate::handlers::move_attack::ひのこ_apply_burn_to_defender(b, c, v),
+        1189 => crate::handlers::move_attack::ひゃっきやこう_apply_burn_to_defender(b, c, v),
+        1190 => crate::handlers::move_attack::ひやみず_lower_defender_atk(b, c, v),
+        1191 => crate::handlers::move_attack::ひょうざんおろし_apply_flinch(b, c, v),
+        1193 => crate::handlers::move_attack::びりびりちくちく_apply_flinch(b, c, v),
+        1199 => crate::handlers::move_attack::フェイタルクロー_apply_ailment_to_defender(b, c, v),
+        1212 => crate::handlers::move_attack::ふぶき_apply_freeze_to_defender(b, c, v),
+        1213 => crate::handlers::move_attack::ふみつけ_apply_flinch(b, c, v),
+        1220 => crate::handlers::move_attack::フリーズボルト_apply_paralysis_to_defender(b, c, v),
+        1226 => crate::handlers::move_attack::フレアドライブ_apply_burn_to_defender(b, c, v),
+        1227 => crate::handlers::move_attack::ふんえん_apply_burn_to_defender(b, c, v),
+        1230 => crate::handlers::move_attack::ぶきみなじゅもん_reduce_defender_pp(b, c, v),
+        1233 => crate::handlers::move_attack::ブレイククロー_lower_defender_def(b, c, v),
+        1234 => crate::handlers::move_attack::ブレイズキック_apply_burn_to_defender(b, c, v),
+        1240 => crate::handlers::move_attack::ヘドロウェーブ_apply_poison_to_defender(b, c, v),
+        1241 => crate::handlers::move_attack::ヘドロこうげき_apply_poison_to_defender(b, c, v),
+        1242 => crate::handlers::move_attack::ヘドロばくだん_apply_poison_to_defender(b, c, v),
+        1249 => crate::handlers::move_attack::ほうでん_apply_paralysis_to_defender(b, c, v),
+        1256 => crate::handlers::move_attack::ほっぺすりすり_apply_paralysis_to_defender(b, c, v),
+        1257 => crate::handlers::move_attack::ほのおのキバ_apply_burn_to_defender(b, c, v),
+        1258 => crate::handlers::move_attack::ほのおのキバ_apply_flinch(b, c, v),
+        1259 => crate::handlers::move_attack::ほのおのパンチ_apply_burn_to_defender(b, c, v),
+        1261 => crate::handlers::move_attack::ほのおのムチ_lower_defender_def(b, c, v),
+        1266 => crate::handlers::move_attack::ぼうふう_apply_confusion_to_defender(b, c, v),
+        1268 => crate::handlers::move_attack::ボルテッカー_apply_paralysis_to_defender(b, c, v),
+        1269 => crate::handlers::move_attack::ポイズンアクセル_apply_poison_to_defender(b, c, v),
+        1270 => crate::handlers::move_attack::ポイズンテール_apply_poison_to_defender(b, c, v),
+        1273 => crate::handlers::move_attack::マジカルアクセル_apply_confusion_to_defender(b, c, v),
+        1274 => crate::handlers::move_attack::マジカルフレイム_lower_defender_spa(b, c, v),
+        1276 => crate::handlers::move_attack::マッドショット_lower_defender_spe(b, c, v),
+        1293 => crate::handlers::move_attack::ミストボール_lower_defender_spa(b, c, v),
+        1294 => crate::handlers::move_attack::みずあめボム_apply_volatile_to_defender(b, c, v),
+        1295 => crate::handlers::move_attack::みずのはどう_apply_confusion_to_defender(b, c, v),
+        1305 => crate::handlers::move_attack::ミラーショット_lower_defender_accuracy(b, c, v),
+        1309 => crate::handlers::move_attack::みわくのボイス_apply_confusion_to_defender(b, c, v),
+        1312 => crate::handlers::move_attack::むしのさざめき_lower_defender_spd(b, c, v),
+        1313 => crate::handlers::move_attack::むしのていこう_lower_defender_spa(b, c, v),
+        1315 => crate::handlers::move_attack::ムーンフォース_lower_defender_spa(b, c, v),
+        1329 => crate::handlers::move_attack::もえあがるいかり_apply_flinch(b, c, v),
+        1332 => crate::handlers::move_attack::もえつきる_remove_fire_type(b, c, v),
+        1346 => crate::handlers::move_attack::ようかいえき_lower_defender_spd(b, c, v),
+        1347 => crate::handlers::move_attack::らいげき_apply_paralysis_to_defender(b, c, v),
+        1349 => crate::handlers::move_attack::らいめいげり_lower_defender_def(b, c, v),
+        1350 => crate::handlers::move_attack::ラスターカノン_lower_defender_spd(b, c, v),
+        1351 => crate::handlers::move_attack::ラスターパージ_lower_defender_spd(b, c, v),
+        1356 => crate::handlers::move_attack::りゅうのいぶき_apply_paralysis_to_defender(b, c, v),
+        1358 => crate::handlers::move_attack::りんごさん_lower_defender_spd(b, c, v),
+        1362 => crate::handlers::move_attack::ルミナコリジョン_sharply_lower_defender_spd(b, c, v),
+        1365 => crate::handlers::move_attack::れいとうパンチ_apply_freeze_to_defender(b, c, v),
+        1366 => crate::handlers::move_attack::れいとうビーム_apply_freeze_to_defender(b, c, v),
+        1367 => crate::handlers::move_attack::れんごく_apply_burn_to_defender(b, c, v),
+        1369 => crate::handlers::move_attack::れんぞくぎり_apply_count(b, c, v),
+        1373 => crate::handlers::move_attack::ロッククライム_apply_confusion_to_defender(b, c, v),
+        1374 => crate::handlers::move_attack::ローキック_lower_defender_spe(b, c, v),
+        1377 => crate::handlers::move_attack::ワイドブレイカー_lower_defender_atk(b, c, v),
+        1381 => crate::handlers::move_attack::ワンダースチーム_apply_confusion_to_defender(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -604,12 +745,14 @@ pub fn on_miss(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<
         900 => crate::handlers::move_attack::サンダーダイブ_crash(b, c, v),
         1066 => crate::handlers::move_attack::とびげり_crash(b, c, v),
         1071 => crate::handlers::move_attack::とびひざげり_crash(b, c, v),
+        1370 => crate::handlers::move_attack::れんぞくぎり_reset_on_miss(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_move_end(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        1108 => crate::handlers::move_attack::なげつける_consume_item__ON_MOVE_END(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -809,6 +952,8 @@ pub fn on_modify_move_type(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v
         1024 => crate::handlers::move_attack::ツタこんぼう_modify_move_type(b, c, v),
         1036 => crate::handlers::move_attack::テラクラスター_modify_move_type(b, c, v),
         1039 => crate::handlers::move_attack::テラバースト_modify_move_type(b, c, v),
+        1318 => crate::handlers::move_attack::めざめるダンス_modify_type(b, c, v),
+        1363 => crate::handlers::move_attack::レイジングブル_modify_move_type(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -818,6 +963,7 @@ pub fn on_modify_move_category(key: HandlerKey, b: &mut Battle, c: &mut AttackCt
         901 => crate::handlers::move_attack::シェルアームズ_modify_move_category(b, c, v),
         1037 => crate::handlers::move_attack::テラクラスター_modify_move_category(b, c, v),
         1040 => crate::handlers::move_attack::テラバースト_modify_move_category(b, c, v),
+        1202 => crate::handlers::move_attack::フォトンゲイザー_modify_move_category(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -844,6 +990,20 @@ pub fn on_modify_base_power(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, 
         1023 => crate::handlers::move_attack::つけあがる_calc_power(b, c, v),
         1041 => crate::handlers::move_attack::テラバースト_stellar_power(b, c, v),
         1088 => crate::handlers::move_attack::ドラゴンエナジー_calc_power(b, c, v),
+        1104 => crate::handlers::move_attack::なげつける_calc_power(b, c, v),
+        1115 => crate::handlers::move_attack::にぎりつぶす_calc_power(b, c, v),
+        1152 => crate::handlers::move_attack::はきだす_calc_power(b, c, v),
+        1171 => crate::handlers::move_attack::ハードプレス_calc_power(b, c, v),
+        1188 => crate::handlers::move_attack::ひゃっきやこう_double_power_when_ailment(b, c, v),
+        1192 => crate::handlers::move_attack::ヒートスタンプ_calc_power(b, c, v),
+        1209 => crate::handlers::move_attack::ふくろだたき_calc_power(b, c, v),
+        1228 => crate::handlers::move_attack::ふんか_calc_power(b, c, v),
+        1244 => crate::handlers::move_attack::ヘビーボンバー_calc_power(b, c, v),
+        1337 => crate::handlers::move_attack::やけっぱち_calc_power(b, c, v),
+        1341 => crate::handlers::move_attack::ゆきなだれ_calc_power(b, c, v),
+        1348 => crate::handlers::move_attack::ライジングボルト_calc_power(b, c, v),
+        1359 => crate::handlers::move_attack::りんしょう_calc_power(b, c, v),
+        1368 => crate::handlers::move_attack::れんぞくぎり_calc_power(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -873,6 +1033,9 @@ pub fn on_modify_accuracy(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v:
         801 => crate::handlers::move_attack::かみなりあらし_accuracy(b, c, v),
         863 => crate::handlers::move_attack::こがらしあらし_accuracy(b, c, v),
         977 => crate::handlers::move_attack::ぜったいれいど_modify_accuracy(b, c, v),
+        1127 => crate::handlers::move_attack::ねっさのあらし_accuracy(b, c, v),
+        1211 => crate::handlers::move_attack::ふぶき_accuracy(b, c, v),
+        1265 => crate::handlers::move_attack::ぼうふう_accuracy(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -916,6 +1079,12 @@ pub fn on_calc_power_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx
         907 => crate::handlers::move_attack::しおみず_double_power_if_defender_hp_half_or_less(b, c, v),
         989 => crate::handlers::move_attack::ソーラービーム_halve_power(b, c, v),
         1085 => crate::handlers::move_attack::どくばりセンボン_double_power_when_poisoned(b, c, v),
+        1149 => crate::handlers::move_attack::ハイドロスチーム_power_modifier(b, c, v),
+        1155 => crate::handlers::move_attack::はたきおとす_power(b, c, v),
+        1229 => crate::handlers::move_attack::ふんどのこぶし_calc_power(b, c, v),
+        1247 => crate::handlers::move_attack::ベノムショック_double_power_when_poisoned(b, c, v),
+        1291 => crate::handlers::move_attack::ミストバースト_calc_power(b, c, v),
+        1376 => crate::handlers::move_attack::ワイドフォース_calc_power(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -954,6 +1123,8 @@ pub fn on_calc_atk_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_calc_def_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1214 => crate::handlers::move_attack::フライングプレス_add_flying_type(b, c, v),
+        1217 => crate::handlers::move_attack::フリーズドライ_water_effectiveness(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -1004,7 +1175,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x247f46ffefe00000, 0x421f7e1f3f8634f3, 0x7dd1faffe2fcfc3f, 0x379ff167fbdfcef8, 0xbc78e7e44ff47ffa, 0x860ffe33ff93f450, 0x724bffc21ec7f411, 0x0fcfc073e7e0f5ff, 0x84026c05e0c760c0, 0xe901c0f06808002d, 0xdc61c010dc0f13ff, 0x0000005898002701, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
+pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x247f46ffffe00000, 0x421f7e1f3f8634f3, 0x7dd3faffe2fcfc3f, 0x379ff167fbdfcef8, 0xbc78e7e44ff47ffa, 0xc60ffe33ff93f450, 0x724bffc21ec7f411, 0xfffffffffffffdff, 0xff1fffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0x0000007fffffffff, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
 
 /// `key` の関数が移植済みか。
 #[inline]
