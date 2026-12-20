@@ -711,6 +711,7 @@ pub fn コールドフレア_apply_burn_to_defender(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::handlers::prelude::*;
     use crate::handlers::test_util::*;
 
@@ -725,5 +726,139 @@ mod tests {
         b.test.secondary_chance = Some(0.0);
         let r = super::かえんほうしゃ_apply_burn_to_defender(&mut b, &mut c, PyVal::Int(30));
         assert_eq!(r.value, PyVal::Int(30));
+    }
+
+    #[test]
+    fn counter_needs_physical_damage() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Counter);
+        assert_eq!(カウンター_can_use(&mut b, &mut c, true), HR::stop(false));
+        b.mon_mut(c.attacker).mem_turn.last_damage_taken = (30, Some(MoveCategory::Special));
+        assert_eq!(カウンター_can_use(&mut b, &mut c, true), HR::stop(false));
+        b.mon_mut(c.attacker).mem_turn.last_damage_taken = (30, Some(MoveCategory::Physical));
+        assert_eq!(カウンター_can_use(&mut b, &mut c, true), HR::cont(true));
+        assert_eq!(カウンター_modify_damage(&mut b, &mut c, 0).value, 60);
+    }
+
+    #[test]
+    fn high_jump_style_crash_is_half_max_hp() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::HighJumpKick);
+        let att = c.attacker;
+        let max = b.mon(att).max_hp() as i32;
+        かかとおとし_crash(&mut b, &mut c, ());
+        assert_eq!(b.mon(att).hp as i32, max - max / 2);
+    }
+
+    #[test]
+    fn thunder_accuracy_by_weather() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Thunder);
+        assert_eq!(かみなり_accuracy(&mut b, &mut c, Some(70)).value, Some(70));
+        b.set_weather(Weather::Rain, 5);
+        assert_eq!(かみなり_accuracy(&mut b, &mut c, Some(70)).value, None);
+        b.set_weather(Weather::Sun, 5);
+        assert_eq!(かみなり_accuracy(&mut b, &mut c, Some(70)).value, Some(50));
+    }
+
+    #[test]
+    fn facade_doubles_and_ignores_burn() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Facade);
+        assert_eq!(
+            からげんき_double_power_when_ailment(&mut b, &mut c, 4096).value,
+            4096
+        );
+        assert_eq!(
+            からげんき_ignore_burn_modifier(&mut b, &mut c, 2048).value,
+            2048
+        );
+        b.mon_mut(c.attacker).ailment = crate::state::AilmentState::new(Ailment::Burn, None);
+        assert_eq!(
+            からげんき_double_power_when_ailment(&mut b, &mut c, 4096).value,
+            8192
+        );
+        assert_eq!(
+            からげんき_ignore_burn_modifier(&mut b, &mut c, 2048).value,
+            4096
+        );
+    }
+
+    #[test]
+    fn brick_break_removes_foe_screens() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        b.activate_side_field(1, SideField::Reflect, 5);
+        b.activate_side_field(1, SideField::LightScreen, 5);
+        let mut c = attack_ctx(&b, 0, Move::BrickBreak);
+        かわらわり_break_screens(&mut b, &mut c, true);
+        assert_eq!(b.field_count(SideField::Reflect.field(), Some(1)), 0);
+        assert_eq!(b.field_count(SideField::LightScreen.field(), Some(1)), 0);
+    }
+
+    #[test]
+    fn endeavor_condition_and_damage() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::Endeavor);
+        assert_eq!(がむしゃら_can_use(&mut b, &mut c, true), HR::stop(false));
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::MoveImmuned);
+        b.mon_mut(c.attacker).hp = 10;
+        let dhp = b.mon(c.defender.unwrap()).hp as i32;
+        assert_eq!(がむしゃら_can_use(&mut b, &mut c, true), HR::cont(true));
+        assert_eq!(がむしゃら_modify_damage(&mut b, &mut c, 0).value, dhp - 10);
+    }
+
+    #[test]
+    fn stone_axe_sets_stealth_rock_on_foe_side() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::StoneAxe);
+        がんせきアックス_set_stealth_rock(&mut b, &mut c, PyVal::Int(10));
+        assert!(b.field_count(SideField::StealthRock.field(), Some(1)) > 0);
+        assert_eq!(b.field_count(SideField::StealthRock.field(), Some(0)), 0);
+    }
+
+    #[test]
+    fn grass_knot_uses_defender_weight() {
+        let mut b = battle1(Species::Pikachu, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::GrassKnot);
+        assert_eq!(くさむすび_calc_power(&mut b, &mut c, None).value, Some(120));
+    }
+
+    #[test]
+    fn clear_smog_resets_and_logs() {
+        let mut b = battle1(Species::Pikachu, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::ClearSmog);
+        let def = c.defender.unwrap();
+        b.mon_mut(def).boosts[Stat::Atk.idx()] = 2;
+        b.mon_mut(def).boosts[Stat::Spe.idx()] = -1;
+        クリアスモッグ_reset_defender_rank(&mut b, &mut c, PyVal::Int(5));
+        assert!(b.mon(def).boosts.iter().all(|&x| x == 0));
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::StatChanged);
+    }
+
+    #[test]
+    fn rapid_spin_clears_own_hazards_and_boosts() {
+        let mut b = battle1(Species::Pikachu, Species::Snorlax);
+        b.activate_side_field(0, SideField::Spikes, 1);
+        let mut c = attack_ctx(&b, 0, Move::RapidSpin);
+        こうそくスピン_clear_field(&mut b, &mut c, PyVal::Int(5));
+        こうそくスピン_boost_attacker_spe(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.field_count(SideField::Spikes.field(), Some(0)), 0);
+        assert_eq!(b.mon(c.attacker).boosts[Stat::Spe.idx()], 1);
+    }
+
+    #[test]
+    fn rollout_counts_up_to_five() {
+        let mut b = battle1(Species::Pikachu, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::Rollout);
+        let att = c.attacker;
+        for i in 1..=4 {
+            ころがる_apply(&mut b, &mut c, PyVal::Int(5));
+            assert_eq!(
+                b.mon(att).get_volatile(Volatile::Rollout).unwrap().count,
+                Some(i)
+            );
+        }
+        ころがる_apply(&mut b, &mut c, PyVal::Int(5));
+        assert!(!b.mon(att).has_volatile(Volatile::Rollout));
     }
 }

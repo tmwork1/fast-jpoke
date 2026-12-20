@@ -668,3 +668,152 @@ pub fn せいなるほのお_apply_burn_to_defender(
 ) -> HR<PyVal> {
     apply_ailment_to_defender(b, c, v, Ailment::Burn, None, 0.5)
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn shell_side_arm_category_and_contact() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::ShellSideArm);
+        let (att, def) = (c.attacker, c.defender.unwrap());
+        b.mon_mut(att).stats[Stat::Atk.idx()] = 200;
+        b.mon_mut(att).stats[Stat::Spa.idx()] = 100;
+        b.mon_mut(def).stats[Stat::Def.idx()] = 100;
+        b.mon_mut(def).stats[Stat::Spd.idx()] = 100;
+        let r = シェルアームズ_modify_move_category(&mut b, &mut c, MoveCategory::Special);
+        assert_eq!(r.value, MoveCategory::Physical);
+        b.mon_mut(att).stats[Stat::Atk.idx()] = 100;
+        let r = シェルアームズ_modify_move_category(&mut b, &mut c, MoveCategory::Special);
+        assert_eq!(r.value, MoveCategory::Special); // 同値は既定のまま
+        assert!(!シェルアームズ_check_contact(&mut b, &mut c, true).value);
+    }
+
+    #[test]
+    fn water_spout_and_flail_power() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::WaterSpout);
+        assert_eq!(
+            しおふき_calc_power(&mut b, &mut c, Some(150)).value,
+            Some(150)
+        );
+        b.mon_mut(c.attacker).hp = 1;
+        assert_eq!(
+            しおふき_calc_power(&mut b, &mut c, Some(150)).value,
+            Some(1)
+        );
+        assert_eq!(じたばた_calc_power(&mut b, &mut c, None).value, Some(200));
+    }
+
+    #[test]
+    fn explosion_pays_all_hp() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Explosion);
+        じばく_pay_hp(&mut b, &mut c, ());
+        assert!(b.mon(c.attacker).fainted());
+    }
+
+    #[test]
+    fn gyro_ball_power() {
+        let mut b = battle1(Species::Snorlax, Species::Pikachu);
+        let mut c = attack_ctx(&b, 0, Move::GyroBall);
+        let (att, def) = (c.attacker, c.defender.unwrap());
+        b.mon_mut(att).stats[Stat::Spe.idx()] = 30;
+        b.mon_mut(def).stats[Stat::Spe.idx()] = 100;
+        assert_eq!(
+            ジャイロボール_calc_power(&mut b, &mut c, None).value,
+            Some(84)
+        );
+        b.mon_mut(att).stats[Stat::Spe.idx()] = 1;
+        assert_eq!(
+            ジャイロボール_calc_power(&mut b, &mut c, None).value,
+            Some(150)
+        );
+    }
+
+    #[test]
+    fn scale_shot_only_on_last_hit() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::ScaleShot);
+        c.hit_count = 3;
+        c.hit_index = 1;
+        スケイルショット_apply_stat_change(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.mon(c.attacker).boosts[Stat::Spe.idx()], 0);
+        c.hit_index = 3;
+        スケイルショット_apply_stat_change(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.mon(c.attacker).boosts[Stat::Spe.idx()], 1);
+        assert_eq!(b.mon(c.attacker).boosts[Stat::Def.idx()], -1);
+    }
+
+    #[test]
+    fn sacred_sword_and_sheer_cold() {
+        let mut b = battle1(Species::Snorlax, Species::Glaceon);
+        let mut c = attack_ctx(&b, 0, Move::SacredSword);
+        assert_eq!(
+            せいなるつるぎ_ignore_evasion(&mut b, &mut c, (1, 3)).value,
+            (1, 0)
+        );
+        assert_eq!(
+            せいなるつるぎ_ignore_def_rank(&mut b, &mut c, 2.0).value,
+            1.0
+        );
+        let mut c = attack_ctx(&b, 0, Move::SheerCold);
+        assert_eq!(
+            ぜったいれいど_modify_accuracy(&mut b, &mut c, Some(30)).value,
+            Some(20)
+        );
+        assert_eq!(
+            ぜったいれいど_check_ice_immunity(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let mut c = attack_ctx(&b, 1, Move::SheerCold);
+        assert_eq!(
+            ぜったいれいど_modify_accuracy(&mut b, &mut c, Some(30)).value,
+            Some(30)
+        );
+        assert_eq!(
+            ぜったいれいど_check_ice_immunity(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+    }
+
+    #[test]
+    fn solar_beam_charges_unless_sunny() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::SolarBeam);
+        assert_eq!(
+            ソーラービーム_weather_skip(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(ソーラービーム_charge(&mut b, &mut c, true), HR::stop(false));
+        assert!(b.mon(c.attacker).has_volatile(Volatile::SolarBeam));
+        assert_eq!(ソーラービーム_charge(&mut b, &mut c, true), HR::cont(true));
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        b.set_weather(Weather::Sun, 5);
+        assert_eq!(
+            ソーラービーム_weather_skip(&mut b, &mut c, true),
+            HR::stop(true)
+        );
+        b.set_weather(Weather::Rain, 5);
+        assert_eq!(ソーラービーム_halve_power(&mut b, &mut c, 4096).value, 2048);
+    }
+
+    #[test]
+    fn grav_apple_boost_under_gravity() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::GravApple);
+        assert_eq!(Gのちから_gravity_boost(&mut b, &mut c, 4096).value, 4096);
+        b.activate_global_field(GlobalField::Gravity, 5);
+        assert_eq!(Gのちから_gravity_boost(&mut b, &mut c, 4096).value, 6144);
+    }
+
+    #[test]
+    fn thunderclap_fails_without_reserved_attack() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Thunderclap);
+        assert_eq!(じんらい_try_move(&mut b, &mut c, true), HR::stop(false));
+        b.state_mut(1).reserve_command(Command::Move(0)); // はねる (変化技)
+        assert_eq!(じんらい_try_move(&mut b, &mut c, true), HR::stop(false));
+    }
+}

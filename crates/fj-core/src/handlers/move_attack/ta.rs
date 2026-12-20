@@ -593,3 +593,143 @@ pub fn どろばくだん_lower_defender_accuracy(
 ) -> HR<PyVal> {
     modify_defender_stats(b, c, v, &[(Stat::Accuracy, -1)], 0.3)
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn hex_doubles_on_ailment() {
+        let mut b = battle1(Species::Gengar, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::Hex);
+        assert_eq!(
+            たたりめ_double_power_when_ailment(&mut b, &mut c, Some(65)).value,
+            Some(65)
+        );
+        b.mon_mut(c.defender.unwrap()).ailment =
+            crate::state::AilmentState::new(Ailment::Paralysis, None);
+        assert_eq!(
+            たたりめ_double_power_when_ailment(&mut b, &mut c, Some(65)).value,
+            Some(130)
+        );
+    }
+
+    #[test]
+    fn terrain_pulse_type_and_power() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::TerrainPulse);
+        b.set_terrain(Terrain::PsychicTerrain, 5);
+        assert_eq!(
+            だいちのはどう_modify_move_type(&mut b, &mut c, Type::Normal).value,
+            Type::Psychic
+        );
+        assert_eq!(
+            だいちのはどう_power_modifier(&mut b, &mut c, Some(50)).value,
+            Some(100)
+        );
+    }
+
+    #[test]
+    fn tera_blast_after_terastal() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::TeraBlast);
+        assert_eq!(
+            テラバースト_modify_move_type(&mut b, &mut c, Type::Normal).value,
+            Type::Normal
+        );
+        b.mon_mut(c.attacker).terastallize();
+        let tt = b.mon(c.attacker).tera_type;
+        assert_eq!(
+            テラバースト_modify_move_type(&mut b, &mut c, Type::Normal).value,
+            tt
+        );
+        let cat = テラバースト_modify_move_category(&mut b, &mut c, MoveCategory::Special).value;
+        assert_eq!(cat, MoveCategory::Physical); // カビゴンは A > C
+    }
+
+    #[test]
+    fn first_impression_only_first_action() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::FirstImpression);
+        assert_eq!(
+            であいがしら_check_first_turn(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        b.mon_mut(c.attacker).mem_switch.acted = true;
+        assert_eq!(
+            であいがしら_check_first_turn(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn double_shock_removes_electric() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::DoubleShock);
+        assert_eq!(
+            でんこうそうげき_fail_if_no_electric_type(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        でんこうそうげき_remove_electric_type(&mut b, &mut c, PyVal::Int(5));
+        assert!(!b.has_type(c.attacker, Type::Electric));
+        assert_eq!(
+            でんこうそうげき_fail_if_no_electric_type(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn tri_attack_always_draws_one_random() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::TriAttack);
+        let mut rb = b.clone();
+        let r = rb.rng().random();
+        let out = トライアタック_apply_ailment_to_defender(&mut b, &mut c, PyVal::Int(5));
+        let expect = if r < 0.2 / 3.0 {
+            Ailment::Paralysis
+        } else if r < 0.2 * 2.0 / 3.0 {
+            Ailment::Burn
+        } else if r < 0.2 {
+            Ailment::Freeze
+        } else {
+            Ailment::None
+        };
+        assert_eq!(b.mon(c.defender.unwrap()).ailment.id, expect);
+        if expect == Ailment::None {
+            assert_eq!(out.value, PyVal::Int(5));
+        }
+        assert_eq!(b.rng().random(), rb.rng().random());
+    }
+
+    #[test]
+    fn dragon_tail_switches_foe_randomly() {
+        let mut b = battle3(
+            &[Species::Snorlax],
+            &[Species::Magikarp, Species::Pikachu, Species::Eevee],
+        );
+        let mut c = attack_ctx(&b, 0, Move::DragonTail);
+        let mut rb = b.clone();
+        let i = rb.rng().choice_index(2);
+        ドラゴンテール_force_switch(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.state(1).active, Some([1u8, 2][i]));
+    }
+
+    #[test]
+    fn fell_stinger_boosts_on_ko() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::FellStinger);
+        とどめばり_boost_attacker_atk(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.mon(c.attacker).boosts[Stat::Atk.idx()], 3);
+    }
+
+    #[test]
+    fn thief_steals_when_empty_handed() {
+        let mut p1 = mon(Species::Magikarp, Move::Splash);
+        p1.item = Item::Leftovers;
+        let mut b = battle_with(mon(Species::Snorlax, Move::Thief), p1);
+        let mut c = attack_ctx(&b, 0, Move::Thief);
+        どろぼう_steal_item(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.mon(c.attacker).item.id, Item::Leftovers);
+        assert_eq!(b.mon(c.defender.unwrap()).item.id, Item::None);
+    }
+}

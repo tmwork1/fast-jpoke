@@ -870,4 +870,179 @@ mod tests {
         assert_eq!(r.value, PyVal::Int(40));
         assert_eq!(b.mon(foe_of(&b, 0)).boosts[Stat::Def as usize], -1);
     }
+    use super::*;
+    use crate::state::Interrupt;
+
+    #[test]
+    fn recoil_and_drain_wrappers_keep_value() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::WoodHammer);
+        let att = c.attacker;
+        let max = b.mon(att).max_hp() as i32;
+        let r = ウッドハンマー_recoil(&mut b, &mut c, PyVal::Int(30));
+        assert_eq!(r.value, PyVal::Int(30));
+        assert_eq!(b.mon(att).hp as i32, max - 10);
+        let r = ウッドホーン_drain(&mut b, &mut c, PyVal::Int(9));
+        assert_eq!(r.value, PyVal::Int(9));
+        assert_eq!(b.mon(att).hp as i32, max - 5); // round_half_up(4.5) = 5
+    }
+
+    #[test]
+    fn pivot_requires_switchable_bench() {
+        let mut b = battle3(&[Species::Pikachu, Species::Eevee], &[Species::Magikarp]);
+        let mut c = attack_ctx(&b, 0, Move::UTurn);
+        pivot(&mut b, &mut c, PyVal::Int(10));
+        assert_eq!(b.state(0).interrupt, Interrupt::Pivot);
+        let mut c = attack_ctx(&b, 1, Move::UTurn);
+        pivot(&mut b, &mut c, PyVal::Int(10));
+        assert_eq!(b.state(1).interrupt, Interrupt::None);
+    }
+
+    #[test]
+    fn steel_roller_needs_terrain_and_clears_it() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::SteelRoller);
+        assert_eq!(
+            アイアンローラー_check_terrain(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::MoveFailed);
+        b.set_terrain(Terrain::ElectricTerrain, 5);
+        assert_eq!(
+            アイアンローラー_check_terrain(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        アイアンローラー_clear_terrain_on_zero_damage(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.terrain(), Terrain::ElectricTerrain);
+        アイアンローラー_clear_terrain_on_zero_damage(&mut b, &mut c, PyVal::Int(0));
+        assert_eq!(b.terrain(), Terrain::None);
+    }
+
+    #[test]
+    fn stored_power_counts_positive_ranks() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::StoredPower);
+        let att = c.attacker;
+        b.mon_mut(att).boosts[Stat::Atk.idx()] = 2;
+        b.mon_mut(att).boosts[Stat::Evasion.idx()] = 1;
+        b.mon_mut(att).boosts[Stat::Def.idx()] = -3;
+        let r = アシストパワー_boost_power_by_rank(&mut b, &mut c, Some(20));
+        assert_eq!(r.value, Some(80));
+    }
+
+    #[test]
+    fn thrash_applies_and_ticks_once() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Outrage);
+        let att = c.attacker;
+        let mut rb = b.clone();
+        let n = rb.rng().randint(2, 3) as i16;
+        あばれる_apply(&mut b, &mut c, PyVal::Int(10));
+        let vs = b.mon(att).get_volatile(Volatile::Thrash).unwrap();
+        assert_eq!(vs.count, Some(n - 1));
+        // 継続中は何もしない
+        あばれる_apply(&mut b, &mut c, PyVal::Int(10));
+        assert_eq!(
+            b.mon(att).get_volatile(Volatile::Thrash).unwrap().count,
+            Some(n - 1)
+        );
+    }
+
+    #[test]
+    fn snore_fails_when_awake() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Snore);
+        assert_eq!(いびき_check_sleep(&mut b, &mut c, true), HR::stop(false));
+        b.mon_mut(c.attacker).ailment = crate::state::AilmentState::new(Ailment::Sleep, Some(2));
+        assert_eq!(いびき_check_sleep(&mut b, &mut c, true), HR::cont(true));
+    }
+
+    #[test]
+    fn weather_ball_in_rain() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::WeatherBall);
+        assert_eq!(
+            ウェザーボール_modify_move_type(&mut b, &mut c, Type::Normal).value,
+            Type::Normal
+        );
+        assert_eq!(
+            ウェザーボール_power_modifier(&mut b, &mut c, Some(50)).value,
+            Some(50)
+        );
+        b.set_weather(Weather::Rain, 5);
+        assert_eq!(
+            ウェザーボール_modify_move_type(&mut b, &mut c, Type::Normal).value,
+            Type::Water
+        );
+        assert_eq!(
+            ウェザーボール_power_modifier(&mut b, &mut c, Some(50)).value,
+            Some(100)
+        );
+    }
+
+    #[test]
+    fn electro_ball_speed_ratio() {
+        let mut b = battle1(Species::Pikachu, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::ElectroBall);
+        let (att, def) = (c.attacker, c.defender.unwrap());
+        for (a, d, p) in [
+            (300, 100, 120),
+            (400, 100, 150),
+            (199, 100, 60),
+            (99, 100, 40),
+        ] {
+            b.mon_mut(att).stats[Stat::Spe.idx()] = a;
+            b.mon_mut(def).stats[Stat::Spe.idx()] = d;
+            assert_eq!(
+                エレキボール_calc_power(&mut b, &mut c, Some(1)).value,
+                Some(p)
+            );
+        }
+    }
+
+    #[test]
+    fn echoed_voice_power_progression() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::EchoedVoice);
+        assert_eq!(
+            エコーボイス_calc_power(&mut b, &mut c, Some(40)).value,
+            Some(40)
+        );
+        エコーボイス_record_use(&mut b, &mut c, true);
+        b.turn += 1;
+        assert_eq!(
+            エコーボイス_calc_power(&mut b, &mut c, Some(40)).value,
+            Some(80)
+        );
+        エコーボイス_record_use(&mut b, &mut c, true);
+        b.turn += 2;
+        assert_eq!(
+            エコーボイス_calc_power(&mut b, &mut c, Some(40)).value,
+            Some(40)
+        );
+    }
+
+    #[test]
+    fn bind_uses_rng_and_ratio() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Bind);
+        let mut rb = b.clone();
+        let n = rb.rng().randint(4, 5) as i16;
+        apply_bind_to_defender(&mut b, &mut c, PyVal::Int(5));
+        let vs = b
+            .mon(c.defender.unwrap())
+            .get_volatile(Volatile::PartiallyTrapped)
+            .unwrap();
+        assert_eq!(vs.count, Some(n));
+        assert_eq!(vs.bind_damage_ratio, 1.0 / 8.0);
+    }
+
+    #[test]
+    fn hp_and_weight_power_tables() {
+        assert_eq!(hp_low_to_power(1, 100), 200);
+        assert_eq!(hp_low_to_power(100, 100), 20);
+        assert_eq!(hp_low_to_power(20, 100), 100);
+        assert_eq!(weight_to_power(9.9), 20);
+        assert_eq!(weight_to_power(200.0), 120);
+    }
 }
