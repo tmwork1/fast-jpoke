@@ -1,0 +1,16 @@
+{
+ "note": "H-it: かえんだま/どくどくだま (ターン終了で自分に状態異常) / オボンのみ・フィラのみ (HP 1/2・1/4 回復) / ラムのみ / ゴツゴツメット / いのちのたま",
+ "seed": 11,
+ "teams": [
+  [{"name": "ガブリアス", "item": "かえんだま", "moves": ["ドラゴンクロー", "ストーンエッジ"]},
+   {"name": "カビゴン", "item": "オボンのみ", "moves": ["メガトンキック"]},
+   {"name": "ルカリオ", "item": "いのちのたま", "moves": ["はどうだん", "バレットパンチ"]}],
+  [{"name": "ドヒドイデ", "item": "どくどくだま", "moves": ["はたく"]},
+   {"name": "ナットレイ", "item": "ゴツゴツメット", "moves": ["パワーウィップ"]},
+   {"name": "ラッキー", "item": "フィラのみ", "moves": ["はたく"]}]
+ ],
+ "commands": [["MOVE_0", "MOVE_1", "SWITCH_1", "MOVE_0", "SWITCH_2", "MOVE_0", "MOVE_1", "MOVE_0", "MOVE_0", "MOVE_0"],
+              ["MOVE_0", "SWITCH_1", "MOVE_0", "SWITCH_2", "MOVE_0", "MOVE_0", "SWITCH_0", "MOVE_0", "MOVE_0", "MOVE_0"]],
+ "max_turns": 10,
+ "strict": false
+}
