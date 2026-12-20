@@ -1,11 +1,43 @@
 //! `SearchConfig` / `ProbeResult` / `BotParams` / `BotPolicy` (PHASE4_5 §3.2)。所有: S5-PY。
-#![allow(unused_variables, dead_code)] // 実装時に外す
 
-use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
-use fj_search::{BotParams, BotPolicy, ProbeResult, SearchConfig};
+use fj_core::InvalidCommand;
+use fj_search::{
+    Aggregate, BotParams, BotPolicy, CmdKindMask, InterruptMode, PolicyKind, ProbeResult, Scores,
+    SearchConfig, SearchError, SimOverrides, Threads,
+};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
+
+use crate::battle::extract_team;
+use crate::{convert, errors};
+
+fn bad(msg: impl Into<String>) -> PyErr {
+    PyValueError::new_err(msg.into())
+}
+
+/// fj-search のエラー → Python 例外。
+pub fn search_err(e: SearchError) -> PyErr {
+    match e {
+        SearchError::InvalidCommand { seat, cmd } => {
+            errors::invalid_command(InvalidCommand { seat, cmd })
+        }
+        SearchError::Config(m) => bad(m),
+        SearchError::Engine(m) => errors::engine(m),
+    }
+}
+
+/// `Scores` → `{cmd 名: score}` (挿入順)。
+pub fn scores_dict<'py>(py: Python<'py>, s: &Scores) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    for (c, v) in s.0.iter() {
+        d.set_item(convert::command_name(*c), *v)?;
+    }
+    Ok(d)
+}
 
 /// frozen。`threads=None` = 逐次。
 #[pyclass(name = "SearchConfig", module = "fast_jpoke", frozen)]
@@ -34,7 +66,82 @@ impl PySearchConfig {
         interrupt: &str,
         threads: Option<usize>,
     ) -> PyResult<Self> {
-        todo!("S5-PY")
+        if !(1..=8).contains(&max_depth) {
+            return Err(bad(format!("max_depth: 1..8 ({max_depth})")));
+        }
+        let time_limit = match time_limit {
+            None => None,
+            Some(t) if t.is_finite() && t >= 0.0 => Some(Duration::from_secs_f64(t)),
+            Some(t) => return Err(bad(format!("time_limit: 0 以上の有限値 ({t})"))),
+        };
+        let interrupt = match interrupt {
+            "fallback" => InterruptMode::Fallback,
+            "nested" => InterruptMode::Nested,
+            _ => {
+                return Err(bad(format!(
+                    "interrupt: \"fallback\"|\"nested\" ({interrupt:?})"
+                )))
+            }
+        };
+        let threads = match threads {
+            None => Threads::Sequential,
+            Some(0) => return Err(bad("threads: 1 以上")),
+            Some(n) => Threads::Rayon(n),
+        };
+        if matches!(threads, Threads::Rayon(_)) && max_nodes.is_some() {
+            return Err(bad("max_nodes は逐次 (threads=None) のみ"));
+        }
+        Ok(PySearchConfig {
+            inner: SearchConfig {
+                max_depth,
+                time_limit,
+                growth,
+                max_nodes,
+                sim: SimOverrides {
+                    damage_roll: Some(convert::damage_roll(damage_roll)?),
+                    accuracy_fix_threshold: Some(accuracy_fix_threshold),
+                },
+                aggregate: Aggregate::from_weight(opp_worst_weight, win_value),
+                boost_w: eval_boost_w,
+                status_w: eval_status_w,
+                interrupt,
+                threads,
+            },
+        })
+    }
+
+    #[getter]
+    fn max_depth(&self) -> u8 {
+        self.inner.max_depth
+    }
+    #[getter]
+    fn time_limit(&self) -> Option<f64> {
+        self.inner.time_limit.map(|d| d.as_secs_f64())
+    }
+    #[getter]
+    fn growth(&self) -> f64 {
+        self.inner.growth
+    }
+    #[getter]
+    fn max_nodes(&self) -> Option<u64> {
+        self.inner.max_nodes
+    }
+    #[getter]
+    fn interrupt(&self) -> &'static str {
+        match self.inner.interrupt {
+            InterruptMode::Fallback => "fallback",
+            InterruptMode::Nested => "nested",
+        }
+    }
+    #[getter]
+    fn threads(&self) -> Option<usize> {
+        match self.inner.threads {
+            Threads::Sequential => None,
+            Threads::Rayon(n) => Some(n),
+        }
+    }
+    fn __repr__(&self) -> String {
+        format!("SearchConfig({:?})", self.inner)
     }
 }
 
@@ -48,7 +155,7 @@ pub struct PyProbeResult {
 impl PyProbeResult {
     #[getter]
     fn scores(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        todo!("S5-PY")
+        Ok(scores_dict(py, &self.inner.scores)?.into_any().unbind())
     }
     #[getter]
     fn depth(&self) -> u8 {
@@ -66,6 +173,20 @@ impl PyProbeResult {
     fn aborted_depth(&self) -> Option<u8> {
         self.inner.aborted_depth
     }
+    fn __repr__(&self) -> String {
+        format!(
+            "ProbeResult(depth={}, nodes={}, aborted_depth={:?}, scores={:?})",
+            self.inner.depth_done,
+            self.inner.nodes,
+            self.inner.aborted_depth,
+            self.inner
+                .scores
+                .0
+                .iter()
+                .map(|(c, v)| (c.name(), *v))
+                .collect::<Vec<_>>()
+        )
+    }
 }
 
 /// `BotParams(switch_ohko_penalty, mega_bonus, ability_immune: Mapping[str, str])`。
@@ -76,14 +197,41 @@ pub struct PyBotParams {
 
 #[pymethods]
 impl PyBotParams {
+    /// ability_immune は bot `_ABILITY_IMMUNE` ({特性: 無効タイプ}, 挿入順保持, 16 件まで)。
     #[new]
     #[pyo3(signature = (*, switch_ohko_penalty, mega_bonus, ability_immune))]
     fn new(
         switch_ohko_penalty: f64,
         mega_bonus: f64,
-        ability_immune: HashMap<String, String>,
+        ability_immune: &Bound<'_, PyAny>,
     ) -> PyResult<Self> {
-        todo!("S5-PY")
+        let items = convert::mapping_items(ability_immune)?;
+        if items.len() > 16 {
+            return Err(bad(format!("ability_immune: 16 件まで ({})", items.len())));
+        }
+        let mut imm = Vec::with_capacity(items.len());
+        for (k, v) in items {
+            imm.push((
+                convert::ability(&k.extract::<String>()?)?,
+                convert::type_id(&v.extract::<String>()?)?,
+            ));
+        }
+        Ok(PyBotParams {
+            inner: BotParams {
+                switch_ohko_penalty,
+                mega_bonus,
+                ability_immune: imm.into_iter().collect(),
+                kinds: CmdKindMask::BOT,
+            },
+        })
+    }
+    #[getter]
+    fn switch_ohko_penalty(&self) -> f64 {
+        self.inner.switch_ohko_penalty
+    }
+    #[getter]
+    fn mega_bonus(&self) -> f64 {
+        self.inner.mega_bonus
     }
 }
 
@@ -95,6 +243,8 @@ pub struct PyBotPolicy {
 
 #[pymethods]
 impl PyBotPolicy {
+    /// builds: 自チーム (TeamSpec | PreparedTeam)。search 既定 = max_depth=1, fallback, 締切なし。
+    /// kind: "bot" (BotPolicyPlayer) | "minimax" (toplevel best_command そのまま)。
     #[new]
     #[pyo3(signature = (builds, belief, params, search = None, kind = "bot"))]
     fn new(
@@ -104,10 +254,39 @@ impl PyBotPolicy {
         search: Option<&PySearchConfig>,
         kind: &str,
     ) -> PyResult<Self> {
-        todo!("S5-PY")
+        let team = extract_team(builds)?;
+        let belief = match belief {
+            Some(b) if !b.is_none() => Some(Arc::new(convert::belief(b)?)),
+            _ => None,
+        };
+        let kind = match kind {
+            "bot" => PolicyKind::Bot,
+            "minimax" => PolicyKind::PlainMinimax,
+            _ => return Err(bad(format!("kind: \"bot\"|\"minimax\" ({kind:?})"))),
+        };
+        Ok(PyBotPolicy {
+            inner: Arc::new(BotPolicy {
+                own_builds: team.builds.iter().cloned().collect(),
+                belief,
+                params: params.inner.clone(),
+                search: search.map_or_else(SearchConfig::bot_policy, |s| s.inner.clone()),
+                kind,
+            }),
+        })
+    }
+    #[getter]
+    fn kind(&self) -> &'static str {
+        match self.inner.kind {
+            PolicyKind::Bot => "bot",
+            PolicyKind::PlainMinimax => "minimax",
+        }
     }
 }
 
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    todo!("S5-PY")
+    m.add_class::<PySearchConfig>()?;
+    m.add_class::<PyProbeResult>()?;
+    m.add_class::<PyBotParams>()?;
+    m.add_class::<PyBotPolicy>()?;
+    Ok(())
 }

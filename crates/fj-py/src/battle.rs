@@ -2,21 +2,88 @@
 //!
 //! 重い処理 (`step`/`play_out`/`probe`) は入力を Rust 値に変換してから `py.detach(|| ..)` で GIL 解放。
 //! GIL 解放中の同一オブジェクトへの再入は PyO3 の借用チェックで `RuntimeError: Already borrowed` (仕様)。
-#![allow(unused_variables, dead_code)] // 実装時に外す
+//! 全エントリの panic は `errors::catch_engine` で `EngineError` に変換する。
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
-use fj_core::Battle;
+use fj_core::event::gen_dispatch::is_ported;
+use fj_core::event::{effect_handlers, EffectRef};
+use fj_core::fj_data::{mega, GlobalField, SideField};
+use fj_core::{
+    Battle, BattleOption, Command, InvalidCommand, MonRef, Phase, Stat, StatReason, SwitchPolicy,
+};
+use fj_search::policy::PolicySink;
 use fj_search::PreparedTeam;
+use pyo3::exceptions::{PyIndexError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList, PyString};
 
-use crate::search::{PyProbeResult, PySearchConfig};
+use crate::convert;
+use crate::errors::{self, catch_engine};
+use crate::search::{search_err, PyBotPolicy, PyProbeResult, PySearchConfig};
+
+fn bad(msg: impl Into<String>) -> PyErr {
+    PyValueError::new_err(msg.into())
+}
+
+/// 効果のハンドラが全て移植済みか (`Battle::check_supported` の 1 効果版)。
+fn ported(e: EffectRef) -> bool {
+    effect_handlers(e).iter().all(|&(_, k)| is_ported(k))
+}
 
 /// 評価不能理由 (名前不明・技 5 個以上・未移植効果 check_supported)。空 = OK。
+/// 未移植判定は特性・道具・技に加え、持ち物でメガシンカする場合はメガ形態の特性も見る。
 #[pyfunction]
-pub fn check_team(team: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
-    todo!("S5-PY")
+pub fn check_team(py: Python<'_>, team: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
+    let mut out = Vec::new();
+    let xs = match convert::sequence_items(team, "team") {
+        Ok(xs) => xs,
+        Err(e) => return Ok(vec![e.value(py).to_string()]),
+    };
+    if xs.is_empty() || xs.len() > 6 {
+        out.push(format!("team: 1〜6 体 ({} 体)", xs.len()));
+    }
+    for (i, x) in xs.iter().enumerate() {
+        let b = match convert::build_from_mapping(x) {
+            Ok(b) => b,
+            Err(e) => {
+                out.push(format!("{i}: {}", e.value(py)));
+                continue;
+            }
+        };
+        let name = b.species.name();
+        if !ported(EffectRef::Ability(b.ability)) {
+            out.push(format!(
+                "{name}: 特性 {} は未移植の効果を含む",
+                b.ability.name()
+            ));
+        }
+        if !ported(EffectRef::Item(b.item)) {
+            out.push(format!(
+                "{name}: 道具 {} は未移植の効果を含む",
+                b.item.name()
+            ));
+        }
+        for m in &b.moves {
+            if !ported(EffectRef::Move(*m)) {
+                out.push(format!("{name}: 技 {} は未移植の効果を含む", m.name()));
+            }
+        }
+        for (stone, mega_form) in mega::mega_forms(b.species) {
+            if *stone == b.item {
+                for a in mega_form.data().abilities.iter().take(1) {
+                    if !ported(EffectRef::Ability(*a)) {
+                        out.push(format!(
+                            "{name}: メガ形態 {} の特性 {} は未移植の効果を含む",
+                            mega_form.name(),
+                            a.name()
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// 1 回解析して使い回すチーム (`PreparedTeam(team: TeamSpec)`, UnknownNameError)。
@@ -25,26 +92,113 @@ pub struct PyPreparedTeam {
     pub inner: Arc<PreparedTeam>,
 }
 
+/// TeamSpec を解析して PreparedTeam を作る (jpoke `add_pokemon` と同手順)。
+pub fn prepare_team(team: &Bound<'_, PyAny>) -> PyResult<PreparedTeam> {
+    let builds = convert::team_spec(team)?;
+    let mons = builds.iter().map(convert::prepare_pokemon).collect();
+    Ok(PreparedTeam {
+        builds: builds.into_iter().collect(),
+        mons,
+    })
+}
+
 #[pymethods]
 impl PyPreparedTeam {
     #[new]
     fn new(team: &Bound<'_, PyAny>) -> PyResult<Self> {
-        todo!("S5-PY")
+        Ok(PyPreparedTeam {
+            inner: Arc::new(prepare_team(team)?),
+        })
     }
     fn __len__(&self) -> usize {
-        todo!("S5-PY")
+        self.inner.mons.len()
+    }
+    /// 種族名 (team 添字順)。
+    #[getter]
+    fn names(&self) -> Vec<&'static str> {
+        self.inner.builds.iter().map(|b| b.species.name()).collect()
+    }
+    fn __repr__(&self) -> String {
+        format!("PreparedTeam({:?})", self.names())
     }
 }
 
 /// TeamSpec | PreparedTeam → PreparedTeam。
 pub fn extract_team(obj: &Bound<'_, PyAny>) -> PyResult<Arc<PreparedTeam>> {
-    todo!("S5-PY")
+    if let Ok(t) = obj.cast::<PyPreparedTeam>() {
+        return Ok(Arc::clone(&t.get().inner));
+    }
+    Ok(Arc::new(prepare_team(obj)?))
+}
+
+fn phase_name(p: Phase) -> &'static str {
+    match p {
+        Phase::None => "",
+        Phase::Selection => "selection",
+        Phase::Action => "action",
+        Phase::Switch => "switch",
+    }
 }
 
 /// `fast_jpoke.Battle`。mon は (seat, team_index)。
 #[pyclass(name = "Battle", module = "fast_jpoke")]
 pub struct PyBattle {
     pub inner: Battle,
+}
+
+impl PyBattle {
+    fn mon_ref(&self, seat: u8, idx: u8) -> PyResult<MonRef> {
+        if seat > 1 {
+            return Err(PyIndexError::new_err(format!("seat: 0|1 ({seat})")));
+        }
+        let n = self.inner.state(seat).team.len();
+        if idx as usize >= n {
+            return Err(PyIndexError::new_err(format!("team_index: 0..{n} ({idx})")));
+        }
+        Ok(MonRef::new(seat, idx))
+    }
+    fn check_seat(seat: u8) -> PyResult<()> {
+        if seat > 1 {
+            return Err(PyIndexError::new_err(format!("seat: 0|1 ({seat})")));
+        }
+        Ok(())
+    }
+    fn require_started(&self) -> PyResult<()> {
+        if self.inner.turn < 0 {
+            return Err(errors::engine("Battle is not started. Call start() first."));
+        }
+        Ok(())
+    }
+    /// jpoke は型 (技/交代) しか検証せず、存在しない技スロット・交代先は IndexError 等になる。
+    /// 盤面を壊さないよう、イベントを起こさない構造検査 (スロット・選出の範囲) だけ先に行う。
+    fn check_structure(&self, seat: u8, c: Command) -> PyResult<()> {
+        let st = self.inner.state(seat);
+        let ok = match c {
+            Command::Struggle | Command::Forced => true,
+            Command::Switch(i) => st.selected.contains(&i),
+            Command::Move(i)
+            | Command::Terastal(i)
+            | Command::Megaevol(i)
+            | Command::Gigamax(i)
+            | Command::Zmove(i) => st
+                .active
+                .is_some_and(|a| (i as usize) < st.team[a as usize].moves.len()),
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(errors::invalid_command(InvalidCommand { seat, cmd: c }))
+        }
+    }
+    fn guard<R>(&mut self, f: impl FnOnce(&mut Battle) -> PyResult<R>) -> PyResult<R> {
+        let (seed, turn) = (self.inner.seed, self.inner.turn);
+        let b = &mut self.inner;
+        catch_engine(seed, turn, || f(b))
+    }
+}
+
+fn count_i8(count: i32) -> PyResult<i8> {
+    i8::try_from(count).map_err(|_| bad(format!("count: -128..127 ({count})")))
 }
 
 #[pymethods]
@@ -62,17 +216,63 @@ impl PyBattle {
         open_sheet: bool,
         logging: bool,
     ) -> PyResult<Self> {
-        todo!("S5-PY")
+        if !(1..=6).contains(&n_selected) {
+            return Err(bad(format!("n_selected: 1..6 ({n_selected})")));
+        }
+        let t0 = extract_team(team0)?;
+        let t1 = extract_team(team1)?;
+        let opt = BattleOption {
+            terastal,
+            mega_evolution,
+            open_sheet,
+            ..BattleOption::default()
+        };
+        let mut b = Battle::new([t0.mons.clone(), t1.mons.clone()], seed, n_selected, opt);
+        b.set_logging(logging);
+        Ok(PyBattle { inner: b })
     }
 
+    /// selections: 各席の選出 (team 添字)。
     fn start(&mut self, selections: (Vec<u8>, Vec<u8>)) -> PyResult<()> {
-        todo!("S5-PY")
+        if self.inner.turn >= 0 {
+            return Err(errors::engine("Battle already started."));
+        }
+        let sels = [selections.0, selections.1];
+        for (seat, sel) in sels.iter().enumerate() {
+            let n = self.inner.state(seat as u8).team.len();
+            if sel.is_empty() || sel.len() > n {
+                return Err(bad(format!(
+                    "selections[{seat}]: 1..{n} 体 ({} 体)",
+                    sel.len()
+                )));
+            }
+            for (k, &i) in sel.iter().enumerate() {
+                if i as usize >= n || sel[..k].contains(&i) {
+                    return Err(bad(format!("selections[{seat}]: 不正な添字 {i}")));
+                }
+            }
+        }
+        self.guard(|b| {
+            b.start([&sels[0], &sels[1]]);
+            Ok(())
+        })
     }
+
     /// InvalidCommandError (`Battle::try_step`)。GIL 解放。
     fn step(&mut self, py: Python<'_>, cmd0: &str, cmd1: &str) -> PyResult<()> {
-        todo!("S5-PY")
+        let cmds = [convert::command(cmd0)?, convert::command(cmd1)?];
+        self.require_started()?;
+        for (seat, &c) in cmds.iter().enumerate() {
+            self.check_structure(seat as u8, c)?;
+        }
+        self.guard(|b| {
+            py.detach(|| b.try_step(cmds))
+                .map_err(errors::invalid_command)
+        })
     }
-    /// policies: "first" | "random" | BotPolicy の 2 要素。GIL 解放。
+
+    /// policies: "first" | "random" | BotPolicy の 2 要素 (既定 ("first", "first"))。GIL 解放。
+    /// 方策は呼び出し中だけ差し替え、終了後に元へ戻す。
     #[pyo3(signature = (max_turns = 100, policies = None))]
     fn play_out(
         &mut self,
@@ -80,40 +280,142 @@ impl PyBattle {
         max_turns: i32,
         policies: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<()> {
-        todo!("S5-PY")
+        self.require_started()?;
+        let mut pols = [SwitchPolicy::FirstLegal, SwitchPolicy::FirstLegal];
+        let mut sinks = Vec::new();
+        if let Some(p) = policies.filter(|p| !p.is_none()) {
+            let xs = convert::sequence_items(p, "policies")?;
+            if xs.len() != 2 {
+                return Err(bad("policies: 2 要素が必要"));
+            }
+            for (dst, x) in pols.iter_mut().zip(&xs) {
+                if let Ok(s) = x.cast::<PyString>() {
+                    *dst = match s.to_str()? {
+                        "first" => SwitchPolicy::FirstLegal,
+                        "random" => SwitchPolicy::SharedRandom,
+                        o => {
+                            return Err(bad(format!(
+                                "policies: \"first\"|\"random\"|BotPolicy ({o:?})"
+                            )))
+                        }
+                    };
+                } else if let Ok(bp) = x.cast::<PyBotPolicy>() {
+                    let sink = Arc::new(PolicySink::default());
+                    let pol = Arc::clone(&bp.get().inner);
+                    let s2 = Arc::clone(&sink);
+                    *dst = catch_engine(self.inner.seed, self.inner.turn, || {
+                        Ok(pol.into_switch_policy(s2))
+                    })?;
+                    sinks.push(sink);
+                } else {
+                    return Err(PyTypeError::new_err(
+                        "policies: \"first\"|\"random\"|BotPolicy",
+                    ));
+                }
+            }
+        }
+        let old = std::mem::replace(&mut self.inner.policies, pols);
+        let r = self.guard(|b| {
+            py.detach(|| b.play_out(max_turns));
+            Ok(())
+        });
+        self.inner.policies = old;
+        r?;
+        for s in sinks {
+            if let Some(e) = s.error.lock().unwrap().take() {
+                return Err(search_err(e));
+            }
+        }
+        Ok(())
     }
-    /// jpoke `Command.name` のリスト。
+
+    /// jpoke `Command.name` のリスト。ターン間 (phase="") は行動コマンド。
     fn available_commands(&mut self, seat: u8) -> PyResult<Vec<String>> {
-        todo!("S5-PY")
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        self.guard(|b| {
+            let cmds = if b.phase == Phase::None {
+                b.available_action_commands(seat)
+            } else {
+                b.available_commands(seat)
+            };
+            Ok(cmds.iter().map(|c| c.name()).collect())
+        })
     }
 
     // --- 同期 (decision._probe 用, bot `decision.py` `_sync_mon`/`_apply_field`)
     /// 直接代入 (イベントなし, clamp(0, max_hp))。
     fn set_hp(&mut self, seat: u8, idx: u8, hp: i32) -> PyResult<()> {
-        todo!("S5-PY")
+        let r = self.mon_ref(seat, idx)?;
+        let mon = self.inner.mon_mut(r);
+        mon.hp = hp.clamp(0, mon.max_hp() as i32) as u16;
+        Ok(())
     }
     /// 直接代入 (clamp(0, data.pp))。
     fn set_pp(&mut self, seat: u8, idx: u8, slot: u8, pp: i32) -> PyResult<()> {
-        todo!("S5-PY")
+        let r = self.mon_ref(seat, idx)?;
+        let mon = self.inner.mon_mut(r);
+        let n = mon.moves.len();
+        let m = mon
+            .moves
+            .get_mut(slot as usize)
+            .ok_or_else(|| PyIndexError::new_err(format!("slot: 0..{n} ({slot})")))?;
+        let max = m.id.data().pp.min(u8::MAX as u32) as i32;
+        m.pp = pp.clamp(0, max) as u8;
+        Ok(())
     }
+    /// jpoke `set_ailment(mon, name)` (overwrite=True)。`""` は状態異常を解除。
     fn set_ailment(&mut self, seat: u8, idx: u8, name: &str) -> PyResult<bool> {
-        todo!("S5-PY")
+        let r = self.mon_ref(seat, idx)?;
+        let a = convert::ailment(name)?;
+        self.guard(|b| {
+            Ok(if a == fj_core::fj_data::Ailment::None {
+                b.remove_ailment(r)
+            } else {
+                b.set_ailment(r, a, None, None, true)
+            })
+        })
     }
-    /// イベント発火あり (非 0 のみ)。
-    fn modify_stats(&mut self, seat: u8, idx: u8, boosts: HashMap<String, i32>) -> PyResult<bool> {
-        todo!("S5-PY")
+    /// jpoke `modify_stats(mon, boosts)`。イベント発火あり (0 は除く、挿入順)。実変化があれば True。
+    fn modify_stats(&mut self, seat: u8, idx: u8, boosts: &Bound<'_, PyAny>) -> PyResult<bool> {
+        let r = self.mon_ref(seat, idx)?;
+        let mut v: Vec<(Stat, i8)> = Vec::new();
+        for (k, x) in convert::mapping_items(boosts)? {
+            let s = convert::stat(&k.extract::<String>()?)?;
+            if s == Stat::Hp {
+                return Err(bad("boosts: hp は指定できない"));
+            }
+            let x: i64 = x.extract()?;
+            let x = i8::try_from(x).map_err(|_| bad(format!("boosts: {x}")))?;
+            if x != 0 {
+                v.push((s, x));
+            }
+        }
+        if v.is_empty() {
+            return Ok(false);
+        }
+        self.guard(|b| Ok(!b.modify_stats(r, &v, None, StatReason::None).is_empty()))
     }
     fn set_weather(&mut self, name: &str, count: i32) -> PyResult<bool> {
-        todo!("S5-PY")
+        let w = convert::weather(name)?;
+        let c = count_i8(count)?;
+        self.guard(|b| Ok(b.set_weather(w, c)))
     }
     fn set_terrain(&mut self, name: &str, count: i32) -> PyResult<bool> {
-        todo!("S5-PY")
+        let t = convert::terrain(name)?;
+        let c = count_i8(count)?;
+        self.guard(|b| Ok(b.set_terrain(t, c)))
     }
     fn activate_side_field(&mut self, seat: u8, name: &str, count: i32) -> PyResult<bool> {
-        todo!("S5-PY")
+        Self::check_seat(seat)?;
+        let s = convert::side_field(name)?;
+        let c = count_i8(count)?;
+        self.guard(|b| Ok(b.activate_side_field(seat, s, c)))
     }
     fn activate_global_field(&mut self, name: &str, count: i32) -> PyResult<bool> {
-        todo!("S5-PY")
+        let g = convert::global_field(name)?;
+        let c = count_i8(count)?;
+        self.guard(|b| Ok(b.activate_global_field(g, c)))
     }
 
     // --- 参照
@@ -127,11 +429,11 @@ impl PyBattle {
     }
     #[getter]
     fn finished(&self) -> bool {
-        todo!("S5-PY")
+        self.inner.finished()
     }
     #[getter]
-    fn phase(&self) -> String {
-        todo!("S5-PY")
+    fn phase(&self) -> &'static str {
+        phase_name(self.inner.phase)
     }
     #[getter]
     fn seed(&self) -> u32 {
@@ -141,21 +443,107 @@ impl PyBattle {
     fn unsupported(&self) -> bool {
         self.inner.unsupported
     }
-    /// `[{name, hp, max_hp, ailment, boosts, moves:[{name,pp,revealed}], item, ability, megaevolved, revealed, stats}]`。
+    #[getter]
+    fn n_selected(&self) -> u8 {
+        self.inner.n_selected
+    }
+    /// `[{name, hp, max_hp, ailment, boosts, moves:[{name,pp,revealed}], item, ability, megaevolved, revealed,
+    /// stats, types, terastallized, tera_type, item_revealed, ability_revealed}]`。
     fn team(&self, py: Python<'_>, seat: u8) -> PyResult<Py<PyAny>> {
-        todo!("S5-PY")
+        Self::check_seat(seat)?;
+        let out = PyList::empty(py);
+        for mon in &self.inner.state(seat).team {
+            let d = PyDict::new(py);
+            d.set_item("name", mon.species.name())?;
+            d.set_item("hp", mon.hp)?;
+            d.set_item("max_hp", mon.max_hp())?;
+            d.set_item("ailment", mon.ailment.id.name())?;
+            let boosts = PyDict::new(py);
+            for s in &Stat::ALL[1..] {
+                boosts.set_item(s.name(), mon.boosts[s.idx()])?;
+            }
+            d.set_item("boosts", boosts)?;
+            let moves = PyList::empty(py);
+            for m in &mon.moves {
+                let md = PyDict::new(py);
+                md.set_item("name", m.id.name())?;
+                md.set_item("pp", m.pp)?;
+                md.set_item("revealed", m.revealed)?;
+                moves.append(md)?;
+            }
+            d.set_item("moves", moves)?;
+            d.set_item("item", mon.item.id.name())?;
+            d.set_item("item_revealed", mon.item.revealed)?;
+            d.set_item("ability", mon.ability.id.name())?;
+            d.set_item("ability_revealed", mon.ability.revealed)?;
+            d.set_item("megaevolved", mon.megaevolved())?;
+            d.set_item("terastallized", mon.is_terastallized)?;
+            d.set_item("tera_type", mon.tera_type.name())?;
+            d.set_item("revealed", mon.revealed)?;
+            d.set_item("stats", PyList::new(py, mon.stats)?)?;
+            d.set_item(
+                "types",
+                PyList::new(py, mon.types().iter().map(|t| t.name()))?,
+            )?;
+            out.append(d)?;
+        }
+        Ok(out.into_any().unbind())
     }
-    fn active_index(&self, seat: u8) -> Option<u8> {
-        todo!("S5-PY")
+    fn active_index(&self, seat: u8) -> PyResult<Option<u8>> {
+        Self::check_seat(seat)?;
+        Ok(self.inner.state(seat).active)
     }
-    fn selected(&self, seat: u8) -> Vec<u8> {
-        todo!("S5-PY")
+    fn selected(&self, seat: u8) -> PyResult<Vec<u32>> {
+        Self::check_seat(seat)?;
+        // Vec<u8> は bytes になるため u32 で返す。
+        Ok(self
+            .inner
+            .state(seat)
+            .selected
+            .iter()
+            .map(|&i| i as u32)
+            .collect())
     }
-    /// `{weather:(name,count), terrain:(..), global:{..}, sides:[{..},{..}]}` (bot_adapter._field_state 互換)。
+    /// `{weather:(name,count), terrain:(name,count), global:{name:count}, sides:[{name:count},{..}]}`
+    /// (bot_adapter._field_state 互換: 有効な場のみ。天候・地形なしは ("", 0))。
     fn field(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        todo!("S5-PY")
+        let b = &self.inner;
+        let out = PyDict::new(py);
+        let w = b.weather.current;
+        let wc = b.weather.slots[w as usize].count;
+        out.set_item(
+            "weather",
+            (w.name(), if w.name().is_empty() { 0 } else { wc }),
+        )?;
+        let t = b.terrain.current;
+        let tc = b.terrain.slots[t as usize].count;
+        out.set_item(
+            "terrain",
+            (t.name(), if t.name().is_empty() { 0 } else { tc }),
+        )?;
+        let g = PyDict::new(py);
+        for f in GlobalField::ALL {
+            let s = &b.global.slots[f as usize];
+            if s.is_active() {
+                g.set_item(f.name(), s.count)?;
+            }
+        }
+        out.set_item("global", g)?;
+        let sides = PyList::empty(py);
+        for side in &b.sides {
+            let d = PyDict::new(py);
+            for f in SideField::ALL {
+                let s = &side.slots[f as usize];
+                if s.is_active() {
+                    d.set_item(f.name(), s.count)?;
+                }
+            }
+            sides.append(d)?;
+        }
+        out.set_item("sides", sides)?;
+        Ok(out.into_any().unbind())
     }
-    /// move は技名またはスロット番号。
+    /// jpoke `calc_damages(attacker, defender, move, critical)`。move は技名または攻撃側の技スロット番号。
     #[pyo3(signature = (atk, dfn, r#move, critical = false))]
     fn calc_damages(
         &mut self,
@@ -164,27 +552,80 @@ impl PyBattle {
         r#move: &Bound<'_, PyAny>,
         critical: bool,
     ) -> PyResult<Vec<i64>> {
-        todo!("S5-PY")
+        let a = self.mon_ref(atk.0, atk.1)?;
+        let d = self.mon_ref(dfn.0, dfn.1)?;
+        let mv = if let Ok(s) = r#move.cast::<PyString>() {
+            convert::move_id(s.to_str()?)?
+        } else {
+            let slot: usize = r#move
+                .extract()
+                .map_err(|_| PyTypeError::new_err("move: 技名 (str) かスロット番号 (int)"))?;
+            let mon = self.inner.mon(a);
+            mon.moves
+                .get(slot)
+                .ok_or_else(|| PyIndexError::new_err(format!("move slot: {slot}")))?
+                .id
+        };
+        self.guard(|b| Ok(b.query_calc_damages(a, d, mv, critical).to_vec()))
     }
-    /// fj-search `policy::switch_risks`。
-    fn switch_risks(&mut self, seat: u8, sel: Vec<u8>) -> PyResult<HashMap<u8, f64>> {
-        todo!("S5-PY")
+    /// fj-search `policy::switch_risks` → `{team 添字: 被ダメ率}` (sel 順)。
+    fn switch_risks(&mut self, py: Python<'_>, seat: u8, sel: Vec<u8>) -> PyResult<Py<PyAny>> {
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let n = self.inner.state(seat).team.len();
+        if let Some(i) = sel.iter().find(|&&i| i as usize >= n) {
+            return Err(PyIndexError::new_err(format!("sel: 不正な添字 {i}")));
+        }
+        let risks = self.guard(|b| Ok(fj_search::policy::switch_risks(b, seat, &sel)))?;
+        let d = PyDict::new(py);
+        for (i, r) in risks {
+            d.set_item(i, r)?;
+        }
+        Ok(d.into_any().unbind())
     }
-    /// fj-search `search::probe`。GIL 解放。
+    /// fj-search `search::probe` (decision `_probe` の `battle.step()` 以降)。GIL 解放。
     fn probe(&mut self, py: Python<'_>, seat: u8, cfg: &PySearchConfig) -> PyResult<PyProbeResult> {
-        todo!("S5-PY")
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let cfg = cfg.inner.clone();
+        let r = self.guard(|b| Ok(py.detach(|| fj_search::probe(b, seat, &cfg))))?;
+        Ok(PyProbeResult {
+            inner: r.map_err(search_err)?,
+        })
     }
-    fn copy(&mut self) -> PyResult<PyBattle> {
-        todo!("S5-PY")
+    /// 盤面の完全な複製 (RNG 状態・ログ込み, jpoke `copy(reseed=False)`)。
+    fn copy(&mut self) -> PyBattle {
+        PyBattle {
+            inner: self.inner.copy(false),
+        }
     }
-    /// logging=True 時。jpoke `EventLog.to_dict` 互換。turn=None は現在のターン (fj-core `event_logs`)。
+    fn __copy__(&mut self) -> PyBattle {
+        self.copy()
+    }
+    /// logging=True 時。jpoke `EventLog.to_dict` 互換の dict 列。turn=None は現在のターン。
     #[pyo3(signature = (turn = None))]
     fn event_logs(&self, py: Python<'_>, turn: Option<i32>) -> PyResult<Py<PyAny>> {
-        todo!("S5-PY")
+        let out = PyList::empty(py);
+        for e in self.inner.event_logs(turn) {
+            out.append(convert::j_to_py(py, &e.to_j())?)?;
+        }
+        Ok(out.into_any().unbind())
+    }
+    fn __repr__(&self) -> String {
+        format!(
+            "Battle(seed={}, turn={}, phase={:?}, winner={:?})",
+            self.inner.seed,
+            self.inner.turn,
+            phase_name(self.inner.phase),
+            self.inner.winner
+        )
     }
 }
 
 /// クラス・関数をモジュールに登録する。
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    todo!("S5-PY")
+    m.add_function(wrap_pyfunction!(check_team, m)?)?;
+    m.add_class::<PyPreparedTeam>()?;
+    m.add_class::<PyBattle>()?;
+    Ok(())
 }

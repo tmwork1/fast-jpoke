@@ -25,6 +25,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(diff::run_diff_scenario, m)?)?;
     m.add_function(wrap_pyfunction!(diff::run_observe_scenario, m)?)?;
-    // Phase 5 (S5-PY): errors / data / battle / search / sim の register を呼ぶ (現状 todo!)。
+    errors::register(m)?;
+    data::register(m)?;
+    battle::register(m)?;
+    search::register(m)?;
+    sim::register(m)?;
     Ok(())
 }

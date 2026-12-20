@@ -734,3 +734,31 @@ bash scripts/check.sh
   `branch_nth(k)` が正しい (base を足すと depth 2 以降 = reseed_count≠0 の obs で並列だけずれる。修正済み、テストで検出)。
 - `SearchCtl::nodes` は入れ子探索のノードも含む (診断用)。
 - 未検証: belief あり (`fill_from_belief`, S4-POL) の toplevel 経路、Nested の入れ子内で起きる不正コマンド (外側 sim の不正は検証済み)。
+## S5-PY: fj-py PyO3 面 (完了、fj-search 結合は S4 マージ待ち)
+
+### 実施内容
+- `errors.rs`: `FastJpokeError` / `UnknownNameError(+ValueError)` / `InvalidCommandError(+ValueError)` / `EngineError(+RuntimeError)`。
+  `create_exception!` は単一継承のため `type(name, bases, dict)` で生成し `PyOnceLock` に保持 (`__module__="fast_jpoke"`)。
+  `catch_engine` が panic を `EngineError("<msg> (seed=, turn=)")` に変換 (PanicException を外に出さない)。
+- `convert.rs`: 名前→ID (`""`=None, 性格 `""`=まじめ)、TeamSpec (`to_kwargs` 形。未知キーは ValueError、evs/ivs は dict 部分上書き|6 要素、
+  能力値キーは hp/atk/.. と H/A/B/C/D/S・acc/eva)、belief (`by`, 挿入順)、`j_to_py`。diff.rs の MonSpec 解析を `mon_from_json`/`option_from_json` として移動。
+- `data.rs` (`_native.data` サブモジュール、`sys.modules` 登録): `resolve_species`/`species`/`move`/`item`/`ability`/`nature`/
+  `type_effectiveness`/`type_chart`/`all_names`/`is_known`/`mega_stones`/`get_mega_base`/`get_mega_forms(loose=)`。dict は jpoke 順。
+  mega API は top-level にも。loose: 括弧なし名で未登録なら `strip_form(s)==name` の全フォルムを POKEDEX 順に dict.update (同ストーン後勝ち)。
+- `battle.rs`: `check_team` (名前・技数・未移植効果。持ち物でメガシンカする場合はメガ形態の特性も検査)、`PreparedTeam`
+  (PreparedTeam を直接構築: S4-POL の `PreparedTeam::new` に依存しない)、`Battle` 全メソッド。`step`/`play_out`/`probe` は `py.detach`。
+  `play_out(policies=)` の方策は呼び出し中だけ差し替えて復元、BotPolicy のエラーは `PolicySink` から送出。
+- `search.rs`/`sim.rs`: `SearchConfig` (検証: max_depth 1..8, threads≥1, 並列+max_nodes 不可, time_limit≥0)、`ProbeResult`、`BotParams`、
+  `BotPolicy`、`sim_eval_many` (deadline は perf_counter 秒 → Instant 換算、空ジョブは即 [])、`SimOutcome`。
+
+### 判断・注意
+- **jpoke より厳格な点**: `Battle.step` は存在しない技スロット・選出外の交代先を `InvalidCommandError` にする (jpoke は型しか検証せず
+  IndexError、fj-core では panic で盤面が壊れる)。イベントを起こさない構造検査のみなので合法手の判定は jpoke と同じ。
+- `available_commands` はターン間 (phase="") では行動コマンド (`available_action_commands`)。
+- 控えの個体を**攻撃側**にした `calc_damages` は fj-core `foe()` が panic → EngineError (防御側が控えは可。bot `_switch_risks` の用途)。
+- `Vec<u8>` は PyO3 で bytes になるため `selected` は u32 で返す。
+- テスト `tests/py/` (40 passed / 7 xfail)。xfail = fj-search の todo!() (probe/switch_risks/BotPolicy play_out/sim_eval_many と、その GIL テスト)。
+  S4 マージ後に xfail が消えることを確認すること (`call_or_xfail` は "not yet implemented" のみ xfail)。
+  GIL テストは別スレッドの時刻記録が呼び出し区間内にあるかで判定 (ハピナス 6 体の無限戦で play_out を ≥50ms 回す)。
+- bot venv (MS Store CPython 3.11.9, uv venv): `maturin build` の `fast_jpoke-0.1.0-cp311-abi3-win_amd64.whl` を展開して import・対戦・mega API 動作確認
+  (python3.dll は MS Store 版にも同梱。インストールは未実施)。
