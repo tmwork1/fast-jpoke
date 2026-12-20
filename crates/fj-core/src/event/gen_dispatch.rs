@@ -12,6 +12,14 @@ use crate::state::{ActiveMove, Battle, CmdList};
 
 pub fn on_calc_speed(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     match key.0 {
+        70 => crate::handlers::ability::かるわざ_modify_speed(b, c, v),
+        109 => crate::handlers::ability_paradox::modify_speed(b, c, v),
+        135 => crate::handlers::ability::サーフテール_modify_speed(b, c, v),
+        155 => crate::handlers::ability::すいすい_modify_speed(b, c, v),
+        171 => crate::handlers::ability::すなかき_modify_speed(b, c, v),
+        183 => crate::handlers::ability::スロースタート_modify_speed(b, c, v),
+        400 => crate::handlers::ability::ゆきかき_boost_speed(b, c, v),
+        404 => crate::handlers::ability::ようりょくそ_boost_speed(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -24,24 +32,32 @@ pub fn on_check_speed_reverse(key: HandlerKey, b: &mut Battle, c: &mut EventCtx,
 
 pub fn on_modify_move_priority(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        21 => crate::handlers::ability::いたずらごころ_modify_move_priority(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_calc_back_tier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        8 => crate::handlers::ability::あとだし_delay_move_order(b, c, v),
+        94 => crate::handlers::ability::きんしのちから_delay_status_move(b, c, v),
+        105 => crate::handlers::ability::クイックドロウ_maybe_fast_attack(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_setup_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        63 => crate::handlers::ability::かたやぶり_disable_foe_ability(b, c, v),
+        95 => crate::handlers::ability::きんしのちから_disable_foe_ability(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_teardown_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        64 => crate::handlers::ability::かたやぶり_restore_foe_ability(b, c, v),
+        96 => crate::handlers::ability::きんしのちから_restore_foe_ability(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -60,20 +76,43 @@ pub fn on_end_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) ->
 
 pub fn on_try_blow(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        88 => crate::handlers::ability::きゅうばん_block_blow(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_ability_enabled(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        13 => crate::handlers::ability::あめふらし_activate_weather(b, c, v),
         17 => crate::handlers::ability::いかく_lower_foe_atk(b, c, v),
+        35 => crate::handlers::ability::エレキメイカー_activate_terrain(b, c, v),
+        41 => crate::handlers::ability::おもかげやどし_boost_stat(b, c, v),
+        46 => crate::handlers::ability::おわりのだいち_activate_weather(b, c, v),
         50 => crate::handlers::ability::announce_ability_triggered(b, c, v),
+        54 => crate::handlers::ability::かがくへんかガス_disable_foe_ability(b, c, v),
+        68 => crate::handlers::ability::かるわざ_init_state(b, c, v),
+        101 => crate::handlers::ability::ぎたい_change_type(b, c, v),
+        107 => crate::handlers::ability_paradox::refresh_paradox_charge_state(b, c, v),
+        117 => crate::handlers::ability::グラスメイカー_activate_terrain(b, c, v),
+        129 => crate::handlers::ability::サイコメイカー_activate_terrain(b, c, v),
+        150 => crate::handlers::ability::じゅうなん_cure_paralysis_on_enable(b, c, v),
+        159 => crate::handlers::ability::すいほう_cure_burn_on_enable(b, c, v),
+        170 => crate::handlers::ability::すなおこし_activate_weather(b, c, v),
+        182 => crate::handlers::ability::スロースタート_start(b, c, v),
+        193 => crate::handlers::ability::ぜったいねむり_switch_in(b, c, v),
+        197 => crate::handlers::ability::そうだいしょう_announce_on_entry(b, c, v),
+        262 => crate::handlers::ability::なまけ_init(b, c, v),
+        267 => crate::handlers::ability::ねつこうかん_cure_burn_on_enable(b, c, v),
+        398 => crate::handlers::ability::やるき_cure_sleep_on_enable(b, c, v),
+        403 => crate::handlers::ability::ゆきふらし_activate_weather(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_ability_disabled(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        48 => crate::handlers::ability::おわりのだいち_deactivate_strong_weather(b, c, v),
+        56 => crate::handlers::ability::かがくへんかガス_gas_deactivate(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -98,27 +137,60 @@ pub fn on_item_gained(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) 
 
 pub fn on_item_lost(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        69 => crate::handlers::ability::かるわざ_activate_on_item_lost(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_switch_in(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        0 => crate::handlers::ability::ARシステム_apply_type(b, c, v),
+        3 => crate::handlers::ability::アイスフェイス_restore_on_switch_in(b, c, v),
+        12 => crate::handlers::ability::あめふらし_activate_weather(b, c, v),
         16 => crate::handlers::ability::いかく_lower_foe_atk(b, c, v),
+        34 => crate::handlers::ability::エレキメイカー_activate_terrain(b, c, v),
+        39 => crate::handlers::ability::おみとおし_reveal_foe_item(b, c, v),
+        40 => crate::handlers::ability::おもかげやどし_boost_stat(b, c, v),
+        45 => crate::handlers::ability::おわりのだいち_activate_weather(b, c, v),
         49 => crate::handlers::ability::announce_ability_triggered(b, c, v),
+        52 => crate::handlers::ability::かがくへんかガス_disable_foe_ability(b, c, v),
+        53 => crate::handlers::ability::かがくへんかガス_disable_new_foe(b, c, v),
+        59 => crate::handlers::ability::かぜのり_boost_atk_in_tailwind(b, c, v),
+        67 => crate::handlers::ability::かるわざ_init_state(b, c, v),
+        71 => crate::handlers::ability::かわりもの_transform_to_opponent(b, c, v),
+        77 => crate::handlers::ability::かんろなミツ_lower_foe_evasion(b, c, v),
+        84 => crate::handlers::ability::きけんよち_warn_threat(b, c, v),
         97 => crate::handlers::ability::announce_ability_triggered(b, c, v),
+        99 => crate::handlers::ability::ぎたい_change_type(b, c, v),
+        103 => crate::handlers::ability::ぎょぐん_enter_school_form(b, c, v),
+        106 => crate::handlers::ability_paradox::refresh_paradox_charge_state(b, c, v),
+        116 => crate::handlers::ability::グラスメイカー_activate_terrain(b, c, v),
+        128 => crate::handlers::ability::サイコメイカー_activate_terrain(b, c, v),
+        169 => crate::handlers::ability::すなおこし_activate_weather(b, c, v),
+        181 => crate::handlers::ability::スロースタート_start(b, c, v),
+        192 => crate::handlers::ability::ぜったいねむり_switch_in(b, c, v),
+        196 => crate::handlers::ability::そうだいしょう_announce_on_entry(b, c, v),
+        261 => crate::handlers::ability::なまけ_init(b, c, v),
+        397 => crate::handlers::ability::やるき_cure_sleep_on_enable(b, c, v),
+        402 => crate::handlers::ability::ゆきふらし_activate_weather(b, c, v),
+        405 => crate::handlers::ability::よちむ_reveal_strongest_move(b, c, v),
+        408 => crate::handlers::ability::リミットシールド_enter_meteor_form(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_field_change(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        4 => crate::handlers::ability::アイスフェイス_restore_on_snow(b, c, v),
+        100 => crate::handlers::ability::ぎたい_change_type(b, c, v),
+        108 => crate::handlers::ability_paradox::refresh_paradox_charge_state(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_field_activate(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Field) -> HR<Field> {
     match key.0 {
+        60 => crate::handlers::ability::かぜのり_boost_atk_on_tailwind_start(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -131,12 +203,19 @@ pub fn on_field_deactivate(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v:
 
 pub fn on_switch_out(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        30 => crate::handlers::ability::うのミサイル_revert_form(b, c, v),
+        47 => crate::handlers::ability::おわりのだいち_deactivate_strong_weather(b, c, v),
+        55 => crate::handlers::ability::かがくへんかガス_gas_deactivate(b, c, v),
+        130 => crate::handlers::ability::さいせいりょく_heal_on_withdraw(b, c, v),
+        136 => crate::handlers::ability::しぜんかいふく_cure_ailment(b, c, v),
+        412 => crate::handlers::ability::リミットシールド_revert_form(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_modify_command_options(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: CmdList) -> HR<CmdList> {
     match key.0 {
+        127 => crate::handlers::ability::ごりむちゅう_restrict_commands(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -149,6 +228,8 @@ pub fn on_before_action(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()
 
 pub fn on_terastallize(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        42 => crate::handlers::ability::おもかげやどし_boost_stat(b, c, v),
+        194 => crate::handlers::ability::ゼロフォーミング_clear_field(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -167,24 +248,29 @@ pub fn on_modify_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Opt
 
 pub fn on_modify_hit_count(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        43 => crate::handlers::ability::おやこあい_modify_hit_count(b, c, v),
+        164 => crate::handlers::ability::スキルリンク_modify_hit_count(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_modify_hit_check_each_time(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        165 => crate::handlers::ability::スキルリンク_modify_hit_check_each_time(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_try_action(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        263 => crate::handlers::ability::なまけ_try_action(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_move_charge(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        27 => crate::handlers::ability::うのミサイル_load_prey_on_charge(b, c, v),
         691 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::Dig),
         876 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::IceBurn),
         879 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::SkyAttack),
@@ -200,6 +286,9 @@ pub fn on_move_charge(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: boo
 
 pub fn on_try_move_1(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        137 => crate::handlers::ability::しめりけ_block_explosion_self(b, c, v),
+        138 => crate::handlers::ability::しめりけ_block_explosion_foe(b, c, v),
+        152 => crate::handlers::ability::じょおうのいげん_block_priority(b, c, v),
         983 => crate::handlers::common::gravity_restricted_fail(b, c, v),
         _ => unported(b, key, v),
     }
@@ -207,12 +296,20 @@ pub fn on_try_move_1(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool
 
 pub fn on_try_move_2(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        81 => crate::handlers::ability::がんじょう_block_ohko(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_before_apply_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        22 => crate::handlers::ability::いたずらごころ_blocked_by_dark(b, c, v),
+        37 => crate::handlers::ability::おうごんのからだ_block_status_move(b, c, v),
+        58 => crate::handlers::ability::かぜのり_absorb_wind(b, c, v),
+        72 => crate::handlers::ability::かんそうはだ_absorb_water(b, c, v),
+        121 => crate::handlers::ability::こんがりボディ_absorb_fire(b, c, v),
+        195 => crate::handlers::ability::そうしょく_absorb_grass(b, c, v),
+        406 => crate::handlers::ability::よびみず_absorb_water(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -249,6 +346,9 @@ pub fn on_status_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
 
 pub fn on_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     match key.0 {
+        120 => crate::handlers::ability::こぼれダネ_set_grassy_terrain(b, c, v),
+        148 => crate::handlers::ability::じきゅうりょく_boost_B_on_hit(b, c, v),
+        177 => crate::handlers::ability::すなはき_set_sandstorm(b, c, v),
         661 => crate::handlers::move_attack::わるあがき_self_damage(b, c, v),
         _ => unported(b, key, v),
     }
@@ -262,6 +362,9 @@ pub fn on_pay_hp(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> H
 
 pub fn on_modify_move_damage(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        2 => crate::handlers::ability::アイスフェイス_block_physical(b, c, v),
+        44 => crate::handlers::ability::おやこあい_reduce_second_damage(b, c, v),
+        79 => crate::handlers::ability::がんじょう_survive_lethal(b, c, v),
         708 => crate::handlers::move_attack::half_damage(b, c, v),
         947 => crate::handlers::move_attack::ohko_damage(b, c, v),
         1017 => crate::handlers::move_attack::level_fixed_damage(b, c, v),
@@ -271,6 +374,11 @@ pub fn on_modify_move_damage(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
 
 pub fn on_modify_non_move_damage(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     match key.0 {
+        20 => crate::handlers::ability::いしあたま_ignore_recoil(b, c, v),
+        80 => crate::handlers::ability::がんじょう_survive_confusion_damage(b, c, v),
+        172 => crate::handlers::ability::すなかき_ignore_sandstorm_damage(b, c, v),
+        174 => crate::handlers::ability::すながくれ_ignore_sandstorm_damage(b, c, v),
+        176 => crate::handlers::ability::すなのちから_ignore_sandstorm_damage(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -283,12 +391,29 @@ pub fn on_modify_poison_damage(key: HandlerKey, b: &mut Battle, c: &mut EventCtx
 
 pub fn on_modify_secondary_chance(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: f64) -> HR<f64> {
     match key.0 {
+        414 => crate::handlers::ability::りんぷん_block_secondary_chance(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     match key.0 {
+        6 => crate::handlers::ability::あくしゅう_maybe_flinch(b, c, v),
+        18 => crate::handlers::ability::いかりのこうら_boost_on_half_hp(b, c, v),
+        19 => crate::handlers::ability::いかりのつぼ_max_atk_on_crit(b, c, v),
+        78 => crate::handlers::ability::カーリーヘアー_lower_spd_on_contact(b, c, v),
+        113 => crate::handlers::ability::くだけるよろい_drop_B_boost_S(b, c, v),
+        131 => crate::handlers::ability::さまようたましい_swap_ability_on_contact(b, c, v),
+        132 => crate::handlers::ability::さめはだ_chip_contact_attacker(b, c, v),
+        147 => crate::handlers::ability::じきゅうりょく_boost_B_on_damage_hit(b, c, v),
+        151 => crate::handlers::ability::じょうききかん_max_boost_speed(b, c, v),
+        188 => crate::handlers::ability::せいぎのこころ_boost_atk_on_dark(b, c, v),
+        191 => crate::handlers::ability::せいでんき_maybe_paralyze_attacker(b, c, v),
+        265 => crate::handlers::ability::ぬめぬめ_lower_spd_on_contact(b, c, v),
+        266 => crate::handlers::ability::ねつこうかん_boost_atk_on_fire(b, c, v),
+        270 => crate::handlers::ability::のろわれボディ_maybe_disable_move(b, c, v),
+        420 => crate::handlers::ability::わたげ_lower_spd_on_hit(b, c, v),
+        421 => crate::handlers::ability::わるいてぐせ_steal_item(b, c, v),
         669 => crate::handlers::move_attack::アイアンテール_lower_defender_def(b, c, v),
         786 => crate::handlers::move_attack::かえんほうしゃ_apply_burn_to_defender(b, c, v),
         _ => unported(b, key, v),
@@ -303,12 +428,17 @@ pub fn on_miss(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<
 
 pub fn on_move_end(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        28 => crate::handlers::ability::うのミサイル_load_prey(b, c, v),
+        126 => crate::handlers::ability::ごりむちゅう_lock_move__ON_MOVE_END(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_hp_changed(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     match key.0 {
+        83 => crate::handlers::ability::ききかいひ_switch_on_half_hp(b, c, v),
+        187 => crate::handlers::ability::スワームチェンジ_revert_form_on_faint(b, c, v),
+        200 => crate::handlers::ability::ソウルハート_boost_spa_on_faint(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -327,18 +457,36 @@ pub fn on_berry_consumed(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: (
 
 pub fn on_move_ko(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     match key.0 {
+        85 => crate::handlers::ability::きずなへんげ_boost_on_ko(b, c, v),
+        115 => crate::handlers::ability::くろのいななき_boost(b, c, v),
+        141 => crate::handlers::ability::しろのいななき_boost(b, c, v),
+        154 => crate::handlers::ability::じんばいったい_boost(b, c, v),
+        199 => crate::handlers::ability::ソウルハート_boost_spa_on_ko(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_after_action_resolved(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        38 => crate::handlers::ability::おどりこ_copy_dance_move(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_turn_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        5 => crate::handlers::ability::アイスボディ_heal(b, c, v),
+        11 => crate::handlers::ability::あめうけざら_heal(b, c, v),
+        32 => crate::handlers::ability::うるおいボディ_cure_ailment_in_rain(b, c, v),
+        61 => crate::handlers::ability::かそく_boost_speed(b, c, v),
+        74 => crate::handlers::ability::かんそうはだ_change_hp_by_weather(b, c, v),
+        104 => crate::handlers::ability::ぎょぐん_update_form(b, c, v),
+        134 => crate::handlers::ability::サンパワー_take_sun_damage(b, c, v),
+        139 => crate::handlers::ability::しゅうかく_restore_berry(b, c, v),
+        185 => crate::handlers::ability::スロースタート_tick(b, c, v),
+        186 => crate::handlers::ability::スワームチェンジ_form_change_on_low_hp(b, c, v),
+        260 => crate::handlers::ability::ナイトメア_damage_sleeping_foe(b, c, v),
+        409 => crate::handlers::ability::リミットシールド_update_form(b, c, v),
         535 => crate::handlers::item::たべのこし_heal(b, c, v),
         _ => unported(b, key, v),
     }
@@ -358,23 +506,33 @@ pub fn on_modify_heal(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32)
 
 pub fn on_before_apply_ailment(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
     match key.0 {
+        90 => crate::handlers::ability::きよめのしお_prevent_ailment(b, c, v),
         149 => crate::handlers::ability::prevent_paralysis_ailment(b, c, v),
         158 => crate::handlers::ability::prevent_burn_ailment(b, c, v),
         160 => crate::handlers::ability::prevent_sleep_ailment(b, c, v),
         306 => crate::handlers::ability::prevent_poison_ailment(b, c, v),
         370 => crate::handlers::ability::prevent_freeze_ailment(b, c, v),
+        410 => crate::handlers::ability::リミットシールド_prevent_ailment(b, c, v),
+        415 => crate::handlers::ability::リーフガード_prevent_ailment(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_apply_ailment(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
     match key.0 {
+        145 => crate::handlers::ability::シンクロ_return_ailment(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_before_apply_volatile(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
     match key.0 {
+        15 => crate::handlers::ability::アロマベール_prevent_volatile(b, c, v),
+        91 => crate::handlers::ability::きよめのしお_prevent_volatile(b, c, v),
+        161 => crate::handlers::ability::スイートベール_prevent_volatile(b, c, v),
+        189 => crate::handlers::ability::せいしんりょく_prevent_volatile(b, c, v),
+        396 => crate::handlers::ability::やるき_prevent_volatile(b, c, v),
+        411 => crate::handlers::ability::リミットシールド_prevent_drowsy(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -393,18 +551,27 @@ pub fn on_volatile_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Vol
 
 pub fn on_before_modify_stat(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: StatDelta) -> HR<StatDelta> {
     match key.0 {
+        10 => crate::handlers::ability::あまのじゃく_reverse_stat(b, c, v),
+        51 => crate::handlers::ability::かいりきバサミ_block_A_drop(b, c, v),
+        87 => crate::handlers::ability::きもったま_block_intimidate(b, c, v),
+        114 => crate::handlers::ability::クリアボディ_block_stat_drop(b, c, v),
+        143 => crate::handlers::ability::するどいめ_block_ACC_drop(b, c, v),
+        146 => crate::handlers::ability::シンプル_modify_stat_delta(b, c, v),
+        190 => crate::handlers::ability::せいしんりょく_block_intimidate(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_modify_stat(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: StatDelta) -> HR<StatDelta> {
     match key.0 {
+        65 => crate::handlers::ability::かちき_boost_spa_on_stat_drop(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_pp_consumed(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        125 => crate::handlers::ability::ごりむちゅう_lock_move__ON_PP_CONSUMED(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -442,6 +609,7 @@ pub fn on_modify_bind_duration(key: HandlerKey, b: &mut Battle, c: &mut AttackCt
 
 pub fn on_check_weather_enabled(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        33 => crate::handlers::ability::エアロック_check_weather_enabled(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -466,12 +634,17 @@ pub fn on_check_hazard_immune(key: HandlerKey, b: &mut Battle, c: &mut EventCtx,
 
 pub fn on_check_trapped(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        14 => crate::handlers::ability::ありじごく_check_trapped(b, c, v),
+        57 => crate::handlers::ability::かげふみ_check_trapped(b, c, v),
+        153 => crate::handlers::ability::じりょく_check_trapped(b, c, v),
+        264 => crate::handlers::ability::にげあし_ignore_trapped(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_check_nervous(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        98 => crate::handlers::ability::きんちょうかん_check_nervous(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -484,12 +657,17 @@ pub fn on_check_ability_disable(key: HandlerKey, b: &mut Battle, c: &mut EventCt
 
 pub fn on_check_item_change(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1 => crate::handlers::ability::ARシステム_prevent_item_change(b, c, v),
+        269 => crate::handlers::ability::ねんちゃく_prevent_item_change(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_modify_move_type(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Type) -> HR<Type> {
     match key.0 {
+        31 => crate::handlers::ability::うるおいボイス_modify_move_type(b, c, v),
+        162 => crate::handlers::ability::スカイスキン_modify_move_type(b, c, v),
+        273 => crate::handlers::ability::ノーマルスキン_modify_move_type(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -508,12 +686,15 @@ pub fn on_modify_base_power(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, 
 
 pub fn on_check_hit_substitute(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        166 => crate::handlers::ability::すじがねいり_bypass_substitute(b, c, v),
+        178 => crate::handlers::ability::すりぬけ_bypass_substitute(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_check_contact(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        36 => crate::handlers::ability::えんかく_nullify_contact(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -526,12 +707,18 @@ pub fn on_check_contact_reaction(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_modify_accuracy(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
     match key.0 {
+        140 => crate::handlers::ability::しょうりのほし_modify_accuracy(b, c, v),
+        173 => crate::handlers::ability::すながくれ_reduce_accuracy(b, c, v),
+        271 => crate::handlers::ability::ノーガード_guarantee_hit(b, c, v),
+        272 => crate::handlers::ability::ノーガード_guarantee_hit(b, c, v),
+        401 => crate::handlers::ability::ゆきがくれ_reduce_accuracy(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_get_stat_rank(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: (i8, i8)) -> HR<(i8, i8)> {
     match key.0 {
+        144 => crate::handlers::ability::するどいめ_ignore_evasion(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -544,18 +731,30 @@ pub fn on_modify_bind_damage(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
 
 pub fn on_calc_critical_rank(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        89 => crate::handlers::ability::きょううん_modify_critical_rank(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_modify_critical_rate(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: f64) -> HR<f64> {
     match key.0 {
+        66 => crate::handlers::ability::カブトアーマー_block_crit(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_calc_power_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        9 => crate::handlers::ability::アナライズ_boost_power(b, c, v),
+        62 => crate::handlers::ability::かたいツメ_modify_power(b, c, v),
+        82 => crate::handlers::ability::がんじょうあご_modify_power(b, c, v),
+        93 => crate::handlers::ability::きれあじ_modify_power(b, c, v),
+        163 => crate::handlers::ability::スカイスキン_modify_power(b, c, v),
+        167 => crate::handlers::ability::すてみ_boost_power(b, c, v),
+        175 => crate::handlers::ability::すなのちから_modify_power(b, c, v),
+        198 => crate::handlers::ability::そうだいしょう_modify_power(b, c, v),
+        268 => crate::handlers::ability::ねつぼうそう_modify_power(b, c, v),
+        274 => crate::handlers::ability::ノーマルスキン_boost_power(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -568,12 +767,31 @@ pub fn on_calc_atk_rank_modifier(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_calc_atk_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        7 => crate::handlers::ability::あついしぼう_reduce_fire_ice(b, c, v),
+        24 => crate::handlers::ability::いわはこび_modify_atk(b, c, v),
+        92 => crate::handlers::ability::きよめのしお_reduce_ghost(b, c, v),
+        110 => crate::handlers::ability_paradox::apply_atk_modifier(b, c, v),
+        118 => crate::handlers::ability::しんりょくもうかげきりゅうむしのしらせ_modify_atk(b, c, v),
+        122 => crate::handlers::ability::こんじょう_modify_atk(b, c, v),
+        124 => crate::handlers::ability::ごりむちゅう_modify_atk(b, c, v),
+        133 => crate::handlers::ability::サンパワー_modify_atk(b, c, v),
+        156 => crate::handlers::ability::すいほう_boost_water(b, c, v),
+        157 => crate::handlers::ability::すいほう_reduce_fire(b, c, v),
+        184 => crate::handlers::ability::スロースタート_modify_atk(b, c, v),
+        407 => crate::handlers::ability::よわき_modify_atk(b, c, v),
+        413 => crate::handlers::ability::りゅうのあぎと_modify_atk(b, c, v),
+        416 => crate::handlers::ability::わざわいのうつわ_reduce_C(b, c, v),
+        417 => crate::handlers::ability::わざわいのおふだ_reduce_A(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_calc_def_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        111 => crate::handlers::ability_paradox::apply_def_modifier(b, c, v),
+        112 => crate::handlers::ability::くさのけがわ_boost_B(b, c, v),
+        418 => crate::handlers::ability::わざわいのたま_reduce_D(b, c, v),
+        419 => crate::handlers::ability::わざわいのつるぎ_reduce_B(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -592,18 +810,25 @@ pub fn on_calc_atk_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_calc_def_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        86 => crate::handlers::ability::きもったま_ghost_immune_bypass(b, c, v),
+        142 => crate::handlers::ability::しんがん_ghost_immune_bypass(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_calc_burn_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        123 => crate::handlers::ability::こんじょう_ignore_burn_penalty(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_calc_damage_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        23 => crate::handlers::ability::いろめがね_boost_ineffective(b, c, v),
+        73 => crate::handlers::ability::かんそうはだ_modify_fire_damage(b, c, v),
+        119 => crate::handlers::ability::こおりのりんぷん_reduce_special_damage(b, c, v),
+        168 => crate::handlers::ability::スナイパー_boost_critical(b, c, v),
         690 => crate::handlers::move_attack::reduce_damage_in_double_battle(b, c, v),
         _ => unported(b, key, v),
     }
@@ -623,12 +848,14 @@ pub fn on_calc_final_damage_modifier(key: HandlerKey, b: &mut Battle, c: &mut At
 
 pub fn on_check_bypass_screen(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        179 => crate::handlers::ability::すりぬけ_bypass_screen(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_check_bypass_status_guard(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        180 => crate::handlers::ability::すりぬけ_bypass_status_guard(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -640,7 +867,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
+pub static PORTED: [u64; 25] = [0xffffffffd9ffffff, 0xffffffbfffffe7ff, 0xffffffffffffffff, 0x00000000000001ff, 0x000400000007fff0, 0x0004000000000000, 0x0000003fffff7000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
 
 /// `key` の関数が移植済みか。
 #[inline]
