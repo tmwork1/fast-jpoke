@@ -576,7 +576,7 @@ bash scripts/check.sh
 ### 差分結果 (`panic-unported` ビルド、xfail 0)
 - 固定シナリオ・p2d 全一致。
 - 統合前ビルド: 基本 5,000 + 拡張 5,000 一致、champions 10,000 で不一致 1 (上記へんしん) → 修正後 champions 0〜9,999 一致。
-- 最終ビルド: 下記「最終ファジング」参照。
+- 最終ビルド (共通化後): 基本 5,000 + 拡張 5,000 + champions 5,000 = 15,000 件全一致、`scripts/check.sh` 緑。
 
 ### 性能 (release, `bench_playout`, SharedRandom, ログ無効)
 - ハンドラなし 3v3: 1.41 µs/step (26 µs/対戦)。clone 645 ns / branch 885 ns、`size_of::<Battle>()` = 11,088 B。
