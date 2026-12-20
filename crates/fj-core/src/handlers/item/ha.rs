@@ -153,7 +153,7 @@ pub fn ヒメリのみ_restore_pp(b: &mut Battle, c: &mut AttackCtx, v: i32) -> 
     let mon = c.attacker;
     if b.active_move_pp(&c.mv) == 0 {
         let pp = himeri_pp_restore_cap(b, mon).min(c.mv.id.data().pp);
-        set_active_move_pp(b, &mut c.mv, pp);
+        b.set_active_move_pp(&mut c.mv, pp);
         _announce_and_consume_item(b, mon, true);
     }
     HR::cont(v)
@@ -278,6 +278,15 @@ pub fn ふしぎのプレート_modify_power_by_type(
     v: i32,
 ) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Psychic, 4915)
+}
+
+/// `ブーストエナジー_refresh_paradox_charge` (`:1827`, ON_ITEM_ENABLED / ON_ITEM_GAINED)。
+pub fn ブーストエナジー_refresh_paradox_charge(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
+    crate::handlers::ability_paradox::refresh_paradox_charge_state(b, c, v)
 }
 
 /// `ブーストエナジー_prevent_item_change` (`:1797`)。

@@ -16,8 +16,25 @@ pub fn やるき_prevent_volatile(b: &mut Battle, c: &mut EventCtx, v: Volatile)
     _prevent_volatile(b, c, v, Some(&[Volatile::YawnState]))
 }
 
-// ゆうばく_damage_attacker_on_ko (`:4617`) は `modify_hp(reason="ability")` を使うが HpReason に "ability" が無い
-// (契約変更待ち)。未移植のまま。
+/// `ゆうばく_damage_attacker_on_ko` (`:4617`, ON_MOVE_KO)。
+pub fn ゆうばく_damage_attacker_on_ko(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
+    let att = c.attacker;
+    if !b.is_contact_reaction(c) || b.mon(att).fainted() {
+        return HR::cont(v);
+    }
+    if b.mon(att).ability.name() == Ability::Damp {
+        return HR::cont(v);
+    }
+    let damage = (b.mon(att).max_hp() as i32 / 4).max(1);
+    b.modify_hp(att, HpDelta::Value(-damage), None, HpReason::Ability);
+    let def = c.defender.expect("defender が無い");
+    _announce_ability_triggered(b, def);
+    HR::cont(v)
+}
 
 /// `ゆきかき_boost_speed` (`:4639`)。
 pub fn ゆきかき_boost_speed(b: &mut Battle, _c: &mut EventCtx, v: i32) -> HR<i32> {
@@ -137,6 +154,26 @@ pub fn よわき_modify_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32
 mod tests {
     use crate::handlers::prelude::*;
     use crate::handlers::test_util::*;
+
+    /// ゆうばく: 接触技で倒されると攻撃側に最大 HP の 1/4。しめりけ持ちの攻撃側には発動しない。
+    #[test]
+    fn aftermath_damages_contact_attacker() {
+        let mut d = mon(Species::Magikarp, Move::Tackle);
+        d.ability = Ability::Aftermath;
+        let mut b = battle_with(mon(Species::Pikachu, Move::Tackle), d.clone());
+        let att = active(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        let max = b.mon(att).max_hp();
+        super::ゆうばく_damage_attacker_on_ko(&mut b, &mut c, PyVal::None);
+        assert_eq!(b.mon(att).hp, max - max / 4);
+        let mut a = mon(Species::Pikachu, Move::Tackle);
+        a.ability = Ability::Damp;
+        let mut b = battle_with(a, d);
+        let att = active(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        super::ゆうばく_damage_attacker_on_ko(&mut b, &mut c, PyVal::None);
+        assert_eq!(b.mon(att).hp, b.mon(att).max_hp());
+    }
 
     /// よちむ: 最高威力の技を公開。候補 1 つでも choice で乱数を消費する。
     #[test]

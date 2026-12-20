@@ -488,14 +488,6 @@ pub(super) fn himeri_select_move_to_restore(b: &Battle, mon: MonRef) -> Option<u
     m.moves.iter().position(|s| s.pp == 0).map(|i| i as u8)
 }
 
-/// 実行中技の pp 書き込み (engine `set_active_move_pp` が非公開のため。共通化候補)。
-pub(super) fn set_active_move_pp(b: &mut Battle, mv: &mut ActiveMove, pp: u32) {
-    match mv.slot {
-        Some((o, i)) => b.mon_mut(o).moves[i as usize].pp = pp.min(u8::MAX as u32) as u8,
-        None => mv.temp_pp = pp,
-    }
-}
-
 /// `flinch_on_hit_10pct` の対象外 (`_INNATE_FLINCH_MOVES`, `:588`)。jpoke に無い技名 (未実装技) は除外。
 const _INNATE_FLINCH_MOVES: &[&str] = &[
     "3ぼんのや",

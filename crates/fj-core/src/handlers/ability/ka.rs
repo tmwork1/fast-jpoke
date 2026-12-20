@@ -550,8 +550,38 @@ pub fn ぎたい_change_type(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> 
     HR::cont(v)
 }
 
-// ぎゃくじょう_boost_spa_on_half_hp (`:1497`) は modify_stats(reason="ぎゃくじょう") だが StatReason に
-// 該当値が無い (契約変更待ち)。未移植のまま。
+/// `ぎゃくじょう_boost_spa_on_half_hp` (`:1497`, ON_DAMAGE_HIT)。いかりのこうらと同じ idiom。
+pub fn ぎゃくじょう_boost_spa_on_half_hp(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
+    let mon = c.defender.expect("defender が無い");
+    if !b.mon(mon).alive() {
+        return HR::cont(v);
+    }
+    let hp = b.mon(mon).hp as i32;
+    let vi = v.as_int().unwrap_or(0) as i32;
+    let hp_before = *c.berserk_hp_before.get_or_insert(hp + vi);
+    let is_last_hit = c.hit_index == c.hit_count || b.mon(c.attacker).fainted();
+    if !is_last_hit {
+        return HR::cont(v);
+    }
+    let max_hp = b.mon(mon).max_hp() as i32;
+    if _crossed_half_hp(hp_before, hp, max_hp)
+        && !b
+            .modify_stats(
+                mon,
+                &[(Stat::Spa, 1)],
+                Some(c.attacker),
+                StatReason::Berserk,
+            )
+            .is_empty()
+    {
+        _announce_ability_triggered(b, mon);
+    }
+    HR::cont(v)
+}
 
 /// `ぎょぐん_enter_school_form` (`:1526`)。
 pub fn ぎょぐん_enter_school_form(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
@@ -780,6 +810,21 @@ pub fn ごりむちゅう_restrict_commands(
 mod tests {
     use crate::handlers::prelude::*;
     use crate::handlers::test_util::*;
+
+    /// ぎゃくじょう: 半分を跨いだ最終ヒットで C+1 (display_reason "ぎゃくじょう")。
+    #[test]
+    fn berserk_boosts_spa_on_half() {
+        let mut d = mon(Species::Magikarp, Move::Tackle);
+        d.ability = Ability::Berserk;
+        let mut b = battle_with(mon(Species::Pikachu, Move::Tackle), d);
+        let me = active(&b, 1);
+        let max = b.mon(me).max_hp();
+        let dmg = max - max / 2 + 1;
+        b.mon_mut(me).hp = max - dmg;
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        super::ぎゃくじょう_boost_spa_on_half_hp(&mut b, &mut c, PyVal::Int(dmg as i64));
+        assert_eq!(b.mon(me).boosts[Stat::Spa.idx()], 1);
+    }
     use crate::state::AbilityStateKind;
 
     fn with_ability(sp: Species, a: Ability) -> crate::state::PokemonBuild {

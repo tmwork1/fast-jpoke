@@ -29,7 +29,8 @@ pub struct SwitchMem {
     pub pp_consumed_moves: ArrayVec<Move, 8>,
     pub ability_override_type: Option<Type>,
     pub volatile_override_type: Option<Type>,
-    pub move_override_types: Option<ArrayVec<Type, 2>>,
+    /// jpoke `list(defender.types)` (ミラータイプ。追加タイプ込み、最大 6)。
+    pub move_override_types: Option<ArrayVec<Type, 6>>,
     pub added_types: ArrayVec<Type, 3>,
     pub removed_types: ArrayVec<Type, 3>,
     /// jpoke `list(target.types)` (追加タイプ込み。base 2 + added 3 で最大 5)。

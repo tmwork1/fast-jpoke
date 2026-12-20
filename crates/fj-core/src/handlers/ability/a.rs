@@ -688,8 +688,37 @@ pub fn うのミサイル_revert_form(b: &mut Battle, c: &mut EventCtx, v: ()) -
     HR::cont(v)
 }
 
-// うのミサイル_spit_out_prey (`:745`) は `modify_hp(reason="ability")` を使うが HpReason に "ability" が無い
-// (契約変更待ち)。未移植のまま。
+/// `うのミサイル_spit_out_prey` (`:745`, ON_DAMAGE_HIT)。
+pub fn うのミサイル_spit_out_prey(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+    let mon = c.defender.expect("defender が無い");
+    let form = b.mon(mon).name();
+    let m = b.mon(mon);
+    if !matches!(form, Species::CramorantGulping | Species::CramorantGorging)
+        || m.has_volatile(Volatile::Fly)
+        || m.has_volatile(Volatile::Dig)
+        || m.has_volatile(Volatile::Dive)
+        || m.has_volatile(Volatile::ShadowForce)
+        || b.mon(c.attacker).fainted()
+    {
+        return HR::cont(v);
+    }
+    b.mon_mut(mon)
+        .set_form(Species::Cramorant, HpPolicy::KeepAbsolute);
+    _announce_ability_triggered(b, mon);
+    let att = c.attacker;
+    let damage = (b.mon(att).max_hp() as i32 / 4).max(1);
+    b.modify_hp(att, HpDelta::Value(-damage), Some(mon), HpReason::Ability);
+    if form == Species::CramorantGulping {
+        b.modify_stats(att, &[(Stat::Def, -1)], Some(mon), StatReason::None);
+    } else {
+        let opts = AilmentOpts {
+            source: Some(mon),
+            ..Default::default()
+        };
+        b.apply_ailment(att, Ailment::Paralysis, opts);
+    }
+    HR::cont(v)
+}
 
 /// `うるおいボイス_modify_move_type` (`:773`)。
 pub fn うるおいボイス_modify_move_type(
@@ -864,6 +893,24 @@ pub fn おわりのだいち_deactivate_strong_weather(
 mod tests {
     use crate::handlers::prelude::*;
     use crate::handlers::test_util::*;
+
+    /// うのミサイル: うのみのすがたで被弾 → 通常に戻り、攻撃側に 1/4 ダメージ + B-1。
+    #[test]
+    fn gulp_missile_spits_prey() {
+        let mut d = mon(Species::Cramorant, Move::Tackle);
+        d.ability = Ability::GulpMissile;
+        let mut b = battle_with(mon(Species::Pikachu, Move::Tackle), d);
+        let me = active(&b, 1);
+        b.mon_mut(me)
+            .set_form(Species::CramorantGulping, super::HpPolicy::KeepAbsolute);
+        let att = active(&b, 0);
+        let max = b.mon(att).max_hp();
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        super::うのミサイル_spit_out_prey(&mut b, &mut c, PyVal::Int(1));
+        assert_eq!(b.mon(me).name(), Species::Cramorant);
+        assert_eq!(b.mon(att).hp, max - max / 4);
+        assert_eq!(b.mon(att).boosts[Stat::Def.idx()], -1);
+    }
     use crate::state::Battle;
 
     fn with_ability(sp: Species, a: Ability) -> crate::state::PokemonBuild {

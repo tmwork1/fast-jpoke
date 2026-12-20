@@ -71,6 +71,8 @@ pub enum HpReason {
     BenchHeal,
     Drain,
     Perish,
+    /// `"ability"` (jpoke の Literal 外。ゆうばく・うのミサイル)
+    Ability,
 }
 
 /// jpoke `StatChangeReason`。
@@ -87,6 +89,12 @@ pub enum StatReason {
     Opportunist,
     /// `ものまねハーブ`
     MirrorHerb,
+    /// `ムラっけ` (jpoke の Literal 外)
+    Moody,
+    /// `ぎゃくじょう` (jpoke の Literal 外)
+    Berserk,
+    /// `あめまみれ` (jpoke の Literal 外)
+    SyrupBomb,
 }
 
 /// jpoke `AbilityState` (`model/ability.py` の `state`)。

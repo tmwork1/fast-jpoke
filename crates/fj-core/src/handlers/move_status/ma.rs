@@ -267,15 +267,10 @@ fn ミラータイプ_取得_対象タイプ(b: &Battle, mon: MonRef) -> TypeLis
 }
 
 /// `ミラータイプ_apply` (`:3085`): move_override_types = 対象のタイプ、added_types をリセット。
-/// 契約の `move_override_types` は最大 2 タイプ。3 タイプ以上 (追加タイプ込み) は表現できないので
-/// `unsupported` を立てて先頭 2 つ (契約変更依頼)。
 pub fn ミラータイプ_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let t = ミラータイプ_取得_対象タイプ(b, def(c));
-    if t.len() > 2 {
-        b.unsupported = true;
-    }
     let m = b.mon_mut(c.attacker);
-    m.mem_switch.move_override_types = Some(t.iter().copied().take(2).collect());
+    m.mem_switch.move_override_types = Some(t);
     m.mem_switch.added_types.clear();
     HR::cont(v)
 }

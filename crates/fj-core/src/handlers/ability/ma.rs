@@ -259,53 +259,10 @@ pub fn ミラーアーマー_reflect_stat_drop(
     HR::cont(v)
 }
 
-/// ムラっけ用 `modify_stats(..., reason="ムラっけ")`。jpoke の StatChangeReason に無い文字列を渡しているため
-/// `StatReason` で表せない (ctx.stat_change_reason を比較するハンドラは全て不一致 = `StatReason::None` と同値)。
-/// engine `Battle::modify_stats` (`core/status_manager.py:136-192`) と同手順で、ログの display_reason のみ "ムラっけ"。
-/// 共通化候補 (契約に `StatReason::Moody` を足せば不要)。
+/// `battle.modify_stats(mon, {stat: delta}, source=mon, reason="ムラっけ")`。
 fn _modify_stats_moody(b: &mut Battle, target: MonRef, stat: Stat, delta: i8) -> bool {
-    let mut ctx = EventCtx {
-        target: Some(target),
-        source: Some(target),
-        ..Default::default()
-    };
-    let stats = b.emit::<ev::OnBeforeModifyStat>(&mut ctx, stats(&[(stat, delta)]));
-    let mut actual = StatDelta::new();
-    for &(s, value) in &stats {
-        if value == 0 {
-            continue;
-        }
-        let a = b.mon_mut(target).modify_stat(s, value);
-        if a == 0 {
-            continue;
-        }
-        if let Some(e) = actual.iter_mut().find(|(x, _)| *x == s) {
-            e.1 = a;
-        } else {
-            actual.push((s, a));
-        }
-    }
-    let reason = ReasonStr::Static("ムラっけ");
-    if !actual.is_empty() {
-        let m = b.mon_mut(target);
-        if actual.iter().any(|(_, v)| *v < 0) {
-            m.mem_turn.stat_lowered = true;
-        }
-        if actual.iter().any(|(_, v)| *v > 0) {
-            m.mem_turn.stat_raised = true;
-        }
-        let payload = Payload::StatChange {
-            stats: actual.clone(),
-            source: Some(b.mon(target).name()),
-            reason,
-        };
-        b.log(LogSrc::Mon(target), LogCode::StatChanged, payload);
-        b.emit::<ev::OnModifyStat>(&mut ctx, actual.clone());
-    } else {
-        let payload = Payload::Failure { mv: None, reason };
-        b.log(LogSrc::Mon(target), LogCode::StatChangeBlocked, payload);
-    }
-    !actual.is_empty()
+    !b.modify_stats(target, &[(stat, delta)], Some(target), StatReason::Moody)
+        .is_empty()
 }
 
 /// `ムラっけ_boost_stats` (`:4407`, ON_TURN_END)。[R] 上げ候補があれば choice、下げ候補があれば choice。

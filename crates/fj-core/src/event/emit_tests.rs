@@ -444,14 +444,14 @@ fn check_supported_uses_ported_table() {
     // 効果なし (Ability/Item None, 技なし) のチームは常に supported。
     assert!(b.check_supported(0));
     let mut b = battle(100, 100);
-    let a = Ability::ALL
-        .into_iter()
-        .find(|&a| {
-            crate::event::effect_handlers(EffectRef::Ability(a))
-                .iter()
-                .any(|&(_, k)| !crate::event::gen_dispatch::is_ported(k))
-        })
-        .unwrap();
+    // 特性ハンドラは全移植済み (Phase 3)。未移植が残っている場合のみ検査する。
+    let Some(a) = Ability::ALL.into_iter().find(|&a| {
+        crate::event::effect_handlers(EffectRef::Ability(a))
+            .iter()
+            .any(|&(_, k)| !crate::event::gen_dispatch::is_ported(k))
+    }) else {
+        return;
+    };
     b.states[1].team[0].ability.id = a;
     assert!(b.check_supported(0) && !b.check_supported(1));
     let _ = (

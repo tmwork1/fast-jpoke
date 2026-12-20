@@ -181,14 +181,6 @@ fn self_heal_sixteenth(b: &mut Battle, c: &mut EventCtx) -> HR<()> {
     HR::cont(())
 }
 
-/// 実行中技の pp 書き込み (Battle::set_active_move_pp は非公開)。
-fn set_move_pp(b: &mut Battle, mv: &mut ActiveMove, pp: u32) {
-    match mv.slot {
-        Some((o, i)) => b.mon_mut(o).moves[i as usize].pp = pp.min(u8::MAX as u32) as u8,
-        None => mv.temp_pp = pp,
-    }
-}
-
 // ---------------------------------------------------------------------------
 // ハンドラ (五十音順, jpoke と同順)
 // ---------------------------------------------------------------------------
@@ -239,6 +231,14 @@ pub fn あばれる_tick(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVa
     if !b.mon(mon).has_volatile(Volatile::Thrash) {
         b.apply_confusion(Some(mon), None);
     }
+    HR::cont(v)
+}
+
+/// `あめまみれ_turn_end` (`:209`, ON_TURN_END)。S-1 → tick。
+pub fn あめまみれ_turn_end(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+    let mon = src(c);
+    b.modify_stats(mon, &[(Stat::Spe, -1)], Some(mon), StatReason::SyrupBomb);
+    tick(b, mon, Volatile::SyrupBomb);
     HR::cont(v)
 }
 
@@ -317,7 +317,7 @@ pub fn おんねん_deplete_attacking_move_pp(
     if pp == 0 || c.mv.has_flag(MoveFlag::NonOnnen) {
         return HR::cont(v);
     }
-    set_move_pp(b, &mut c.mv, 0);
+    b.set_active_move_pp(&mut c.mv, 0);
     let p = Payload::MoveAction {
         mv: Some(c.mv.id),
         value: Some(pp as i32),
@@ -1475,6 +1475,39 @@ pub fn ワイドガード_remove_volatile(b: &mut Battle, c: &mut EventCtx, v: (
 mod tests {
     use super::*;
     use crate::handlers::test_util::*;
+
+    /// あめまみれ: ターン終了で S-1 (display_reason "あめまみれ") → count を減らす。
+    #[test]
+    fn syrup_bomb_turn_end_lowers_speed() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        assert!(b.apply_volatile(
+            me,
+            Volatile::SyrupBomb,
+            VolatileInit {
+                count: Some(3),
+                ..Default::default()
+            }
+        ));
+        let mut c = EventCtx {
+            source: Some(me),
+            ..Default::default()
+        };
+        あめまみれ_turn_end(&mut b, &mut c, ());
+        assert_eq!(b.mon(me).boosts[Stat::Spe.idx()], -1);
+        assert_eq!(
+            b.mon(me).get_volatile(Volatile::SyrupBomb).unwrap().count,
+            Some(2)
+        );
+        let l = b
+            .event_logs(None)
+            .iter()
+            .rev()
+            .find(|l| l.code == LogCode::StatChanged)
+            .unwrap()
+            .to_json();
+        assert!(l.contains("あめまみれ"), "{l}");
+    }
 
     fn give(b: &mut Battle, m: MonRef, v: Volatile, init: VolatileInit) {
         assert!(b.apply_volatile(m, v, init));

@@ -131,6 +131,7 @@ pub fn hp_reason_str(r: HpReason) -> &'static str {
         HpReason::BenchHeal => "bench_heal",
         HpReason::Drain => "drain",
         HpReason::Perish => "perish",
+        HpReason::Ability => "ability",
     }
 }
 
@@ -142,6 +143,9 @@ pub fn stat_reason_str(r: StatReason) -> &'static str {
         StatReason::MirrorArmor => "ミラーアーマー",
         StatReason::Opportunist => "びんじょう",
         StatReason::MirrorHerb => "ものまねハーブ",
+        StatReason::Moody => "ムラっけ",
+        StatReason::Berserk => "ぎゃくじょう",
+        StatReason::SyrupBomb => "あめまみれ",
     }
 }
 

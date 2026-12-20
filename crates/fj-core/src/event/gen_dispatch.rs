@@ -179,6 +179,7 @@ pub fn on_item_enabled(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ())
         561 => crate::handlers::item::チーゴのみ_cure_burn(b, c, v),
         576 => crate::handlers::item::ナナシのみ_cure_freeze(b, c, v),
         598 => crate::handlers::item::ヒメリのみ_restore_pp_if_any_move_empty(b, c, v),
+        608 => crate::handlers::item::ブーストエナジー_refresh_paradox_charge(b, c, v),
         622 => crate::handlers::item::ミストシード_boost_spdef(b, c, v),
         634 => crate::handlers::item::モモンのみ_cure_poison(b, c, v),
         647 => crate::handlers::item::ラムのみ_cure_ailment_and_confusion(b, c, v),
@@ -200,6 +201,7 @@ pub fn on_item_gained(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) 
         540 => crate::handlers::item::だいこんごうだま_form_change(b, c, v),
         545 => crate::handlers::item::だいしらたま_form_change(b, c, v),
         551 => crate::handlers::item::だいはっきんだま_form_change(b, c, v),
+        609 => crate::handlers::item::ブーストエナジー_refresh_paradox_charge(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -1035,7 +1037,9 @@ pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
         6 => crate::handlers::ability::あくしゅう_maybe_flinch(b, c, v),
         18 => crate::handlers::ability::いかりのこうら_boost_on_half_hp(b, c, v),
         19 => crate::handlers::ability::いかりのつぼ_max_atk_on_crit(b, c, v),
+        29 => crate::handlers::ability::うのミサイル_spit_out_prey(b, c, v),
         78 => crate::handlers::ability::カーリーヘアー_lower_spd_on_contact(b, c, v),
+        102 => crate::handlers::ability::ぎゃくじょう_boost_spa_on_half_hp(b, c, v),
         113 => crate::handlers::ability::くだけるよろい_drop_B_boost_S(b, c, v),
         131 => crate::handlers::ability::さまようたましい_swap_ability_on_contact(b, c, v),
         132 => crate::handlers::ability::さめはだ_chip_contact_attacker(b, c, v),
@@ -1351,6 +1355,7 @@ pub fn on_move_ko(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) 
         154 => crate::handlers::ability::じんばいったい_boost(b, c, v),
         199 => crate::handlers::ability::ソウルハート_boost_spa_on_ko(b, c, v),
         240 => crate::handlers::ability::とびだすなかみ_retaliate_on_ko(b, c, v),
+        399 => crate::handlers::ability::ゆうばく_damage_attacker_on_ko(b, c, v),
         1064 => crate::handlers::move_attack::とどめばり_boost_attacker_atk(b, c, v),
         1406 => crate::handlers::volatile::おんねん_deplete_attacking_move_pp(b, c, v),
         1487 => crate::handlers::volatile::みちづれ_faint(b, c, v),
@@ -1401,6 +1406,7 @@ pub fn on_turn_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> 
         1384 => crate::handlers::ailment::もうどく_damage(b, c, v),
         1388 => crate::handlers::ailment::やけど_damage(b, c, v),
         1392 => crate::handlers::volatile::アクアリング_self_heal(b, c, v),
+        1399 => crate::handlers::volatile::あめまみれ_turn_end(b, c, v),
         1402 => crate::handlers::volatile::アンコール_tick_volatile(b, c, v),
         1410 => crate::handlers::volatile::かいふくふうじ_tick_volatile(b, c, v),
         1413 => crate::handlers::volatile::かなしばり_tick_volatile(b, c, v),
@@ -2179,7 +2185,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0xffffffffdfffffff, 0xffffffbfffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffff7fff, 0xffffffffffffffff, 0xffffffffffffffff, 0xfffffffcffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xff7fffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0x0003ffffffffffff];
+pub static PORTED: [u64; 25] = [0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0x0003ffffffffffff];
 
 /// `key` の関数が移植済みか。
 #[inline]

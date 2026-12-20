@@ -562,7 +562,7 @@ impl Battle {
         }
     }
     /// pp の書き込み (slot=Some ならスロット、None なら temp_pp)。
-    fn set_active_move_pp(&mut self, mv: &mut ActiveMove, pp: u32) {
+    pub(crate) fn set_active_move_pp(&mut self, mv: &mut ActiveMove, pp: u32) {
         match mv.slot {
             Some((o, i)) => self.mon_mut(o).moves[i as usize].pp = pp.min(u8::MAX as u32) as u8,
             None => mv.temp_pp = pp,
