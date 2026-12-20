@@ -460,3 +460,36 @@ bash scripts/check.sh
 - `set_form` の戻り値が要る箇所 (てんきや・マイティチェンジ) は `Pokemon::set_form_ex` (pub(crate)) を使用。
 - しぜんのめぐみ・マルチアタック は fj-data に技が無い (スキン系の除外リストから省略、到達しない)。
 - jpoke 側の疑義: `マルチタイプ_block_item_change` / ARシステム は防がない場合も値を True に置き換える (前段の False を上書き)。そのまま再現。
+## Phase 3 H-ab1: 特性 (a/ka/sa/na/ya/ra/wa 行 + ability_paradox)
+
+### 実施内容
+- 移植: **204/207** (champions **137/139**)。`ability/{a,ka,sa,na,ya,ra,wa}.rs`、`ability_paradox.rs`。gen_dispatch 再生成。
+- 行ファイル共有ヘルパは `ability/a.rs` の `pub(super) mod ab1_shared` (非 pub fn なので port 判定に影響しない)。
+- 単体テスト (各行ファイル + paradox、計 32 件): jpoke tests/abilities の代表ケースを最小化 (かちき・がんじょう・かるわざ・ぎたい・
+  きけんよち・ごりむちゅう・いかりのこうら・おやこあい・よちむ RNG 消費・こだいかっせい 等)。
+- 差分: `supported/H-ab1.json` に特性 144 件。特性を 1 つに固定して全員に持たせるファジング (基本+拡張 各 80 seed/特性) で
+  対象 144 件は全一致。`FJ_FUZZ_N=500 pytest tests/diff -k fuzz` 1000 件一致 (xfail 0)。
+
+### supported に入れていないもの
+- 依存未移植 (xfail): あめふらし・ゆきふらし・すなおこし・おわりのだいち (天候場), エレキ/グラス/サイコメイカー・こぼれダネ (地形場),
+  すなはき, せいでんき (まひ), のろわれボディ (かなしばり), あくしゅう (ひるみ)。依存側 (H-it field/ailment, H-vf) が揃えば追加可。
+- **ありじごく・かげふみ・じりょく (差分ハーネス/観測の問題)**: jpoke の ScriptedPlayer は観測盤面上で合法手を計算し、
+  観測では相手の未公開特性 (ありじごく等) のハンドラが登録されないため「交代可」と判断 → 本体でもそのまま交代が通る。
+  fj ハーネスは `last_available` (本体基準 = とらわれ) を使うので交代コマンドが非合法扱いになり分岐する。ハンドラは一致。
+  観測 (observe.rs, Phase 4) かハーネスで合わせる必要あり (指揮者判断)。
+
+### 未移植 (契約変更待ち)
+- `ぎゃくじょう_boost_spa_on_half_hp`: `modify_stats(reason="ぎゃくじょう")` → `StatReason` に値が無い (ログ display_reason に出る)。
+- `ゆうばく_damage_attacker_on_ko`, `うのミサイル_spit_out_prey`: `modify_hp(reason="ability")` → `HpReason` に値が無い
+  (HP_CHANGED の internal_reason に出る)。いずれも jpoke の Literal 外の値 (jpoke 側の型違反)。enums に追加されれば即移植可。
+
+### 共通化候補 (ab1_shared → ability/common.rs)
+- `rainy`/`sunny` (Field.rainy/sunny), `max_hits`, `targets_foe`, `log_failure` (FailureLogPayload を attacker に),
+  `_apply_type_absorb`, `_apply_contact_counter_{ailment,chip}`, `_trigger_emergency_switch`, `_cure_ailment_on_enable`,
+  `_ignore_sandstorm_damage`, `_boost_on_move_ko`, `_deactivate_strong_weather`, ghost_immune_bypass (きもったま/しんがん),
+  `_skin_*` (スキン系)、`held_item_name` (`mon.item.name if mon.has_item() else ""`)。H-ab2 (フェアリースキン/フリーズスキン/
+  ちょすい/ちくでん/もらいび/てつのトゲ等) も使う。
+
+### メモ
+- jpoke の `random.choice` は Rust `choice_index` (random() ではない)。よちむは候補 1 件でも消費。
+- MOVES 未収録の技名 (アイスボール・しぜんのめぐみ・マルチアタック・おんがえし等) を含む jpoke の集合は、比較が常に偽なので除外した。
