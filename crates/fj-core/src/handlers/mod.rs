@@ -54,6 +54,13 @@ impl Battle {
     /// チーム構築時に「チーム内の効果 (特性・道具・技) のハンドラが全て移植済みか」を静的判定 (DESIGN §8.3)。
     /// gen_dispatch の移植状況表 (codegen 追加予定) を引く。
     pub fn check_supported(&self, seat: u8) -> bool {
-        todo!("P2-B (codegen に移植済み HandlerKey 表を追加して実装) ({seat})")
+        use crate::event::gen_dispatch::is_ported;
+        use crate::event::{effect_handlers, EffectRef};
+        let all = |e: EffectRef| effect_handlers(e).iter().all(|&(_, k)| is_ported(k));
+        self.states[seat as usize].team.iter().all(|p| {
+            all(EffectRef::Ability(p.ability.id))
+                && all(EffectRef::Item(p.item.id))
+                && p.moves.iter().all(|m| all(EffectRef::Move(m.id)))
+        })
     }
 }

@@ -159,3 +159,12 @@ bash scripts/check.sh
 - `calc_final_power(.., critical)`: jpoke 公開版は critical 引数なし (ctx.critical=False)。契約署名に合わせ ctx.critical に入れる。`query_move_power` は false。
 - 問い合わせの素通し判定は `mv.data().handlers.is_empty()` と `reg.has_any(ON_MODIFY_MOVE_TYPE/CATEGORY/BASE_POWER, ON_SETUP_MOVE)` (jpoke は空リストを del するので同値)。
 - 天候補正はハンドラ (ON_CALC_DAMAGE_MODIFIER) 経由なのでゴールデン対象外 (Phase 3 の差分テストで扱う)。
+## Phase 2 P2-B: イベント (完了)
+- `Registry::{on,off}` (off は (ev,key,subject) 等価の全エントリ削除 = jpoke `handler == h and subject == s`)、`register/unregister_effect`。
+- `CtxRoles::resolve_role` (EventCtx/AttackCtx。foe 側は actives に無ければ None、相手席空は panic = jpoke IndexError)。
+- `emit` / `emit_noctx` / `build_ctx`: スナップショット → (非 Domain かつ 2 件以上) 安定挿入ソート key=(priority, -speed) → valid (主体照合 → 瀕死 → 発生源) → dispatch → once off → stop / stop_if_winner。
+  素早さは `calc_effective_speed` (P2-C) を呼び、1 emit 内で subject 単位にキャッシュ (DESIGN §2.4 の許可)。ヒープ確保なし。
+- 高速路: `EventId::has_handlers()` (codegen 定数表、データ上ハンドラ 0 件のイベントは分岐ごと消える) + `ev_count` 1 バイト比較。本体は `#[inline(never)]`。
+- 本体は `emit_core` (dispatch/build_ctx/speed を引数化) に集約 — 単体テストは合成ハンドラと stats.spe を差し込む (`event/emit_tests.rs`, 10 件)。
+- gen_core.py: `has_handlers` 表、`gen_dispatch::PORTED`/`is_ported` (移植済み HandlerKey ビット集合) → `Battle::check_supported` (チーム全員の特性・道具・技)。
+- 未実施: `probe_value_types.py` (任意) は未着手。

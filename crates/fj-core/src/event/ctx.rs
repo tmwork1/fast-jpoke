@@ -107,14 +107,47 @@ pub trait CtxRoles {
     fn resolve_role(&self, b: &Battle, role: Role, side: Side) -> Option<MonRef>;
 }
 
+/// `resolve_role` の side 部 (`core/context.py:81-85`)。
+/// `foe(mon)` は jpoke `actives[1 - actives.index(mon)]` (相手席が空なら IndexError = panic)。
+#[inline]
+fn apply_side(b: &Battle, mon: Option<MonRef>, side: Side) -> Option<MonRef> {
+    match (mon, side) {
+        (Some(m), Side::Foe) => {
+            if !b.is_active(m) {
+                None
+            } else {
+                Some(b.foe(m))
+            }
+        }
+        _ => mon,
+    }
+}
+
 impl CtxRoles for EventCtx {
+    #[inline]
     fn resolve_role(&self, b: &Battle, role: Role, side: Side) -> Option<MonRef> {
-        todo!("P2-B: core/context.py:45-86 ({role:?} {side:?} {})", b.turn)
+        let mon = match role {
+            Role::Source => self.source,
+            Role::Target => self.target,
+            // jpoke は ValueError。codegen の role 検査で静的に排除済み。
+            Role::Attacker | Role::Defender => {
+                unreachable!("EventCtx は role {role:?} を持たない")
+            }
+        };
+        apply_side(b, mon, side)
     }
 }
 
 impl CtxRoles for AttackCtx {
+    #[inline]
     fn resolve_role(&self, b: &Battle, role: Role, side: Side) -> Option<MonRef> {
-        todo!("P2-B: core/context.py:45-86 ({role:?} {side:?} {})", b.turn)
+        let mon = match role {
+            Role::Attacker => Some(self.attacker),
+            Role::Defender => self.defender,
+            Role::Source | Role::Target => {
+                unreachable!("AttackCtx は role {role:?} を持たない")
+            }
+        };
+        apply_side(b, mon, side)
     }
 }
