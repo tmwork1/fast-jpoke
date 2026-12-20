@@ -201,13 +201,19 @@ pub fn on_move_charge(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: boo
 pub fn on_try_move_1(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
         774 => crate::handlers::move_status::オーロラベール_check_weather(b, c, v),
+        978 => crate::handlers::move_status::そうでん_try_move(b, c, v),
         983 => crate::handlers::common::gravity_restricted_fail(b, c, v),
+        994 => crate::handlers::move_status::たくわえる_check_can_use(b, c, v),
+        1012 => crate::handlers::move_status::ダークホール_check_species(b, c, v),
+        1043 => crate::handlers::move_status::テレポート_check(b, c, v),
+        1055 => crate::handlers::move_status::でんじふゆう_check_can_use(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_try_move_2(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        784 => crate::handlers::move_status::かえんのまもり_check(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -221,6 +227,19 @@ pub fn on_before_apply_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, 
         741 => crate::handlers::move_status::うつしえ_can_apply(b, c, v),
         743 => crate::handlers::move_status::うらみ_can_apply(b, c, v),
         763 => crate::handlers::move_status::おだてる_can_apply(b, c, v),
+        795 => crate::handlers::move_status::かなしばり_can_apply(b, c, v),
+        874 => crate::handlers::move_status::コートチェンジ_can_apply(b, c, v),
+        885 => crate::handlers::move_status::さいきのいのり_check(b, c, v),
+        894 => crate::handlers::move_status::さいはい_can_apply(b, c, v),
+        911 => crate::handlers::move_status::しっぽきり_check(b, c, v),
+        928 => crate::handlers::move_status::シンプルビーム_can_apply(b, c, v),
+        939 => crate::handlers::move_status::じばそうさ_can_apply(b, c, v),
+        951 => crate::handlers::move_status::スキルスワップ_can_apply(b, c, v),
+        981 => crate::handlers::move_status::ソウルビート_check(b, c, v),
+        1015 => crate::handlers::move_status::ちからをすいとる_can_apply(b, c, v),
+        1030 => crate::handlers::move_status::テクスチャー_can_apply(b, c, v),
+        1032 => crate::handlers::move_status::テクスチャー2_can_apply(b, c, v),
+        1053 => crate::handlers::move_status::でんじは_can_apply(b, c, v),
         1205 => crate::handlers::move_status::on_blow_apply(b, c, v),
         1206 => crate::handlers::move_status::on_blow_check_switch_target(b, c, v),
         _ => unported(b, key, v),
@@ -287,6 +306,96 @@ pub fn on_status_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
         765 => crate::handlers::move_status::おちゃかい_force_consume_berries(b, c, v),
         767 => crate::handlers::move_status::おにび_apply_burn(b, c, v),
         775 => crate::handlers::move_status::オーロラベール_set_side_field(b, c, v),
+        776 => crate::handlers::move_status::かいでんぱ_lower_defender_spa(b, c, v),
+        777 => crate::handlers::move_status::かいふくふうじ_apply(b, c, v),
+        785 => crate::handlers::move_status::かえんのまもり_apply(b, c, v),
+        792 => crate::handlers::move_status::かげぶんしん_boost_attacker_evasion(b, c, v),
+        794 => crate::handlers::move_status::かたくなる_boost_attacker_def(b, c, v),
+        796 => crate::handlers::move_status::かなしばり_apply(b, c, v),
+        808 => crate::handlers::move_status::からにこもる_boost_attacker_def(b, c, v),
+        810 => crate::handlers::move_status::からをやぶる_modify_attacker_stats(b, c, v),
+        818 => crate::handlers::move_status::ガードシェア_equalize_stats(b, c, v),
+        819 => crate::handlers::move_status::ガードスワップ_swap_ranks(b, c, v),
+        821 => crate::handlers::move_status::きあいだめ_apply(b, c, v),
+        825 => crate::handlers::move_status::キノコのほうし_apply_ailment_to_defender(b, c, v),
+        831 => crate::handlers::move_status::きりばらい_defog(b, c, v),
+        832 => crate::handlers::move_status::キングシールド_apply(b, c, v),
+        833 => crate::handlers::move_status::きんぞくおん_lower_defender_spd(b, c, v),
+        834 => crate::handlers::move_status::ギアチェンジ_boost_attacker_atk_spe(b, c, v),
+        840 => crate::handlers::move_status::くすぐる_lower_defender_atk_def(b, c, v),
+        844 => crate::handlers::move_status::くろいきり_reset_all_ranks(b, c, v),
+        845 => crate::handlers::move_status::くろいまなざし_apply(b, c, v),
+        853 => crate::handlers::move_status::グラスフィールド_activate_terrain(b, c, v),
+        858 => crate::handlers::move_status::こうそくいどう_boost_attacker_spe(b, c, v),
+        867 => crate::handlers::move_status::コスモパワー_boost_attacker_def_spd(b, c, v),
+        868 => crate::handlers::move_status::コットンガード_boost_attacker_def(b, c, v),
+        871 => crate::handlers::move_status::こらえる_apply(b, c, v),
+        873 => crate::handlers::move_status::こわいかお_lower_defender_spe(b, c, v),
+        875 => crate::handlers::move_status::コートチェンジ_swap_fields(b, c, v),
+        886 => crate::handlers::move_status::さいきのいのり_revive(b, c, v),
+        891 => crate::handlers::move_status::サイコフィールド_activate_terrain(b, c, v),
+        895 => crate::handlers::move_status::さいはい_instruct(b, c, v),
+        896 => crate::handlers::move_status::さいみんじゅつ_apply_ailment_to_defender(b, c, v),
+        898 => crate::handlers::move_status::さむいギャグ_activate_weather_and_pivot(b, c, v),
+        912 => crate::handlers::move_status::しっぽきり_apply(b, c, v),
+        913 => crate::handlers::move_status::しっぽをふる_lower_defender_def(b, c, v),
+        915 => crate::handlers::move_status::しびれごな_apply_ailment_to_defender(b, c, v),
+        924 => crate::handlers::move_status::しょうりのまい_modify_attacker_stats(b, c, v),
+        925 => crate::handlers::move_status::しろいきり_set_side_field(b, c, v),
+        927 => crate::handlers::move_status::しんぴのまもり_set_side_field(b, c, v),
+        929 => crate::handlers::move_status::シンプルビーム_change_ability(b, c, v),
+        931 => crate::handlers::move_status::じこあんじ_copy_ranks(b, c, v),
+        932 => crate::handlers::move_status::じこさいせい_heal_self(b, c, v),
+        940 => crate::handlers::move_status::じばそうさ_boost_attacker_def_spd(b, c, v),
+        944 => crate::handlers::move_status::ジャングルヒール_apply(b, c, v),
+        945 => crate::handlers::move_status::じゅうでん_apply(b, c, v),
+        946 => crate::handlers::move_status::じゅうりょく_activate_global_field(b, c, v),
+        952 => crate::handlers::move_status::スキルスワップ_swap_ability(b, c, v),
+        958 => crate::handlers::move_status::すてゼリフ_modify_defender_stats_and_pivot(b, c, v),
+        960 => crate::handlers::move_status::ステルスロック_set_field(b, c, v),
+        961 => crate::handlers::move_status::すなあつめ_heal_self(b, c, v),
+        962 => crate::handlers::move_status::すなあらし_activate_weather(b, c, v),
+        963 => crate::handlers::move_status::すなかけ_lower_defender_accuracy(b, c, v),
+        965 => crate::handlers::move_status::スピードスワップ_swap_speed(b, c, v),
+        967 => crate::handlers::move_status::すりかえ_swap_items(b, c, v),
+        969 => crate::handlers::move_status::スレッドトラップ_apply(b, c, v),
+        971 => crate::handlers::move_status::せいちょう_boost_attacker_atk_spa(b, c, v),
+        979 => crate::handlers::move_status::そうでん_apply(b, c, v),
+        982 => crate::handlers::move_status::ソウルビート_pay_hp_and_boost_all_stats(b, c, v),
+        995 => crate::handlers::move_status::たくわえる_apply(b, c, v),
+        998 => crate::handlers::move_status::たてこもる_boost_attacker_def(b, c, v),
+        999 => crate::handlers::move_status::タマゴうみ_heal_self(b, c, v),
+        1000 => crate::handlers::move_status::タールショット_apply(b, c, v),
+        1013 => crate::handlers::move_status::ダークホール_apply_sleep(b, c, v),
+        1014 => crate::handlers::move_status::ちいさくなる_apply(b, c, v),
+        1016 => crate::handlers::move_status::ちからをすいとる_apply(b, c, v),
+        1019 => crate::handlers::move_status::ちょうおんぱ_apply(b, c, v),
+        1020 => crate::handlers::move_status::ちょうのまい_modify_attacker_stats(b, c, v),
+        1021 => crate::handlers::move_status::ちょうはつ_apply(b, c, v),
+        1025 => crate::handlers::move_status::つぶらなひとみ_lower_defender_atk(b, c, v),
+        1026 => crate::handlers::move_status::つぼをつく_modify_attacker_stats(b, c, v),
+        1027 => crate::handlers::move_status::つめとぎ_boost_attacker_atk_accuracy(b, c, v),
+        1029 => crate::handlers::move_status::つるぎのまい_boost_attacker_atk(b, c, v),
+        1031 => crate::handlers::move_status::テクスチャー_apply(b, c, v),
+        1033 => crate::handlers::move_status::テクスチャー2_apply(b, c, v),
+        1035 => crate::handlers::move_status::てっぺき_boost_attacker_def(b, c, v),
+        1044 => crate::handlers::move_status::テレポート_apply(b, c, v),
+        1045 => crate::handlers::move_status::てんしのキッス_apply(b, c, v),
+        1048 => crate::handlers::move_status::デコレーション_boost_defender_atk_spa(b, c, v),
+        1054 => crate::handlers::move_status::でんじは_apply_ailment_to_defender(b, c, v),
+        1056 => crate::handlers::move_status::でんじふゆう_apply(b, c, v),
+        1058 => crate::handlers::move_status::とおせんぼう_apply(b, c, v),
+        1059 => crate::handlers::move_status::とおぼえ_boost_attacker_atk(b, c, v),
+        1060 => crate::handlers::move_status::とぐろをまく_modify_attacker_stats(b, c, v),
+        1061 => crate::handlers::move_status::とける_boost_attacker_def(b, c, v),
+        1074 => crate::handlers::move_status::トリックルーム_activate_global_field(b, c, v),
+        1076 => crate::handlers::move_status::トーチカ_apply(b, c, v),
+        1077 => crate::handlers::move_status::どくガス_apply_ailment_to_defender(b, c, v),
+        1080 => crate::handlers::move_status::どくどく_apply_ailment_to_defender(b, c, v),
+        1082 => crate::handlers::move_status::どくのいと_apply(b, c, v),
+        1083 => crate::handlers::move_status::どくのこな_apply_ailment_to_defender(b, c, v),
+        1087 => crate::handlers::move_status::どくびし_set_field(b, c, v),
+        1097 => crate::handlers::move_status::ドわすれ_boost_attacker_spd(b, c, v),
         1207 => crate::handlers::move_status::blow(b, c, v),
         _ => unported(b, key, v),
     }
@@ -348,6 +457,8 @@ pub fn on_miss(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<
 
 pub fn on_move_end(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        953 => crate::handlers::move_status::ごりむちゅう_release_lock_on_ability_change(b, c, v),
+        968 => crate::handlers::move_status::すりかえ_release_choice_lock(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -571,6 +682,7 @@ pub fn on_check_contact_reaction(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_modify_accuracy(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
     match key.0 {
+        1079 => crate::handlers::move_status::どくどく_accuracy(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -685,7 +797,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0xdb9cb90020200000, 0xbdf081e0c079cb1c, 0x00000000000400c0, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x00e0000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
+pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0xdb9cb90020200000, 0xbdf081e0c079cb1c, 0x822c05001d0703c0, 0xc86dbe9804203107, 0x438f181bb18b8005, 0x3bf061cd13ec0baf, 0x8db4303de1380bee, 0x0000000000000200, 0x00e0000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
 
 /// `key` の関数が移植済みか。
 #[inline]
