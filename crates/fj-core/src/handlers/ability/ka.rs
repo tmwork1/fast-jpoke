@@ -4,7 +4,7 @@
 use crate::handlers::prelude::*;
 use crate::state::{AbilityStateKind, HpPolicy};
 
-use super::a::ab1_shared::*;
+use super::common::*;
 use super::common::{
     _activate_terrain, _announce_ability_triggered, _block_stat_drop_by_foe, _crossed_half_hp,
     _prevent_ailment, _prevent_volatile,
@@ -67,7 +67,7 @@ pub fn かぜのり_absorb_wind(b: &mut Battle, c: &mut AttackCtx, v: bool) -> H
     let defender = c.defender.expect("defender が無い");
     _announce_ability_triggered(b, defender);
     let reason = ReasonStr::Ability(b.mon(defender).ability.id);
-    log_failure(b, c, LogCode::MoveImmuned, reason);
+    log_move_failure(b, c, LogCode::MoveImmuned, reason);
     b.modify_stats(
         defender,
         &[(Stat::Atk, 1)],
@@ -257,10 +257,10 @@ pub fn かんそうはだ_absorb_water(b: &mut Battle, c: &mut AttackCtx, v: boo
 pub fn かんそうはだ_change_hp_by_weather(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     let mon = c.source.expect("source が無い");
     let w = b.weather_for(mon);
-    if rainy(w) && b.modify_hp(mon, HpDelta::Ratio(1.0 / 8.0), None, HpReason::None) != 0 {
+    if is_rainy(w) && b.modify_hp(mon, HpDelta::Ratio(1.0 / 8.0), None, HpReason::None) != 0 {
         _announce_ability_triggered(b, mon);
     }
-    if sunny(w) && b.modify_hp(mon, HpDelta::Ratio(-1.0 / 8.0), None, HpReason::None) != 0 {
+    if is_sunny(w) && b.modify_hp(mon, HpDelta::Ratio(-1.0 / 8.0), None, HpReason::None) != 0 {
         _announce_ability_triggered(b, mon);
     }
     HR::cont(v)
@@ -313,7 +313,7 @@ pub fn がんじょう_block_ohko(b: &mut Battle, c: &mut AttackCtx, v: bool) ->
     if c.mv.has_flag(MoveFlag::Ohko) {
         let def = c.defender.expect("defender が無い");
         _announce_ability_triggered(b, def);
-        log_failure(b, c, LogCode::MoveImmuned, ReasonStr::Static("がんじょう"));
+        log_move_failure(b, c, LogCode::MoveImmuned, ReasonStr::Static("がんじょう"));
         return HR::stop(false);
     }
     HR::cont(v)

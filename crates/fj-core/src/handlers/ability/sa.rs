@@ -4,7 +4,7 @@
 use crate::handlers::prelude::*;
 use crate::state::HpPolicy;
 
-use super::a::ab1_shared::*;
+use super::common::*;
 use super::common::{
     _activate_terrain, _activate_weather, _announce_ability_effect_ended,
     _announce_ability_triggered, _block_stat_drop_by_foe, _prevent_volatile,
@@ -63,7 +63,7 @@ pub fn さめはだ_chip_contact_attacker(
 /// `サンパワー_modify_atk` (`:1773`)。
 pub fn サンパワー_modify_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     let mut v = v;
-    if sunny(b.weather_for(c.attacker)) && c.mv.category == MoveCategory::Special {
+    if is_sunny(b.weather_for(c.attacker)) && c.mv.category == MoveCategory::Special {
         v = apply_fixed_modifier(v as i64, 6144) as i32;
     }
     HR::cont(v)
@@ -72,7 +72,7 @@ pub fn サンパワー_modify_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> 
 /// `サンパワー_take_sun_damage` (`:1785`)。
 pub fn サンパワー_take_sun_damage(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     let mon = c.source.expect("source が無い");
-    if !sunny(b.weather_for(mon)) {
+    if !is_sunny(b.weather_for(mon)) {
         return HR::cont(v);
     }
     if b.modify_hp(mon, HpDelta::Ratio(-1.0 / 8.0), None, HpReason::None) != 0 {
@@ -104,7 +104,7 @@ pub fn しめりけ_block_explosion_foe(b: &mut Battle, c: &mut AttackCtx, v: bo
     if c.mv.has_flag(MoveFlag::Explosion) {
         let def = c.defender.expect("defender が無い");
         _announce_ability_triggered(b, def);
-        log_failure(b, c, LogCode::MoveFailed, ReasonStr::Static("しめりけ"));
+        log_move_failure(b, c, LogCode::MoveFailed, ReasonStr::Static("しめりけ"));
         return HR::stop(false);
     }
     HR::cont(v)
@@ -114,7 +114,7 @@ pub fn しめりけ_block_explosion_foe(b: &mut Battle, c: &mut AttackCtx, v: bo
 pub fn しめりけ_block_explosion_self(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if c.mv.has_flag(MoveFlag::Explosion) {
         _announce_ability_triggered(b, c.attacker);
-        log_failure(b, c, LogCode::MoveFailed, ReasonStr::Static("しめりけ"));
+        log_move_failure(b, c, LogCode::MoveFailed, ReasonStr::Static("しめりけ"));
         return HR::stop(false);
     }
     HR::cont(v)
@@ -127,7 +127,11 @@ pub fn しゅうかく_restore_berry(b: &mut Battle, c: &mut EventCtx, v: ()) ->
     if !item.name().ends_with("のみ") || b.mon(mon).has_item(None, false) {
         return HR::cont(v);
     }
-    let chance = if sunny(b.weather_for(mon)) { 1.0 } else { 0.5 };
+    let chance = if is_sunny(b.weather_for(mon)) {
+        1.0
+    } else {
+        0.5
+    };
     if b.rng().random() >= chance {
         return HR::cont(v);
     }
@@ -292,7 +296,7 @@ pub fn じょおうのいげん_block_priority(
     let def = c.defender.expect("defender が無い");
     _announce_ability_triggered(b, def);
     let reason = ReasonStr::Ability(b.mon(def).ability.id);
-    log_failure(b, c, LogCode::MoveFailed, reason);
+    log_move_failure(b, c, LogCode::MoveFailed, reason);
     HR::stop(false)
 }
 
@@ -318,7 +322,11 @@ pub fn じんばいったい_boost(b: &mut Battle, c: &mut AttackCtx, v: PyVal) 
 /// `すいすい_modify_speed` (`:2068`)。
 pub fn すいすい_modify_speed(b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     let mon = c.source.expect("source が無い");
-    HR::cont(if rainy(b.weather_for(mon)) { v * 2 } else { v })
+    HR::cont(if is_rainy(b.weather_for(mon)) {
+        v * 2
+    } else {
+        v
+    })
 }
 
 /// `すいほう_boost_water` (`:2077`)。

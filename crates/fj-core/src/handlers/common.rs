@@ -311,3 +311,178 @@ mod tests {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Phase 3 統合: 各ストリームが private に重複実装していた小物 (挙動は元実装と同一)。
+// `pub fn` はハンドラ判定 (gen_core) に使われるので `pub(crate)`。
+// ---------------------------------------------------------------------------
+
+/// `ctx.defender` (必須)。
+#[inline]
+pub(crate) fn def(c: &AttackCtx) -> MonRef {
+    c.defender.expect("defender が無い")
+}
+
+/// `Field.rainy` (`model/field.py:63`)。
+#[inline]
+pub(crate) fn is_rainy(w: Weather) -> bool {
+    matches!(w, Weather::Rain | Weather::PrimordialSea)
+}
+
+/// `Field.sunny` (`model/field.py:58`)。
+#[inline]
+pub(crate) fn is_sunny(w: Weather) -> bool {
+    matches!(w, Weather::Sun | Weather::DesolateLand)
+}
+
+/// attacker に `code` (MOVE_FAILED / MOVE_IMMUNED 等) を `FailureLogPayload(move, reason)` で出す。
+pub(crate) fn log_move_failure(b: &mut Battle, c: &AttackCtx, code: LogCode, reason: ReasonStr) {
+    let payload = Payload::Failure {
+        mv: Some(c.mv.id),
+        reason,
+    };
+    b.log(LogSrc::Mon(c.attacker), code, payload);
+}
+
+/// `add_event_log(attacker, <code>, FailureLogPayload(move, reason))` → `HandlerReturn(False, stop_event=True)`。
+pub(crate) fn fail_move(
+    b: &mut Battle,
+    c: &AttackCtx,
+    code: LogCode,
+    reason: &'static str,
+) -> HR<bool> {
+    log_move_failure(b, c, code, ReasonStr::Static(reason));
+    HR::stop(false)
+}
+
+/// MOVE_FAILED 版の [`fail_move`] (技ハンドラの失敗で最頻出)。
+#[inline]
+pub(crate) fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
+    fail_move(b, c, LogCode::MoveFailed, reason)
+}
+
+/// ON_HIT 等の値 (int / bool) を Python の int として読む (それ以外は 0)。
+#[inline]
+pub(crate) fn pyval_i32(v: &PyVal) -> i32 {
+    v.as_int().unwrap_or(0) as i32
+}
+
+/// `mon.ranked_stats[s]` (`int(stats[s] * rank_modifier(s))`)。
+#[inline]
+pub(crate) fn ranked_stat(b: &Battle, mon: MonRef, s: Stat) -> i64 {
+    let m = b.mon(mon);
+    (m.stats[s.idx()] as f64 * m.rank_modifier(s)) as i64
+}
+
+/// `last_physical_damage_received` / `last_special_damage_received` (`model/pokemon.py:284`)。
+pub(crate) fn last_damage_received(b: &Battle, mon: MonRef, cat: MoveCategory) -> i32 {
+    let (d, c) = b.mon(mon).mem_turn.last_damage_taken;
+    if c == Some(cat) {
+        d as i32
+    } else {
+        0
+    }
+}
+
+/// 技 `mv` 自身の `events` のハンドラを attacker から一時的に off/on する
+/// (ねごと/まねっこ/ゆびをふる/さいはい の `battle.events.off/on(event, h, ctx.attacker)`)。
+pub(crate) fn toggle_move_handlers(
+    b: &mut Battle,
+    mv: Move,
+    att: MonRef,
+    events: &[crate::event::EventId],
+    on: bool,
+) {
+    use crate::event::{effect_handlers, EffectRef};
+    use crate::state::Subject;
+    let hs = effect_handlers(EffectRef::Move(mv));
+    for &e in events {
+        for &(ev, key) in hs.iter().filter(|(ev, _)| *ev == e) {
+            if on {
+                b.reg.on(ev, key, Subject::Mon(att));
+            } else {
+                b.reg.off(ev, key, Subject::Mon(att));
+            }
+        }
+    }
+}
+
+/// 最後に PP を消費した技 (`pp_consumed_move`) のスロット添字。
+pub(crate) fn pp_consumed_slot(b: &Battle, mon: MonRef) -> Option<u8> {
+    let m = b.mon(mon);
+    m.pp_consumed_move.and_then(|mv| m.find_move(mv))
+}
+
+/// `_ability_name_to_copy` (`handlers/move_status.py`): かがくへんかガス無効中は name、それ以外は base。
+pub(crate) fn ability_name_to_copy(b: &Battle, mon: MonRef) -> Ability {
+    let m = b.mon(mon);
+    if m.has_volatile(Volatile::NoAbility) {
+        m.ability.name()
+    } else {
+        m.ability.id
+    }
+}
+
+/// HP 満タンなら `HR(False, stop)`、それ以外は最大 HP の `r` 回復 (じこさいせい・なまける 等)。
+pub(crate) fn heal_ratio(b: &mut Battle, mon: MonRef, r: f64, v: PyVal) -> HR<PyVal> {
+    if b.mon(mon).hp == b.mon(mon).max_hp() {
+        return HR::stop(PyVal::Bool(false));
+    }
+    b.modify_hp(mon, HpDelta::Ratio(r), None, HpReason::None);
+    HR::cont(v)
+}
+
+/// self_thaw 技 (`*_thaw_attacker`, ON_TRY_ACTION): こおりなら治す。
+pub(crate) fn thaw_attacker(b: &mut Battle, c: &AttackCtx, v: bool) -> HR<bool> {
+    let mon = c.attacker;
+    if b.mon(mon).ailment.name() == Ailment::Freeze {
+        b.remove_ailment(mon);
+    }
+    HR::cont(v)
+}
+
+// ---- きのみ (jpoke `handlers/item.py`。なげつける・ついばむ 等の技側からも使う) ----
+
+/// `is_ripen` (`handlers/item.py:201`): じゅくせい。
+pub(crate) fn is_ripen(b: &Battle, mon: MonRef) -> bool {
+    b.mon(mon).ability.name() == Ability::Ripen
+}
+
+/// きのみの回復量指定 (`berry_heal_amount` の r / v)。
+#[derive(Clone, Copy)]
+pub(crate) enum BerryHeal {
+    Ratio(f64),
+    Value(i32),
+}
+
+/// `berry_heal_amount` (`handlers/item.py:213`)。
+pub(crate) fn berry_heal_amount(b: &Battle, mon: MonRef, h: BerryHeal) -> i32 {
+    let mut amount = match h {
+        BerryHeal::Ratio(r) => ((b.mon(mon).max_hp() as f64 * r) as i32).max(1),
+        BerryHeal::Value(v) => v,
+    };
+    if is_ripen(b, mon) {
+        amount *= 2;
+    }
+    amount
+}
+
+/// `himeri_pp_restore_cap` (`handlers/item.py:1650`)。
+pub(crate) fn himeri_pp_restore_cap(b: &Battle, mon: MonRef) -> u32 {
+    if is_ripen(b, mon) {
+        20
+    } else {
+        10
+    }
+}
+
+/// `himeri_select_move_to_restore` (`handlers/item.py:1659`): スロット添字。
+pub(crate) fn himeri_select_move_to_restore(b: &Battle, mon: MonRef) -> Option<u8> {
+    let m = b.mon(mon);
+    if let Some(i) = m.pp_consumed_move.and_then(|mv| m.find_move(mv)) {
+        if m.moves[i as usize].pp == 0 {
+            return Some(i);
+        }
+    }
+    m.moves.iter().position(|s| s.pp == 0).map(|i| i as u8)
+}

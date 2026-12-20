@@ -57,6 +57,18 @@ pub fn _recoil(b: &mut Battle, c: &AttackCtx, v: i32, ratio: f64) -> HR<i32> {
     HR::cont(v)
 }
 
+/// `_recoil(battle, ctx, value, ratio)` + `HandlerReturn(value=value)` の ON_HIT (PyVal) 版。値は素通し。
+pub(crate) fn recoil_on_hit(b: &mut Battle, c: &mut AttackCtx, v: PyVal, ratio: f64) -> HR<PyVal> {
+    _recoil(b, c, pyval_i32(&v), ratio);
+    HR::cont(v)
+}
+
+/// `_drain_hp(battle, ctx, value, heal_ratio)` + `HandlerReturn(value=value)` の ON_HIT (PyVal) 版。
+pub(crate) fn drain_on_hit(b: &mut Battle, c: &mut AttackCtx, v: PyVal, ratio: f64) -> HR<PyVal> {
+    _drain_hp(b, c, pyval_i32(&v), ratio);
+    HR::cont(v)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

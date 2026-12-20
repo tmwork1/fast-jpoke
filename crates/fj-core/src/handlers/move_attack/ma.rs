@@ -1,7 +1,6 @@
 //! `handlers/move_attack.py`: 先頭が「ma」行の関数。
 
 use super::ha::{ma2_delayed_charge, ma2_delayed_fail};
-use super::na::ma2_fail;
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
 
@@ -89,7 +88,7 @@ pub fn ムーンフォース_lower_defender_spa(
 
 /// `もろはのずつき_recoil` (`handlers/move_attack.py:3732`, ON_HIT): 反動 1/2。
 pub fn もろはのずつき_recoil(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_recoil(b, c, v, 1.0 / 2.0)
+    super::common::recoil_on_hit(b, c, v, 1.0 / 2.0)
 }
 
 /// `マジカルアクセル_apply_confusion_to_defender` (`handlers/move_attack.py:3392`, ON_DAMAGE_HIT): 0.3 でこんらん。
@@ -112,7 +111,7 @@ pub fn ミラーショット_lower_defender_accuracy(
 
 /// `メガドレイン_drain` (`handlers/move_attack.py:3599`, ON_HIT): 与ダメの 0.5 を回復。
 pub fn メガドレイン_drain(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_drain(b, c, v, 0.5)
+    super::common::drain_on_hit(b, c, v, 0.5)
 }
 
 /// `メタルクロー_boost_attacker_atk` (`handlers/move_attack.py:3615`, ON_HIT): 0.1 で attacker の atk+1。
@@ -136,26 +135,6 @@ pub fn もえあがるいかり_apply_flinch(
 // ---------------------------------------------------------------------------
 // 手書き分
 // ---------------------------------------------------------------------------
-
-/// `last_special_damage_received` (`model/pokemon.py:290`)。
-pub(super) fn ma2_last_special_damage(b: &Battle, mon: MonRef) -> i32 {
-    let (d, cat) = b.mon(mon).mem_turn.last_damage_taken;
-    if cat == Some(MoveCategory::Special) {
-        d as i32
-    } else {
-        0
-    }
-}
-
-/// `last_physical_damage_received` (`model/pokemon.py:284`)。
-pub(super) fn ma2_last_physical_damage(b: &Battle, mon: MonRef) -> i32 {
-    let (d, cat) = b.mon(mon).mem_turn.last_damage_taken;
-    if cat == Some(MoveCategory::Physical) {
-        d as i32
-    } else {
-        0
-    }
-}
 
 /// `ミストバースト_calc_power` (`handlers/move_attack.py:3406`, ON_CALC_POWER_MODIFIER)。
 pub fn ミストバースト_calc_power(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
@@ -185,15 +164,15 @@ pub fn みらいよち_fail_check(b: &mut Battle, c: &mut AttackCtx, v: bool) ->
 
 /// `ミラーコート_check_can_use` (`handlers/move_attack.py:3501`, ON_TRY_MOVE_1)。
 pub fn ミラーコート_check_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    if ma2_last_special_damage(b, c.attacker) <= 0 {
-        return ma2_fail(b, c, "ミラーコート");
+    if last_damage_received(b, c.attacker, MoveCategory::Special) <= 0 {
+        return fail(b, c, "ミラーコート");
     }
     HR::cont(v)
 }
 
 /// `ミラーコート_modify_damage` (`handlers/move_attack.py:3515`, ON_MODIFY_MOVE_DAMAGE): 特殊被弾 × 2。
 pub fn ミラーコート_modify_damage(b: &mut Battle, c: &mut AttackCtx, _v: i32) -> HR<i32> {
-    HR::cont(ma2_last_special_damage(b, c.attacker) * 2)
+    HR::cont(last_damage_received(b, c.attacker, MoveCategory::Special) * 2)
 }
 
 /// `みわくのボイス_apply_confusion_to_defender` (`handlers/move_attack.py:3524`, ON_DAMAGE_HIT)。
@@ -228,7 +207,7 @@ pub fn むしくい_steal_and_use_berry(b: &mut Battle, c: &mut AttackCtx, v: i3
 
 /// `むねんのつるぎ_drain` (`handlers/move_attack.py:3571`, ON_HIT): 与ダメの半分 (切り上げ) を回復。
 pub fn むねんのつるぎ_drain(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    let dmg = super::na::ma2_damage_of(&v);
+    let dmg = pyval_i32(&v);
     let damage = if dmg != 0 { dmg } else { c.substitute_damage };
     let heal = (damage + 1).div_euclid(2);
     let att = c.attacker;
@@ -240,7 +219,7 @@ pub fn むねんのつるぎ_drain(b: &mut Battle, c: &mut AttackCtx, v: PyVal) 
 /// `メタルバースト_check_can_use` (`handlers/move_attack.py:3619`, ON_TRY_MOVE_1)。
 pub fn メタルバースト_check_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if b.mon(c.attacker).mem_turn.last_damage_taken.0 == 0 {
-        return ma2_fail(b, c, "メタルバースト");
+        return fail(b, c, "メタルバースト");
     }
     HR::cont(v)
 }
@@ -272,7 +251,7 @@ pub fn もえつきる_fail_if_no_fire_type(
     v: bool,
 ) -> HR<bool> {
     if !b.mon(c.attacker).has_type(Type::Fire) {
-        return ma2_fail(b, c, "もえつきる_ほのおタイプなし");
+        return fail(b, c, "もえつきる_ほのおタイプなし");
     }
     HR::cont(v)
 }

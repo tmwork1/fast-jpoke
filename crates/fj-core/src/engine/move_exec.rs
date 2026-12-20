@@ -505,8 +505,8 @@ impl Battle {
     }
     /// `_consume_pp` (`:809-841`)。
     pub fn consume_pp(&mut self, ctx: &mut AttackCtx) {
-        if let Some((owner, i)) = ctx.mv.slot {
-            self.mon_mut(owner).moves[i as usize].revealed = true;
+        if let Some(s) = self.active_slot_mut(&ctx.mv) {
+            s.revealed = true;
         }
         let v = if ctx.mv.is_forced_continuation {
             0
@@ -535,36 +535,72 @@ impl Battle {
     }
 
     // ---- ActiveMove とスロットのミラー (DESIGN §1.6) ----------------------
+    /// ActiveMove が指す jpoke の Move オブジェクト (スロット)。jpoke は Move オブジェクトを直接持つので、
+    /// 実行中に技リストが差し替わる (へんしん: 元の技は `pre_transform_moves` へ移る / 交代で復元) と
+    /// 元のオブジェクトへ書き込む。スロット添字の技 id が一致するものだけを同一オブジェクトとみなし、
+    /// どこにも無ければ (差し替えで捨てられた技) None。
+    fn active_slot_mut(&mut self, mv: &ActiveMove) -> Option<&mut crate::state::MoveSlot> {
+        let (o, i) = mv.slot?;
+        let i = i as usize;
+        let m = self.mon_mut(o);
+        if m.moves.get(i).is_some_and(|s| s.id == mv.id) {
+            return m.moves.get_mut(i);
+        }
+        m.mem_switch
+            .pre_transform_moves
+            .as_mut()
+            .and_then(|p| p.get_mut(i))
+            .filter(|s| s.id == mv.id)
+    }
+    fn active_slot(&self, mv: &ActiveMove) -> Option<&crate::state::MoveSlot> {
+        let (o, i) = mv.slot?;
+        let i = i as usize;
+        let m = self.mon(o);
+        if let Some(s) = m.moves.get(i).filter(|s| s.id == mv.id) {
+            return Some(s);
+        }
+        m.mem_switch
+            .pre_transform_moves
+            .as_ref()
+            .and_then(|p| p.get(i))
+            .filter(|s| s.id == mv.id)
+    }
     /// 実行中技の type 書き換え (slot=Some ならスロットにもミラー)。
     pub fn set_active_move_type(&mut self, mv: &mut ActiveMove, ty: Type) {
         mv.ty = ty;
-        if let Some((o, i)) = mv.slot {
-            self.mon_mut(o).moves[i as usize].ty = ty;
+        if let Some(s) = self.active_slot_mut(mv) {
+            s.ty = ty;
         }
     }
     pub fn set_active_move_category(&mut self, mv: &mut ActiveMove, cat: MoveCategory) {
         mv.category = cat;
-        if let Some((o, i)) = mv.slot {
-            self.mon_mut(o).moves[i as usize].category = cat;
+        if let Some(s) = self.active_slot_mut(mv) {
+            s.category = cat;
         }
     }
     pub fn set_active_move_base_power(&mut self, mv: &mut ActiveMove, bp: Option<i32>) {
         mv.base_power = bp;
-        if let Some((o, i)) = mv.slot {
-            self.mon_mut(o).moves[i as usize].base_power = bp;
+        if let Some(s) = self.active_slot_mut(mv) {
+            s.base_power = bp;
         }
     }
     /// 実行中技の pp (slot=Some ならスロット、None なら temp_pp)。
     pub fn active_move_pp(&self, mv: &ActiveMove) -> u32 {
         match mv.slot {
-            Some((o, i)) => self.mon(o).moves[i as usize].pp as u32,
+            Some(_) => self.active_slot(mv).map_or(mv.temp_pp, |s| s.pp as u32),
             None => mv.temp_pp,
         }
     }
     /// pp の書き込み (slot=Some ならスロット、None なら temp_pp)。
     pub(crate) fn set_active_move_pp(&mut self, mv: &mut ActiveMove, pp: u32) {
         match mv.slot {
-            Some((o, i)) => self.mon_mut(o).moves[i as usize].pp = pp.min(u8::MAX as u32) as u8,
+            Some(_) => {
+                if let Some(s) = self.active_slot_mut(mv) {
+                    s.pp = pp.min(u8::MAX as u32) as u8;
+                } else {
+                    mv.temp_pp = pp;
+                }
+            }
             None => mv.temp_pp = pp,
         }
     }
@@ -580,6 +616,26 @@ impl Battle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// へんしん: 実行中の へんしん (元スロット 0) の reset が、差し替わった技リストのスロット 0 を汚さない。
+    #[test]
+    fn transform_does_not_clobber_new_slot() {
+        use crate::handlers::test_util::*;
+        let mut d = mon(fj_data::Species::Ditto, fj_data::Move::Transform);
+        d.ability = fj_data::Ability::Limber;
+        let mut z = mon(fj_data::Species::Blaziken, fj_data::Move::AuraSphere);
+        z.moves.push(fj_data::Move::Feint);
+        let mut b = battle_with(d, z);
+        b.step([
+            crate::state::Command::Move(0),
+            crate::state::Command::Move(1),
+        ]);
+        let me = active(&b, 0);
+        let s = &b.mon(me).moves[0];
+        assert_eq!(s.id, fj_data::Move::AuraSphere);
+        assert_eq!(s.category, MoveCategory::Special);
+        assert_eq!(s.base_power, Some(80));
+    }
 
     #[test]
     fn hit_rank_modifier_matches_python() {

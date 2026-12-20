@@ -4,259 +4,11 @@
 use crate::handlers::prelude::*;
 use crate::state::HpPolicy;
 
-use super::a::ab1_shared::*;
+use super::common::*;
 use super::common::{
     _activate_terrain, _activate_weather, _announce_ability_triggered, _crossed_half_hp,
     _modify_by_move_condition, _prevent_volatile,
 };
-
-/// H-ab1 の行ファイル (a/ka/sa/na/ya/ra/wa) で共有する非公開ヘルパ (jpoke `handlers/ability.py` の `_xxx`)。
-/// **共通化候補** (H-ab2 も使う): 統合時に指揮者が `ability/common.rs` へ寄せる想定。
-pub(super) mod ab1_shared {
-    use crate::handlers::ability::common::_announce_ability_triggered;
-    use crate::handlers::prelude::*;
-    use crate::state::Interrupt;
-
-    /// `Field.rainy` (`model/field.py:63`)。
-    #[inline]
-    pub(in crate::handlers::ability) fn rainy(w: Weather) -> bool {
-        matches!(w, Weather::Rain | Weather::PrimordialSea)
-    }
-    /// `Field.sunny` (`model/field.py:58`)。
-    #[inline]
-    pub(in crate::handlers::ability) fn sunny(w: Weather) -> bool {
-        matches!(w, Weather::Sun | Weather::DesolateLand)
-    }
-
-    /// `ctx.move.max_hits` (`model/move.py:114`)。
-    #[inline]
-    pub(in crate::handlers::ability) fn max_hits(mv: &ActiveMove) -> u8 {
-        mv.id.data().multi_hit.map_or(1, |m| m.max)
-    }
-
-    /// `ctx.move.target == "foe"`。
-    #[inline]
-    pub(in crate::handlers::ability) fn targets_foe(mv: &ActiveMove) -> bool {
-        mv.id.data().target == MoveTarget::Foe
-    }
-
-    /// MOVE_IMMUNED / MOVE_FAILED を attacker に (FailureLogPayload)。
-    pub(in crate::handlers::ability) fn log_failure(
-        b: &mut Battle,
-        c: &AttackCtx,
-        code: LogCode,
-        reason: ReasonStr,
-    ) {
-        let payload = Payload::Failure {
-            mv: Some(c.mv.id),
-            reason,
-        };
-        b.log(LogSrc::Mon(c.attacker), code, payload);
-    }
-
-    /// `_apply_type_absorb` (`handlers/ability.py:220`)。
-    pub(in crate::handlers::ability) fn _apply_type_absorb(
-        b: &mut Battle,
-        c: &mut AttackCtx,
-        v: bool,
-        move_type: Type,
-        heal_ratio: f64,
-        stats: Option<&[(Stat, i8)]>,
-    ) -> HR<bool> {
-        if !targets_foe(&c.mv) || c.mv.ty != move_type {
-            return HR::cont(v);
-        }
-        let defender = c.defender.expect("_apply_type_absorb: defender が無い");
-        _announce_ability_triggered(b, defender);
-        let reason = ReasonStr::Ability(b.mon(defender).ability.id);
-        log_failure(b, c, LogCode::MoveImmuned, reason);
-        if heal_ratio > 0.0 {
-            b.modify_hp(defender, HpDelta::Ratio(heal_ratio), None, HpReason::None);
-        }
-        if let Some(stats) = stats {
-            b.modify_stats(defender, stats, Some(c.attacker), StatReason::None);
-        }
-        HR::stop(false)
-    }
-
-    /// `_apply_contact_counter_ailment` (`:172`): [R] 接触反応時のみ `random()`。
-    pub(in crate::handlers::ability) fn _apply_contact_counter_ailment(
-        b: &mut Battle,
-        c: &mut AttackCtx,
-        v: PyVal,
-        ailment: Ailment,
-        chance: f64,
-    ) -> HR<PyVal> {
-        let defender = c.defender.expect("defender が無い");
-        if b.is_contact_reaction(c) && b.rng().random() < chance {
-            let opts = AilmentOpts {
-                source: Some(defender),
-                ..Default::default()
-            };
-            if b.apply_ailment(c.attacker, ailment, opts) {
-                _announce_ability_triggered(b, defender);
-            }
-        }
-        HR::cont(v)
-    }
-
-    /// `_apply_contact_counter_chip` (`:190`)。
-    pub(in crate::handlers::ability) fn _apply_contact_counter_chip(
-        b: &mut Battle,
-        c: &mut AttackCtx,
-        v: PyVal,
-        ratio: f64,
-    ) -> HR<PyVal> {
-        let defender = c.defender.expect("defender が無い");
-        if b.is_contact_reaction(c) {
-            let d = b.modify_hp(c.attacker, HpDelta::Ratio(-ratio), None, HpReason::None);
-            if d != 0 {
-                let m = b.mon_mut(c.attacker);
-                m.mem_turn.hits_taken = m.mem_turn.hits_taken.wrapping_add(1);
-                _announce_ability_triggered(b, defender);
-            }
-        }
-        HR::cont(v)
-    }
-
-    /// `_trigger_emergency_switch` (`:206`)。
-    pub(in crate::handlers::ability) fn _trigger_emergency_switch(b: &mut Battle, mon: MonRef) {
-        let seat = mon.seat();
-        if b.has_available_bench(seat) {
-            b.state_mut(seat).interrupt = Interrupt::Emergency;
-            _announce_ability_triggered(b, mon);
-        }
-    }
-
-    /// `_cure_ailment_on_enable` (`:371`)。
-    pub(in crate::handlers::ability) fn _cure_ailment_on_enable(
-        b: &mut Battle,
-        c: &EventCtx,
-        blocked: &[Ailment],
-    ) -> HR<()> {
-        let Some(mon) = c.source else {
-            return HR::cont(());
-        };
-        if blocked.contains(&b.mon(mon).ailment.name()) && b.remove_ailment(mon) {
-            _announce_ability_triggered(b, mon);
-        }
-        HR::cont(())
-    }
-
-    /// `_ignore_sandstorm_damage` (`:319`)。
-    pub(in crate::handlers::ability) fn _ignore_sandstorm_damage(c: &EventCtx, v: i32) -> HR<i32> {
-        if c.hp_reason == HpReason::Sandstorm {
-            return HR::stop(0);
-        }
-        HR::cont(v)
-    }
-
-    /// `_boost_on_move_ko` (`:1612`)。
-    pub(in crate::handlers::ability) fn _boost_on_move_ko(
-        b: &mut Battle,
-        c: &AttackCtx,
-        v: PyVal,
-        stats: &[(Stat, i8)],
-    ) -> HR<PyVal> {
-        let att = c.attacker;
-        if !b
-            .modify_stats(att, stats, Some(att), StatReason::None)
-            .is_empty()
-        {
-            _announce_ability_triggered(b, att);
-        }
-        HR::cont(v)
-    }
-
-    /// `_deactivate_strong_weather` (`:282`)。
-    pub(in crate::handlers::ability) fn _deactivate_strong_weather(
-        b: &mut Battle,
-        c: &EventCtx,
-        weather: Weather,
-    ) -> HR<()> {
-        let source = c.source.expect("source が無い");
-        let foe = b.foe(source);
-        if b.weather() == weather && b.mon(foe).ability.name() != b.mon(source).ability.name() {
-            b.remove_weather();
-        }
-        HR::cont(())
-    }
-
-    /// きもったま / しんがん 共通: ノーマル/かくとう技のゴースト無効を外した相性 (`:1374`, `:1885`)。
-    pub(in crate::handlers::ability) fn ghost_immune_bypass(
-        b: &Battle,
-        c: &AttackCtx,
-        v: i32,
-    ) -> HR<i32> {
-        let def = c.defender.expect("defender が無い");
-        if !matches!(c.mv.ty, Type::Normal | Type::Fighting) || !b.has_type(def, Type::Ghost) {
-            return HR::cont(v);
-        }
-        let mut base: i64 = 4096;
-        for t in b.mon(def).types() {
-            if t == Type::Ghost {
-                continue;
-            }
-            let rate = c.mv.ty.effectiveness_against(t);
-            base = (base as f64 * rate) as i64;
-        }
-        HR::cont(base as i32)
-    }
-
-    const SKIN_ALWAYS_EXEMPT_MOVES: [Move; 3] =
-        [Move::WeatherBall, Move::Judgment, Move::TerrainPulse];
-    const SKIN_TERA_EXEMPT_MOVES: [Move; 2] = [Move::TeraBlast, Move::TeraStarstorm];
-
-    /// `_skin_is_exempt` (`:2109`)。jpoke の集合のうち MOVES 未収録の技は比較が常に偽なので省く。
-    pub(in crate::handlers::ability) fn _skin_is_exempt(b: &Battle, c: &AttackCtx) -> bool {
-        let name = c.mv.id;
-        if SKIN_ALWAYS_EXEMPT_MOVES.contains(&name) || name == Move::RevelationDance {
-            return true;
-        }
-        SKIN_TERA_EXEMPT_MOVES.contains(&name) && b.mon(c.attacker).is_terastallized
-    }
-
-    /// `_skin_modify_move_type` (`:2122`)。
-    pub(in crate::handlers::ability) fn _skin_modify_move_type(
-        b: &Battle,
-        c: &AttackCtx,
-        v: Type,
-        from: Type,
-        to: Type,
-    ) -> HR<Type> {
-        if _skin_is_exempt(b, c) {
-            return HR::cont(v);
-        }
-        HR::cont(if v == from { to } else { v })
-    }
-
-    /// `_skin_boost_power` (`:2130`)。
-    pub(in crate::handlers::ability) fn _skin_boost_power(
-        b: &Battle,
-        c: &AttackCtx,
-        v: i32,
-        trigger: Type,
-    ) -> HR<i32> {
-        if _skin_is_exempt(b, c) {
-            return HR::cont(v);
-        }
-        let mut v = v;
-        if c.mv.id.data().type_ == trigger {
-            v = apply_fixed_modifier(v as i64, 4915) as i32;
-        }
-        HR::cont(v)
-    }
-
-    /// `mon.item.name if mon.has_item() else ""`。
-    pub(in crate::handlers::ability) fn held_item_name(b: &Battle, mon: MonRef) -> Item {
-        let m = b.mon(mon);
-        if m.has_item(None, false) {
-            m.item.name()
-        } else {
-            Item::None
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // ARシステム (英字始まり)
@@ -449,7 +201,7 @@ pub fn あまのじゃく_reverse_stat(
 /// `あめうけざら_heal` (`:550`)。
 pub fn あめうけざら_heal(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     let mon = c.source.expect("source が無い");
-    if !rainy(b.weather_for(mon)) {
+    if !is_rainy(b.weather_for(mon)) {
         return HR::cont(v);
     }
     if b.modify_hp(mon, HpDelta::Ratio(1.0 / 16.0), None, HpReason::None) != 0 {
@@ -595,7 +347,7 @@ pub fn いたずらごころ_blocked_by_dark(
 ) -> HR<bool> {
     let def = c.defender.expect("defender が無い");
     if c.mv.category == MoveCategory::Status && targets_foe(&c.mv) && b.has_type(def, Type::Dark) {
-        log_failure(
+        log_move_failure(
             b,
             c,
             LogCode::MoveImmuned,
@@ -739,7 +491,7 @@ pub fn うるおいボディ_cure_ailment_in_rain(
     v: (),
 ) -> HR<()> {
     let mon = c.source.expect("source が無い");
-    if !rainy(b.weather_for(mon)) {
+    if !is_rainy(b.weather_for(mon)) {
         return HR::cont(v);
     }
     if !b.mon(mon).ailment.is_active() {
@@ -779,7 +531,7 @@ pub fn おうごんのからだ_block_status_move(
     if c.mv.category == MoveCategory::Status && targets_foe(&c.mv) && c.mv.id != Move::PerishSong {
         let def = c.defender.expect("defender が無い");
         _announce_ability_triggered(b, def);
-        log_failure(
+        log_move_failure(
             b,
             c,
             LogCode::MoveImmuned,

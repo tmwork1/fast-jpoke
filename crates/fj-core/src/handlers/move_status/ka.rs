@@ -2,20 +2,6 @@
 
 use crate::handlers::prelude::*;
 
-/// 失敗ログ (MOVE_FAILED, display_reason) を出して `HandlerReturn(value=False, stop_event=True)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    let payload = Payload::Failure {
-        mv: Some(c.mv.id),
-        reason: ReasonStr::Static(reason),
-    };
-    b.log(LogSrc::Mon(c.attacker), LogCode::MoveFailed, payload);
-    HR::stop(false)
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
-}
-
 /// `かいでんぱ_lower_defender_spa` (`handlers/move_status.py:652`)。
 pub fn かいでんぱ_lower_defender_spa(
     b: &mut Battle,

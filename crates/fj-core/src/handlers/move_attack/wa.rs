@@ -23,7 +23,7 @@ pub fn ワイドブレイカー_lower_defender_atk(
 
 /// `ワイルドボルト_recoil` (`handlers/move_attack.py:3966`, ON_HIT): 反動 1/4。
 pub fn ワイルドボルト_recoil(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_recoil(b, c, v, 1.0 / 4.0)
+    super::common::recoil_on_hit(b, c, v, 1.0 / 4.0)
 }
 
 /// `ワンダースチーム_apply_confusion_to_defender` (`handlers/move_attack.py:3988`, ON_DAMAGE_HIT): 0.2 でこんらん。

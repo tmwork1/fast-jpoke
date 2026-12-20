@@ -3,13 +3,10 @@
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
 
+use super::common::*;
 use super::common::{
     _activate_terrain, _activate_weather, _announce_ability_triggered, _block_stat_drop_by_foe,
     _modify_by_move_condition, _prevent_ailment, _prevent_volatile,
-};
-use super::ta::{
-    _apply_contact_counter_ailment, _apply_type_absorb, _deactivate_strong_weather,
-    _skin_boost_power, _skin_modify_move_type,
 };
 
 /// `_PROTECT_VOLATILES` (`handlers/ability.py:66`)。
@@ -40,10 +37,6 @@ const _BARRIER_SCREENS: [SideField; 3] = [
 
 /// `_BEAST_BOOST_ORDER` (`:3649`)。
 const _BEAST_BOOST_ORDER: [Stat; 5] = [Stat::Atk, Stat::Def, Stat::Spa, Stat::Spd, Stat::Spe];
-
-fn sunny(w: Weather) -> bool {
-    matches!(w, Weather::Sun | Weather::DesolateLand)
-}
 
 /// 防御側の特性で技を無効化する共通形 (ぼうおん/ぼうじん/ぼうだん: 特性表示 → MOVE_IMMUNED → False/stop)。
 fn _immune_by_ability(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
@@ -369,7 +362,7 @@ pub fn パステルベール_cure_poison_on_enable(
     c: &mut EventCtx,
     _v: (),
 ) -> HR<()> {
-    super::ta::_cure_ailment_on_enable(b, c, &[Ailment::Poison, Ailment::Toxic])
+    super::common::_cure_ailment_on_enable(b, c, &[Ailment::Poison, Ailment::Toxic])
 }
 
 /// `パンクロック_modify_power` (`:3537`, ON_CALC_POWER_MODIFIER)。
@@ -408,7 +401,7 @@ pub fn ひひいろのこどう_activate_weather(
 /// `ひひいろのこどう_modify_atk` (`:3569`, ON_CALC_ATK_MODIFIER)。
 pub fn ひひいろのこどう_modify_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     let mut v = v;
-    if sunny(b.weather_for(c.attacker))
+    if is_sunny(b.weather_for(c.attacker))
         && c.mv.category == MoveCategory::Physical
         && c.mv.id != Move::ConfusionSelfHit
     {
@@ -728,7 +721,7 @@ pub fn ふゆう_float(_b: &mut Battle, _c: &mut EventCtx, _v: bool) -> HR<bool>
 /// `フラワーギフト_modify_atk` (`:3864`, ON_CALC_ATK_MODIFIER)。
 pub fn フラワーギフト_modify_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     let mut v = v;
-    if sunny(b.weather_for(c.attacker)) && c.mv.category == MoveCategory::Physical {
+    if is_sunny(b.weather_for(c.attacker)) && c.mv.category == MoveCategory::Physical {
         v = apply_fixed_modifier(v as i64, 6144) as i32;
     }
     HR::cont(v)
@@ -738,7 +731,7 @@ pub fn フラワーギフト_modify_atk(b: &mut Battle, c: &mut AttackCtx, v: i3
 pub fn フラワーギフト_modify_def(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     let def = c.defender.expect("フラワーギフト: defender が無い");
     let mut v = v;
-    if sunny(b.weather_for(def)) && !b.deals_physical_damage(c.attacker, &c.mv) {
+    if is_sunny(b.weather_for(def)) && !b.deals_physical_damage(c.attacker, &c.mv) {
         v = apply_fixed_modifier(v as i64, 6144) as i32;
     }
     HR::cont(v)

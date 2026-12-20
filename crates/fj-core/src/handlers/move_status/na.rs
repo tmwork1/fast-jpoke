@@ -5,39 +5,10 @@ use crate::event::{effect_handlers, EffectRef, EventId};
 use crate::handlers::prelude::*;
 use crate::state::Subject;
 
-/// MOVE_FAILED (`FailureLogPayload(move=ctx.move.name, display_reason=reason)`) を attacker に出して `HR(False, stop)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    let p = Payload::Failure {
-        mv: Some(c.mv.id),
-        reason: ReasonStr::Static(reason),
-    };
-    b.log(LogSrc::Mon(c.attacker), LogCode::MoveFailed, p);
-    HR::stop(false)
-}
-
 /// ON_STATUS_HIT 版の失敗 (値は PyVal)。
 fn fail_hit(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<PyVal> {
     fail(b, c, reason);
     HR::stop(PyVal::Bool(false))
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
-}
-
-/// 技 `mv` 自身の `events` のハンドラを attacker から一時的に off/on する
-/// (ねごと/まねっこ/ゆびをふる の `battle.events.off/on(event, h, ctx.attacker)`)。共通化候補。
-fn toggle_move_handlers(b: &mut Battle, mv: Move, att: MonRef, events: &[EventId], on: bool) {
-    let hs = effect_handlers(EffectRef::Move(mv));
-    for &e in events {
-        for &(ev, key) in hs.iter().filter(|(ev, _)| *ev == e) {
-            if on {
-                b.reg.on(ev, key, Subject::Mon(att));
-            } else {
-                b.reg.off(ev, key, Subject::Mon(att));
-            }
-        }
-    }
 }
 
 /// `ないしょばなし_lower_defender_spa` (`handlers/move_status.py:1920`)。
@@ -140,17 +111,6 @@ pub fn なりきり_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<
         return fail(b, c, "なりきり");
     }
     HR::cont(v)
-}
-
-/// `_ability_name_to_copy` (`:455`): とくせいなし状態なら `ability.name` (無効なら なし)、それ以外 base_name。
-/// うつしえ (H-ms1) と共通 → 共通化候補。
-fn ability_name_to_copy(b: &Battle, mon: MonRef) -> Ability {
-    let m = b.mon(mon);
-    if m.has_volatile(Volatile::NoAbility) {
-        m.ability.name()
-    } else {
-        m.ability.id
-    }
 }
 
 /// `なりきり_change_ability` (`:2046`)。

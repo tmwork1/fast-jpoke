@@ -19,36 +19,6 @@ pub fn アイアンテール_lower_defender_def(
 // H-ma1 内で共有する非公開ヘルパ (共通化候補: docs/PROGRESS.md H-ma1 節)。`pub fn` にしない (gen_core が移植済み判定に使う)。
 // ---------------------------------------------------------------------------
 
-/// ON_HIT / ON_DAMAGE_HIT の値 (実ダメージ) を int として読む (Python の `value or ...` 用。bool は 0/1)。
-pub(super) fn pyval_i32(v: &PyVal) -> i32 {
-    v.as_int().unwrap_or(0) as i32
-}
-
-/// `battle.add_event_log(attacker, LogCode.<code>, FailureLogPayload(move, display_reason))` →
-/// `HandlerReturn(False, stop_event=True)`。
-pub(super) fn fail_move(
-    b: &mut Battle,
-    c: &AttackCtx,
-    code: LogCode,
-    reason: &'static str,
-) -> HR<bool> {
-    let payload = Payload::Failure {
-        mv: Some(c.mv.id),
-        reason: ReasonStr::Static(reason),
-    };
-    b.log(LogSrc::Mon(c.attacker), code, payload);
-    HR::stop(false)
-}
-
-/// `*_thaw_attacker` (self_thaw 技共通, ON_TRY_ACTION): こおりなら治す。
-pub(super) fn thaw_attacker(b: &mut Battle, c: &AttackCtx, v: bool) -> HR<bool> {
-    let mon = c.attacker;
-    if b.mon(mon).ailment.name() == Ailment::Freeze {
-        b.remove_ailment(mon);
-    }
-    HR::cont(v)
-}
-
 /// `_hp_low_to_power` (`handlers/move_attack.py:878`)。
 pub(super) fn hp_low_to_power(current_hp: i32, max_hp: i32) -> i32 {
     let x = floordiv(current_hp as i64 * 48, max_hp as i64);
@@ -82,12 +52,6 @@ pub(super) fn weight_to_power(weight: f64) -> i32 {
     } else {
         120
     }
-}
-
-/// `ranked_stats[stat]` (`model/pokemon.py:916`): `int(stat * rank_modifier)`。
-pub(super) fn ranked_stat(b: &Battle, mon: MonRef, s: Stat) -> i64 {
-    let m = b.mon(mon);
-    (m.stats[s.idx()] as f64 * m.rank_modifier(s)) as i64
 }
 
 /// `battle.terrain.is_active` (= current の count > 0。無効化は見ない)。
@@ -233,14 +197,6 @@ pub(super) fn positive_rank_sum(b: &Battle, mon: MonRef) -> i32 {
         .iter()
         .map(|&x| (x as i32).max(0))
         .sum()
-}
-
-pub(super) fn is_rainy(w: Weather) -> bool {
-    matches!(w, Weather::Rain | Weather::PrimordialSea)
-}
-
-pub(super) fn is_sunny(w: Weather) -> bool {
-    matches!(w, Weather::Sun | Weather::DesolateLand)
 }
 
 // ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@ use crate::handlers::prelude::*;
 
 /// `ゆめくい_drain` (`handlers/move_attack.py:3775`, ON_HIT): 与ダメの 0.5 を回復。
 pub fn ゆめくい_drain(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_drain(b, c, v, 0.5)
+    super::common::drain_on_hit(b, c, v, 0.5)
 }
 
 /// `ようかいえき_lower_defender_spd` (`handlers/move_attack.py:3781`, ON_DAMAGE_HIT): 0.1 で defender の spd-1。
@@ -49,7 +49,8 @@ pub fn ゆきなだれ_calc_power(
     v: Option<i32>,
 ) -> HR<Option<i32>> {
     let a = c.attacker;
-    if super::ma::ma2_last_physical_damage(b, a) > 0 || super::ma::ma2_last_special_damage(b, a) > 0
+    if last_damage_received(b, a, MoveCategory::Physical) > 0
+        || last_damage_received(b, a, MoveCategory::Special) > 0
     {
         return HR::cont(v.map(|x| x * 2));
     }

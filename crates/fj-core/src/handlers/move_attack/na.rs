@@ -41,7 +41,7 @@ pub fn ねっさのだいち_apply_burn_to_defender(
 
 /// `ねっさのだいち_thaw_attacker` (`handlers/move_attack.py:2552`, ON_TRY_ACTION): こおりなら解凍。
 pub fn ねっさのだいち_thaw_attacker(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    super::na::ma2_thaw(b, c, v)
+    thaw_attacker(b, c, v)
 }
 
 /// `ねっとう_apply_burn_to_defender` (`handlers/move_attack.py:2566`, ON_DAMAGE_HIT): 0.3 で やけど。
@@ -55,7 +55,7 @@ pub fn ねっとう_apply_burn_to_defender(
 
 /// `ねっとう_thaw_attacker` (`handlers/move_attack.py:2570`, ON_TRY_ACTION): こおりなら解凍。
 pub fn ねっとう_thaw_attacker(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    super::na::ma2_thaw(b, c, v)
+    thaw_attacker(b, c, v)
 }
 
 /// `ねっぷう_apply_burn_to_defender` (`handlers/move_attack.py:2584`, ON_DAMAGE_HIT): 0.1 で やけど。
@@ -98,36 +98,6 @@ pub fn ねんりき_apply_confusion_to_defender(
 // H-ma2 内の共通ヘルパ (共通化候補: move_attack/common.rs)
 // ---------------------------------------------------------------------------
 
-/// ON_HIT の値 (実ダメージ) を int として読む。`value or ctx.substitute_damage` の `value` 部。
-pub(super) fn ma2_damage_of(v: &PyVal) -> i32 {
-    if v.truthy() {
-        v.as_int().expect("ON_HIT の値が int/bool でない") as i32
-    } else {
-        0
-    }
-}
-
-/// `_recoil(battle, ctx, value, ratio)` (`handlers/move_attack.py:964`) の PyVal 版。値は素通し。
-pub(super) fn ma2_recoil(b: &mut Battle, c: &mut AttackCtx, v: PyVal, ratio: f64) -> HR<PyVal> {
-    _recoil(b, c, ma2_damage_of(&v), ratio);
-    HR::cont(v)
-}
-
-/// `_drain_hp(battle, ctx, value, heal_ratio)` + `HandlerReturn(value=value)` の PyVal 版。
-pub(super) fn ma2_drain(b: &mut Battle, c: &mut AttackCtx, v: PyVal, ratio: f64) -> HR<PyVal> {
-    _drain_hp(b, c, ma2_damage_of(&v), ratio);
-    HR::cont(v)
-}
-
-/// `<技>_thaw_attacker` (ON_TRY_ACTION, self_thaw 技共通): こおりなら解凍。
-pub(super) fn ma2_thaw(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    let mon = c.attacker;
-    if b.mon(mon).ailment.name() == Ailment::Freeze {
-        b.remove_ailment(mon);
-    }
-    HR::cont(v)
-}
-
 // ---------------------------------------------------------------------------
 // なげつける
 // ---------------------------------------------------------------------------
@@ -161,41 +131,13 @@ const _NAGETSUKERU_BERRY_EFFECT_ITEMS: [Item; 25] = [
     Item::MicleBerry,
 ];
 
-/// `is_ripen` (`handlers/item.py:202`)。
-fn ma2_is_ripen(b: &Battle, mon: MonRef) -> bool {
-    b.mon(mon).ability.name() == Ability::Ripen
-}
-
-/// `berry_heal_amount(mon, r=..)` / `(mon, v=..)` (`handlers/item.py:206`)。
-fn ma2_berry_heal_amount(b: &Battle, mon: MonRef, r: Option<f64>, v: i32) -> i32 {
-    let mut amount = match r {
-        Some(r) => ((b.mon(mon).max_hp() as f64 * r) as i32).max(1),
-        None => v,
-    };
-    if ma2_is_ripen(b, mon) {
-        amount *= 2;
-    }
-    amount
-}
-
-/// `himeri_select_move_to_restore` (`handlers/item.py:1655`): スロット添字。
-fn ma2_himeri_select_move(b: &Battle, mon: MonRef) -> Option<usize> {
-    let m = b.mon(mon);
-    if let Some(i) = m.pp_consumed_move.and_then(|mv| m.find_move(mv)) {
-        if m.moves[i as usize].pp == 0 {
-            return Some(i as usize);
-        }
-    }
-    m.moves.iter().position(|s| s.pp == 0)
-}
-
 /// フィラ/ウイ/マゴ/バンジ/イアのみ: HP 1/3 回復 + 苦手な性格ならこんらん。
 fn ma2_fling_confuse_berry(b: &mut Battle, c: &AttackCtx, natures: [Nature; 4]) -> bool {
     let def = c.defender.unwrap();
     let mut healed = 0;
     let mut confused = false;
     if !b.mon(def).fainted() {
-        let amt = ma2_berry_heal_amount(b, def, Some(1.0 / 3.0), 0);
+        let amt = berry_heal_amount(b, def, BerryHeal::Ratio(1.0 / 3.0));
         healed = b.modify_hp(def, HpDelta::Value(amt), None, HpReason::None);
         if natures.contains(&b.mon(def).nature) {
             confused = b.apply_confusion(Some(def), Some(c.attacker));
@@ -210,7 +152,7 @@ fn ma2_fling_stat_berry(b: &mut Battle, c: &AttackCtx, stat: Stat) -> bool {
     if b.mon(def).fainted() {
         return false;
     }
-    let n = if ma2_is_ripen(b, def) { 2 } else { 1 };
+    let n = if is_ripen(b, def) { 2 } else { 1 };
     !b.modify_stats(def, &[(stat, n)], Some(c.attacker), StatReason::None)
         .is_empty()
 }
@@ -302,8 +244,8 @@ pub fn なげつける_apply_item_effect(b: &mut Battle, c: &mut AttackCtx, v: P
             effect_applied = b.remove_volatile(def, Volatile::Confusion, ReasonStr::Empty)
         }
         Item::LeppaBerry => {
-            if let Some(i) = ma2_himeri_select_move(b, def) {
-                let cap = if ma2_is_ripen(b, def) { 20 } else { 10 };
+            if let Some(i) = himeri_select_move_to_restore(b, def).map(usize::from) {
+                let cap = if is_ripen(b, def) { 20 } else { 10 };
                 let slot = &mut b.mon_mut(def).moves[i];
                 slot.pp = (cap as u32).min(slot.id.data().pp) as u8;
                 effect_applied = true;
@@ -311,13 +253,13 @@ pub fn なげつける_apply_item_effect(b: &mut Battle, c: &mut AttackCtx, v: P
         }
         Item::OranBerry => {
             if !b.mon(def).fainted() {
-                let amt = ma2_berry_heal_amount(b, def, None, 10);
+                let amt = berry_heal_amount(b, def, BerryHeal::Value(10));
                 effect_applied = b.modify_hp(def, HpDelta::Value(amt), None, HpReason::None) != 0;
             }
         }
         Item::SitrusBerry => {
             if !b.mon(def).fainted() {
-                let amt = ma2_berry_heal_amount(b, def, Some(1.0 / 4.0), 0);
+                let amt = berry_heal_amount(b, def, BerryHeal::Ratio(1.0 / 4.0));
                 effect_applied = b.modify_hp(def, HpDelta::Value(amt), None, HpReason::None) != 0;
             }
         }
@@ -372,7 +314,7 @@ pub fn なげつける_apply_item_effect(b: &mut Battle, c: &mut AttackCtx, v: P
                         .collect();
                 if !cands.is_empty() {
                     let stat = cands[b.rng().choice_index(cands.len())];
-                    let boost = if ma2_is_ripen(b, def) { 4 } else { 2 };
+                    let boost = if is_ripen(b, def) { 4 } else { 2 };
                     effect_applied = !b
                         .modify_stats(def, &[(stat, boost)], src, StatReason::None)
                         .is_empty();
@@ -446,10 +388,10 @@ pub fn なげつける_calc_power(
 pub fn なげつける_check_item(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let att = c.attacker;
     if !b.mon(att).has_item(None, true) {
-        return ma2_fail(b, c, "なげつける_アイテムなし");
+        return fail(b, c, "なげつける_アイテムなし");
     }
     if !ma2_is_item_throwable(b, att) {
-        return ma2_fail(b, c, "なげつける_対象外アイテム");
+        return fail(b, c, "なげつける_対象外アイテム");
     }
     HR::cont(v)
 }
@@ -492,16 +434,6 @@ pub fn なげつける_consume_item__ON_MOVE_END(
     HR::cont(v)
 }
 
-/// MOVE_FAILED ログ (`FailureLogPayload(move=ctx.move.name, display_reason=reason)`) + `HR::stop(false)`。
-pub(super) fn ma2_fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    let p = Payload::Failure {
-        mv: Some(c.mv.id),
-        reason: ReasonStr::Static(reason),
-    };
-    b.log(LogSrc::Mon(c.attacker), LogCode::MoveFailed, p);
-    HR::stop(false)
-}
-
 /// `にぎりつぶす_calc_power` (`handlers/move_attack.py:2502`, ON_MODIFY_BASE_POWER)。
 pub fn にぎりつぶす_calc_power(
     b: &mut Battle,
@@ -516,7 +448,7 @@ pub fn にぎりつぶす_calc_power(
 /// `ねこだまし_check_first_turn` (`handlers/move_attack.py:2520`, ON_TRY_MOVE_1)。
 pub fn ねこだまし_check_first_turn(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if b.mon(c.attacker).mem_switch.acted {
-        return ma2_fail(b, c, "ねこだまし");
+        return fail(b, c, "ねこだまし");
     }
     HR::cont(v)
 }
@@ -527,20 +459,10 @@ pub fn ねっさのあらし_accuracy(
     c: &mut AttackCtx,
     v: Option<i32>,
 ) -> HR<Option<i32>> {
-    if ma2_rainy(b.weather_for(c.defender.unwrap())) {
+    if is_rainy(b.weather_for(c.defender.unwrap())) {
         return HR::cont(None);
     }
     HR::cont(v)
-}
-
-/// `Weather.rainy` (`model/field.py:63`)。
-pub(super) fn ma2_rainy(w: Weather) -> bool {
-    matches!(w, Weather::Rain | Weather::PrimordialSea)
-}
-
-/// `Weather.sunny` (`model/field.py:58`)。
-pub(super) fn ma2_sunny(w: Weather) -> bool {
-    matches!(w, Weather::Sun | Weather::DesolateLand)
 }
 
 /// テスト用: 席 `seat` の場のポケモンがスロット 0 の技を使う (jpoke `testing.run_move`)。

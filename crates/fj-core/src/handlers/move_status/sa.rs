@@ -4,20 +4,6 @@ use crate::event::{effect_handlers, EffectRef, EventId};
 use crate::handlers::prelude::*;
 use crate::state::{BatonData, Interrupt, Subject};
 
-/// 失敗ログ (MOVE_FAILED, display_reason) を出して `HandlerReturn(value=False, stop_event=True)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    let payload = Payload::Failure {
-        mv: Some(c.mv.id),
-        reason: ReasonStr::Static(reason),
-    };
-    b.log(LogSrc::Mon(c.attacker), LogCode::MoveFailed, payload);
-    HR::stop(false)
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
-}
-
 /// `state.bench` (選出のうち active 以外) の MonRef。
 fn bench(b: &Battle, seat: u8) -> impl Iterator<Item = MonRef> {
     b.state(seat)
@@ -121,12 +107,6 @@ pub fn サイコフィールド_activate_terrain(
         5,
         None,
     )))
-}
-
-/// 最後に PP を消費した技のスロット添字。
-fn pp_consumed_slot(b: &Battle, mon: MonRef) -> Option<u8> {
-    let m = b.mon(mon);
-    m.pp_consumed_move.and_then(|mv| m.find_move(mv))
 }
 
 /// `さいはい_can_apply` (`:980`)。
@@ -379,15 +359,6 @@ pub fn じこあんじ_copy_ranks(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -
             b.consume_item(a, true);
         }
     }
-    HR::cont(v)
-}
-
-/// HP 満タンなら失敗、それ以外は最大 HP × r 回復 (じこさいせい / タマゴうみ 等)。
-fn heal_ratio(b: &mut Battle, mon: MonRef, r: f64, v: PyVal) -> HR<PyVal> {
-    if b.mon(mon).hp == b.mon(mon).max_hp() {
-        return HR::stop(PyVal::Bool(false));
-    }
-    b.modify_hp(mon, HpDelta::Ratio(r), None, HpReason::None);
     HR::cont(v)
 }
 

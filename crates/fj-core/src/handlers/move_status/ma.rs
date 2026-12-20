@@ -5,44 +5,6 @@ use crate::event::{effect_handlers, EffectRef, EventId};
 use crate::handlers::prelude::*;
 use crate::state::{Gender, Subject, TypeList};
 
-/// attacker に MOVE_FAILED (`FailureLogPayload(move=ctx.move.name, display_reason=reason)`) を出して `HR(False, stop)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    let p = Payload::Failure {
-        mv: Some(c.mv.id),
-        reason: ReasonStr::Static(reason),
-    };
-    b.log(LogSrc::Mon(c.attacker), LogCode::MoveFailed, p);
-    HR::stop(false)
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
-}
-
-/// 技 `mv` 自身の `events` のハンドラを attacker から一時的に off/on する (共通化候補, na.rs と同じ)。
-fn toggle_move_handlers(b: &mut Battle, mv: Move, att: MonRef, events: &[EventId], on: bool) {
-    let hs = effect_handlers(EffectRef::Move(mv));
-    for &e in events {
-        for &(ev, key) in hs.iter().filter(|(ev, _)| *ev == e) {
-            if on {
-                b.reg.on(ev, key, Subject::Mon(att));
-            } else {
-                b.reg.off(ev, key, Subject::Mon(att));
-            }
-        }
-    }
-}
-
-/// HP 満タンなら `HR(False, stop)`、それ以外は最大 HP の 1/2 回復 (なまける・ミルクのみ 等)。
-fn heal_half(b: &mut Battle, mon: MonRef, v: PyVal) -> HR<PyVal> {
-    let m = b.mon(mon);
-    if m.hp == m.max_hp() {
-        return HR::stop(PyVal::Bool(false));
-    }
-    b.modify_hp(mon, HpDelta::Ratio(0.5), None, HpReason::None);
-    HR::cont(v)
-}
-
 /// `types == [t]`。
 fn types_eq_single(b: &Battle, mon: MonRef, t: Type) -> bool {
     b.mon(mon).types().as_slice() == [t]
@@ -293,7 +255,7 @@ pub fn ミラータイプ_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) 
 
 /// `ミルクのみ_self_heal` (`:3136`)。
 pub fn ミルクのみ_self_heal(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    heal_half(b, c.attacker, v)
+    heal_ratio(b, c.attacker, 0.5, v)
 }
 
 /// `みをけずる_apply` (`:3147`): A/C/S +2、実際に変化したときだけ HP 1/2 消費。

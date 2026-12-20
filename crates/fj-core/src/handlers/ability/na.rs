@@ -4,8 +4,8 @@
 use crate::handlers::prelude::*;
 use crate::state::AbilityStateKind;
 
-use super::a::ab1_shared::*;
 use super::common::_announce_ability_triggered;
+use super::common::*;
 
 /// `ナイトメア_damage_sleeping_foe` (`handlers/ability.py:3040`)。
 pub fn ナイトメア_damage_sleeping_foe(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
@@ -31,7 +31,7 @@ pub fn なまけ_try_action(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bo
     let mon = c.attacker;
     if b.mon(mon).ability.state == AbilityStateKind::SkipNext {
         b.mon_mut(mon).ability.state = AbilityStateKind::CanAct;
-        log_failure(b, c, LogCode::ActionBlocked, ReasonStr::Static("なまけ"));
+        log_move_failure(b, c, LogCode::ActionBlocked, ReasonStr::Static("なまけ"));
         return HR::stop(false);
     }
     b.mon_mut(mon).ability.state = AbilityStateKind::SkipNext;

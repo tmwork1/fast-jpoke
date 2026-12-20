@@ -162,6 +162,65 @@ def random_scenario_ext(seed: int, supported: dict[str, list[str]] | None = None
 
 
 @lru_cache(maxsize=None)
+def _champ_pool() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """champions 合法 (jpoke `POKEDEX/ITEMS[x].regulations` 非空) の種族 (メガ形態除く)・道具。"""
+    from jpoke.data import ITEMS, POKEDEX
+    species = tuple(sorted(k for k, d in POKEDEX.items() if d.regulations and "メガ" not in k))
+    items = tuple(sorted(k for k, d in ITEMS.items() if getattr(d, "regulations", None)))
+    return species, items
+
+
+def _champ_mon(rng: random.Random, name: str, items: tuple[str, ...]) -> dict[str, Any]:
+    from jpoke.data import MOVES, POKEDEX
+    d = POKEDEX[name]
+    reg = rng.choice(sorted(d.regulations))
+    banned = d.banned_moves.get(reg, frozenset())
+    pool = sorted(m for m in set(d.learnset) if m in MOVES and MOVES[m].exist and m not in banned)
+    return {
+        "name": name,
+        "moves": rng.sample(pool, min(4, len(pool))),
+        "ability": rng.choice(sorted(a for a in d.abilities if a)),
+        "item": rng.choice(items),
+        "nature": rng.choice(_natures()),
+        "evs": [rng.choice([0, 2, 32]) for _ in range(6)],
+        "tera_type": rng.choice(_tera_types()),
+    }
+
+
+def random_scenario_champ(seed: int, max_turns: int = 30, team_size: int = 6,
+                          n_selected: int = 3) -> dict[str, Any]:
+    """champions 合法の種族・特性・道具・技 (レギュレーションの禁止技を除く) だけで組む 6 体見せ合い 3 体選出。
+    supported リストは使わない (全ハンドラ移植済みが前提)。メガシンカ・テラスタル指示も混ぜる。"""
+    species, items = _champ_pool()
+    rng = random.Random(seed ^ 0xC4A3)
+    teams = []
+    for _ in range(2):
+        names = rng.sample(species, team_size)
+        teams.append([_champ_mon(rng, n, items) for n in names])
+    commands = []
+    for team in teams:
+        cmds = random_commands(rng, 4, n_selected, max_turns * 2, switch_rate=0.15)
+        out = []
+        for c in cmds:
+            r = rng.random()
+            if c.startswith("MOVE_") and r < 0.05:
+                c = "TERASTAL_" + c[5:]
+            elif c.startswith("MOVE_") and r < 0.10:
+                c = "MEGAEVOL_" + c[5:]
+            out.append(c)
+        commands.append(out)
+    return {
+        "name": f"fuzzc-{seed}",
+        "seed": rng.getrandbits(32),
+        "teams": teams,
+        "commands": commands,
+        "max_turns": max_turns,
+        "options": {"n_selected": n_selected},
+        "strict": False,
+    }
+
+
+@lru_cache(maxsize=None)
 def _tera_types() -> list[str]:
     from jpoke.data import TYPES
     return [t for t in TYPES if t]

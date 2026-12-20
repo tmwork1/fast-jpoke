@@ -1,7 +1,6 @@
 //! `handlers/move_attack.py`: 先頭が「ha」行の関数。
 
 use super::common::_is_sheer_force_blocked;
-use super::na::{ma2_fail, ma2_rainy, ma2_sunny};
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
 
@@ -25,7 +24,7 @@ pub fn はがねのつばさ_boost_attacker_def(
 
 /// `はめつのひかり_recoil` (`handlers/move_attack.py:2785`, ON_HIT): 反動 1/2。
 pub fn はめつのひかり_recoil(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_recoil(b, c, v, 1.0 / 2.0)
+    super::common::recoil_on_hit(b, c, v, 1.0 / 2.0)
 }
 
 /// `はやてがえし_apply_flinch` (`handlers/move_attack.py:2789`, ON_DAMAGE_HIT): 1.0 で defender に ひるみ。
@@ -71,7 +70,7 @@ pub fn バークアウト_lower_defender_spa(
 
 /// `パラボラチャージ_drain` (`handlers/move_attack.py:2874`, ON_HIT): 与ダメの 0.5 を回復。
 pub fn パラボラチャージ_drain(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_drain(b, c, v, 0.5)
+    super::common::drain_on_hit(b, c, v, 0.5)
 }
 
 /// `ひゃっきやこう_apply_burn_to_defender` (`handlers/move_attack.py:2922`, ON_DAMAGE_HIT): 0.3 で やけど。
@@ -135,12 +134,12 @@ pub fn フレアドライブ_apply_burn_to_defender(
 
 /// `フレアドライブ_recoil` (`handlers/move_attack.py:3137`, ON_HIT): 反動 1/3。
 pub fn フレアドライブ_recoil(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_recoil(b, c, v, 1.0 / 3.0)
+    super::common::recoil_on_hit(b, c, v, 1.0 / 3.0)
 }
 
 /// `フレアドライブ_thaw_attacker` (`handlers/move_attack.py:3141`, ON_TRY_ACTION): こおりなら解凍。
 pub fn フレアドライブ_thaw_attacker(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    super::na::ma2_thaw(b, c, v)
+    thaw_attacker(b, c, v)
 }
 
 /// `ふんえん_apply_burn_to_defender` (`handlers/move_attack.py:3155`, ON_DAMAGE_HIT): 0.3 で やけど。
@@ -181,7 +180,7 @@ pub fn ブレイズキック_apply_burn_to_defender(
 
 /// `ブレイブバード_recoil` (`handlers/move_attack.py:3229`, ON_HIT): 反動 1/3。
 pub fn ブレイブバード_recoil(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_recoil(b, c, v, 1.0 / 3.0)
+    super::common::recoil_on_hit(b, c, v, 1.0 / 3.0)
 }
 
 /// `ヘドロウェーブ_apply_poison_to_defender` (`handlers/move_attack.py:3273`, ON_DAMAGE_HIT): 0.1 で どく。
@@ -281,7 +280,7 @@ pub fn ボルテッカー_apply_paralysis_to_defender(
 
 /// `ボルテッカー_recoil` (`handlers/move_attack.py:3369`, ON_HIT): 反動 1/3。
 pub fn ボルテッカー_recoil(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    super::na::ma2_recoil(b, c, v, 1.0 / 3.0)
+    super::common::recoil_on_hit(b, c, v, 1.0 / 3.0)
 }
 
 /// `ハイドロスチーム_thaw_attacker` (`handlers/move_attack.py:2622`, ON_TRY_ACTION): こおりなら解凍。
@@ -290,7 +289,7 @@ pub fn ハイドロスチーム_thaw_attacker(
     c: &mut AttackCtx,
     v: bool,
 ) -> HR<bool> {
-    super::na::ma2_thaw(b, c, v)
+    thaw_attacker(b, c, v)
 }
 
 /// `はっけい_apply_paralysis_to_defender` (`handlers/move_attack.py:2733`, ON_DAMAGE_HIT): 0.3 で まひ。
@@ -454,7 +453,7 @@ pub fn はきだす_check_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool) ->
     let st = b.mon(c.attacker).get_volatile(Volatile::Stockpile);
     // jpoke: `volatiles["たくわえる"].count == 0` (None は 0 と等しくない)。
     if st.is_none_or(|s| s.count == Some(0)) {
-        return ma2_fail(b, c, "はきだす");
+        return fail(b, c, "はきだす");
     }
     HR::cont(v)
 }
@@ -502,7 +501,7 @@ fn ma2_hayategaeshi_can_apply(b: &mut Battle, c: &AttackCtx) -> bool {
 /// `はやてがえし_try_move` (`handlers/move_attack.py:2821`, ON_TRY_MOVE_1)。
 pub fn はやてがえし_try_move(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if !ma2_hayategaeshi_can_apply(b, c) {
-        return ma2_fail(b, c, "はやてがえし");
+        return fail(b, c, "はやてがえし");
     }
     HR::cont(v)
 }
@@ -584,7 +583,7 @@ pub fn ヘビーボンバー_calc_power(
 pub fn ふいうち_try_move(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let ok = ma2_defender_reserved_move(b, c).is_some_and(|m| m.is_attack());
     if !ok {
-        return ma2_fail(b, c, "ふいうち");
+        return fail(b, c, "ふいうち");
     }
     HR::cont(v)
 }
@@ -818,7 +817,7 @@ pub fn ベノムショック_double_power_when_poisoned(
 /// `ほうふく_check_can_use` (`handlers/move_attack.py:3305`, ON_TRY_MOVE_1)。
 pub fn ほうふく_check_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if b.mon(c.attacker).mem_turn.last_damage_taken.0 == 0 {
-        return ma2_fail(b, c, "ほうふく");
+        return fail(b, c, "ほうふく");
     }
     HR::cont(v)
 }
@@ -831,9 +830,9 @@ pub fn ほうふく_modify_damage(b: &mut Battle, c: &mut AttackCtx, _v: i32) ->
 
 /// `ぼうふう_accuracy` (`handlers/move_attack.py:3348`, ON_MODIFY_ACCURACY): 雨: 必中、晴れ: 50。
 pub fn ぼうふう_accuracy(b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
-    if ma2_rainy(b.weather_for(c.defender.unwrap())) {
+    if is_rainy(b.weather_for(c.defender.unwrap())) {
         return HR::cont(None);
-    } else if ma2_sunny(b.weather_for(c.attacker)) {
+    } else if is_sunny(b.weather_for(c.attacker)) {
         return HR::cont(Some(50));
     }
     HR::cont(v)
@@ -842,7 +841,7 @@ pub fn ぼうふう_accuracy(b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) 
 /// `ポルターガイスト_check_item` (`handlers/move_attack.py:3381`, ON_BEFORE_APPLY_MOVE)。
 pub fn ポルターガイスト_check_item(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if !b.mon(c.defender.unwrap()).has_item(None, false) {
-        return ma2_fail(b, c, "ポルターガイスト_アイテムなし");
+        return fail(b, c, "ポルターガイスト_アイテムなし");
     }
     HR::cont(v)
 }
@@ -853,10 +852,10 @@ pub fn ハイドロスチーム_power_modifier(
     c: &mut AttackCtx,
     v: i32,
 ) -> HR<i32> {
-    if !ma2_sunny(b.weather_for(c.attacker)) {
+    if !is_sunny(b.weather_for(c.attacker)) {
         return HR::cont(v);
     }
-    let m = if !ma2_sunny(b.weather_for(c.defender.unwrap())) {
+    let m = if !is_sunny(b.weather_for(c.defender.unwrap())) {
         6144
     } else {
         12288
@@ -892,7 +891,7 @@ pub(super) fn ma2_delayed_fail(
 ) -> HR<bool> {
     let seat = b.seat_of(c.defender.unwrap());
     if b.sides[seat as usize].slots[f as usize].is_active() {
-        return ma2_fail(b, c, reason);
+        return fail(b, c, reason);
     }
     HR::cont(v)
 }
@@ -945,7 +944,7 @@ pub fn プレゼント_check_heal_full(b: &mut Battle, c: &mut AttackCtx, v: boo
     }
     let d = b.mon(c.defender.unwrap());
     if d.hp >= d.max_hp() {
-        return ma2_fail(b, c, "プレゼント_HP満タン");
+        return fail(b, c, "プレゼント_HP満タン");
     }
     HR::cont(v)
 }

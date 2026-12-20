@@ -4,21 +4,13 @@ use crate::handlers::prelude::*;
 use crate::state::Interrupt;
 
 /// 失敗ログ (MOVE_FAILED, display_reason) を出して `HandlerReturn(value=False, stop_event=True)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: ReasonStr) -> HR<bool> {
+fn fail_r(b: &mut Battle, c: &AttackCtx, reason: ReasonStr) -> HR<bool> {
     let payload = Payload::Failure {
         mv: Some(c.mv.id),
         reason,
     };
     b.log(LogSrc::Mon(c.attacker), LogCode::MoveFailed, payload);
     HR::stop(false)
-}
-
-fn fail_s(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    fail(b, c, ReasonStr::Static(reason))
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
 }
 
 /// `たくわえる_apply` (`handlers/move_status.py:1500`): ぼうぎょ・とくぼう +1 → たくわえカウント +1。
@@ -53,7 +45,7 @@ pub fn たくわえる_check_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool)
         .get_volatile(Volatile::Stockpile)
         .is_some_and(|x| x.count.unwrap_or(0) >= 3);
     if full {
-        return fail_s(b, c, "たくわえる");
+        return fail(b, c, "たくわえる");
     }
     HR::cont(v)
 }
@@ -97,7 +89,7 @@ pub fn ダークホール_apply_sleep(b: &mut Battle, c: &mut AttackCtx, v: PyVa
 /// `ダークホール_check_species` (`:1551`, ON_TRY_MOVE_1): ダークライ以外は失敗。
 pub fn ダークホール_check_species(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if b.mon(c.attacker).name() != Species::Darkrai {
-        return fail(b, c, ReasonStr::Empty);
+        return fail_r(b, c, ReasonStr::Empty);
     }
     HR::cont(v)
 }
@@ -125,7 +117,7 @@ pub fn ちからをすいとる_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVa
 /// `ちからをすいとる_can_apply` (`:1596`)。
 pub fn ちからをすいとる_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if b.mon(def(c)).boosts[Stat::Atk.idx()] == -6 {
-        return fail_s(b, c, "こうげき最低");
+        return fail(b, c, "こうげき最低");
     }
     HR::cont(v)
 }
@@ -265,13 +257,13 @@ pub fn テクスチャー2_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) ->
 pub fn テクスチャー2_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let (a, d) = (c.attacker, def(c));
     if b.mon(a).is_terastallized {
-        return fail_s(b, c, "テクスチャー2_テラスタル中");
+        return fail(b, c, "テクスチャー2_テラスタル中");
     }
     if b.mon(d).last_move.is_none() {
-        return fail_s(b, c, "テクスチャー2_相手未行動");
+        return fail(b, c, "テクスチャー2_相手未行動");
     }
     if テクスチャー2_取得_変更候補タイプ(b, a, d).is_empty() {
-        return fail_s(b, c, "テクスチャー2_変更先タイプなし");
+        return fail(b, c, "テクスチャー2_変更先タイプなし");
     }
     HR::cont(v)
 }
@@ -289,11 +281,11 @@ pub fn テクスチャー_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> 
 pub fn テクスチャー_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let m = b.mon(c.attacker);
     if m.is_terastallized {
-        return fail_s(b, c, "テクスチャー_テラスタル");
+        return fail(b, c, "テクスチャー_テラスタル");
     }
     let top = m.moves[0].id.data().type_;
     if m.types().contains(&top) {
-        return fail_s(b, c, "テクスチャー_タイプ同じ");
+        return fail(b, c, "テクスチャー_タイプ同じ");
     }
     HR::cont(v)
 }
@@ -314,7 +306,7 @@ pub fn テレポート_check(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<b
     let seat = c.attacker.seat();
     let st = b.state(seat);
     if !st.bench().iter().any(|&i| st.team[i as usize].alive()) {
-        return fail_s(b, c, "テレポート_交代不可");
+        return fail(b, c, "テレポート_交代不可");
     }
     HR::cont(v)
 }
@@ -368,7 +360,7 @@ pub fn でんじふゆう_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> 
 pub fn でんじふゆう_check_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let m = b.mon(c.attacker);
     if m.has_volatile(Volatile::Ingrain) || m.has_volatile(Volatile::SmackDown) {
-        return fail_s(b, c, "でんじふゆう_接地状態");
+        return fail(b, c, "でんじふゆう_接地状態");
     }
     HR::cont(v)
 }

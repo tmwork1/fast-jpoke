@@ -4,7 +4,7 @@
 use crate::handlers::prelude::*;
 use crate::state::HpPolicy;
 
-use super::a::ab1_shared::*;
+use super::common::*;
 use super::common::{
     _announce_ability_triggered, _modify_by_move_condition, _prevent_ailment, _prevent_volatile,
 };
@@ -105,7 +105,7 @@ pub fn リーフガード_prevent_ailment(
     v: Ailment,
 ) -> HR<Ailment> {
     let t = c.target.expect("target が無い");
-    if sunny(b.weather_for(t)) {
+    if is_sunny(b.weather_for(t)) {
         _announce_ability_triggered(b, t);
         return HR::stop(Ailment::None);
     }

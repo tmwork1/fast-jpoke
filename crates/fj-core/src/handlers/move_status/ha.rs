@@ -14,16 +14,6 @@ fn log_fail(b: &mut Battle, c: &AttackCtx, src: MonRef, reason: &'static str) {
     b.log(LogSrc::Mon(src), LogCode::MoveFailed, p);
 }
 
-/// attacker に MOVE_FAILED を出して `HR(False, stop)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    log_fail(b, c, c.attacker, reason);
-    HR::stop(false)
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
-}
-
 /// STAT_CHANGED (`StatChangePayload(stats, display_reason)`) を出す。
 fn log_stat_changed(b: &mut Battle, mon: MonRef, stats: StatDelta, reason: &'static str) {
     let p = Payload::StatChange {

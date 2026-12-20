@@ -17,16 +17,6 @@ fn log_fail(b: &mut Battle, who: MonRef, mv: Move, reason: &'static str) {
     b.log(LogSrc::Mon(who), LogCode::MoveFailed, payload);
 }
 
-/// 失敗ログを出して `HandlerReturn(value=False, stop_event=True)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    log_fail(b, c.attacker, c.mv.id, reason);
-    HR::stop(false)
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
-}
-
 /// `state.selection` のうち状態異常のポケモンを全て回復 (いやしのすず / アロマセラピー 共通)。
 fn cure_team_ailment(b: &mut Battle, c: &AttackCtx, v: PyVal) -> HR<PyVal> {
     let seat = c.attacker.seat();
@@ -312,16 +302,6 @@ pub fn うたう_apply_sleep(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<
     apply_ailment_to_defender(b, c, v, Ailment::Sleep, None, 1.0)
 }
 
-/// `_ability_name_to_copy` (`:455`): とくせいなし状態なら無効化された名前 (なし)、それ以外は base_name。
-fn _ability_name_to_copy(b: &Battle, mon: MonRef) -> Ability {
-    let m = b.mon(mon);
-    if m.has_volatile(Volatile::NoAbility) {
-        m.ability.name()
-    } else {
-        m.ability.id
-    }
-}
-
 /// `うつしえ_can_apply` (`:469`)。
 pub fn うつしえ_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let (a, d) = (c.attacker, def(c));
@@ -337,15 +317,9 @@ pub fn うつしえ_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<
 
 /// `うつしえ_change_ability` (`:493`)。
 pub fn うつしえ_change_ability(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    let ab = _ability_name_to_copy(b, def(c));
+    let ab = ability_name_to_copy(b, def(c));
     b.change_ability(c.attacker, ab);
     HR::cont(v)
-}
-
-/// 最後に PP を消費した技のスロット添字 (`defender.find_move(defender.pp_consumed_move_name)`)。
-fn pp_consumed_slot(b: &Battle, mon: MonRef) -> Option<u8> {
-    let m = b.mon(mon);
-    m.pp_consumed_move.and_then(|mv| m.find_move(mv))
 }
 
 /// `うらみ_can_apply` (`:505`)。

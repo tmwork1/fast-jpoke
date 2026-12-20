@@ -5,10 +5,10 @@ use crate::event::EffectRef;
 use crate::handlers::prelude::*;
 use crate::state::{AbilityStateKind, HpPolicy, Interrupt, Subject};
 
+use super::common::*;
 use super::common::{
     _activate_terrain, _announce_ability_triggered, _modify_by_move_condition, _prevent_volatile,
 };
-use super::ta::{_cure_ailment_on_enable, _cure_volatile_on_enable, _overwrite_ability_on_contact};
 
 /// `_メガソーラー_WEATHER_SETTING_MOVES` (`handlers/ability.py:77`)。
 const _メガソーラー_WEATHER_SETTING_MOVES: [Move; 5] = [

@@ -182,30 +182,6 @@ pub(super) fn _gluttony_denominator(b: &Battle, mon: MonRef, denominator: i32) -
     denominator
 }
 
-/// `is_ripen` (`:209`)。共通化候補 (ability.py / move_status.py も使う)。
-pub(super) fn is_ripen(b: &Battle, mon: MonRef) -> bool {
-    b.mon(mon).ability.name() == Ability::Ripen
-}
-
-/// きのみの回復量指定 (`berry_heal_amount` の r / v)。
-#[derive(Clone, Copy)]
-pub(super) enum BerryHeal {
-    Ratio(f64),
-    Value(i32),
-}
-
-/// `berry_heal_amount` (`:213`)。共通化候補。
-pub(super) fn berry_heal_amount(b: &Battle, mon: MonRef, h: BerryHeal) -> i32 {
-    let mut amount = match h {
-        BerryHeal::Ratio(r) => ((b.mon(mon).max_hp() as f64 * r) as i32).max(1),
-        BerryHeal::Value(v) => v,
-    };
-    if is_ripen(b, mon) {
-        amount *= 2;
-    }
-    amount
-}
-
 /// `_heal_berry` (`:230`, ON_HP_CHANGED)。
 pub(super) fn _heal_berry(
     b: &mut Battle,
@@ -466,26 +442,6 @@ pub(super) fn has_evolution(sp: Species) -> bool {
         v
     });
     set[sp as usize]
-}
-
-/// `himeri_pp_restore_cap` (`:1655`)。共通化候補 (むしくい等)。
-pub(super) fn himeri_pp_restore_cap(b: &Battle, mon: MonRef) -> u32 {
-    if is_ripen(b, mon) {
-        20
-    } else {
-        10
-    }
-}
-
-/// `himeri_select_move_to_restore` (`:1659`): 戻り値はスロット添字。共通化候補。
-pub(super) fn himeri_select_move_to_restore(b: &Battle, mon: MonRef) -> Option<u8> {
-    let m = b.mon(mon);
-    if let Some(i) = m.pp_consumed_move.and_then(|mv| m.find_move(mv)) {
-        if m.moves[i as usize].pp == 0 {
-            return Some(i);
-        }
-    }
-    m.moves.iter().position(|s| s.pp == 0).map(|i| i as u8)
 }
 
 /// `flinch_on_hit_10pct` の対象外 (`_INNATE_FLINCH_MOVES`, `:588`)。jpoke に無い技名 (未実装技) は除外。

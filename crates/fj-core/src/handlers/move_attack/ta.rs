@@ -5,9 +5,7 @@ use super::common::{_drain_hp, _recoil};
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
 
-use super::a::{
-    crash_damage, fail_move, force_switch_random, positive_rank_sum, pyval_i32, ranked_stat,
-};
+use super::a::{crash_damage, force_switch_random, positive_rank_sum};
 
 /// `DDラリアット_ignore_def_rank` (`handlers/move_attack.py:1606`, ON_CALC_DEF_RANK_MODIFIER)。
 pub fn DDラリアット_ignore_def_rank(_b: &mut Battle, _c: &mut AttackCtx, _v: f64) -> HR<f64> {

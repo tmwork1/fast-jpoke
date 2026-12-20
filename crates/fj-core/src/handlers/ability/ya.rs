@@ -3,7 +3,7 @@
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
 
-use super::a::ab1_shared::*;
+use super::common::*;
 use super::common::{_activate_weather, _announce_ability_triggered, _prevent_volatile};
 
 /// `やるき_cure_sleep_on_enable` (`handlers/ability.py:4597`, ON_ABILITY_ENABLED / ON_SWITCH_IN)。
@@ -67,7 +67,11 @@ pub fn ゆきふらし_activate_weather(b: &mut Battle, c: &mut EventCtx, v: ())
 /// `ようりょくそ_boost_speed` (`:4664`)。
 pub fn ようりょくそ_boost_speed(b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     let mon = c.source.expect("source が無い");
-    HR::cont(if sunny(b.weather_for(mon)) { v * 2 } else { v })
+    HR::cont(if is_sunny(b.weather_for(mon)) {
+        v * 2
+    } else {
+        v
+    })
 }
 
 /// よちむの見なし威力表 (`_よちむ_威力欄が変動する技の見なし威力` `:4676`, MOVES 未収録は除外)。

@@ -5,34 +5,6 @@ use crate::event::{effect_handlers, EffectRef, EventId};
 use crate::handlers::prelude::*;
 use crate::state::Subject;
 
-/// attacker に MOVE_FAILED (`FailureLogPayload(move=ctx.move.name, display_reason=reason)`) を出して `HR(False, stop)`。
-fn fail(b: &mut Battle, c: &AttackCtx, reason: &'static str) -> HR<bool> {
-    let p = Payload::Failure {
-        mv: Some(c.mv.id),
-        reason: ReasonStr::Static(reason),
-    };
-    b.log(LogSrc::Mon(c.attacker), LogCode::MoveFailed, p);
-    HR::stop(false)
-}
-
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("defender が無い")
-}
-
-/// 技 `mv` 自身の `events` のハンドラを attacker から一時的に off/on する (共通化候補, na.rs と同じ)。
-fn toggle_move_handlers(b: &mut Battle, mv: Move, att: MonRef, events: &[EventId], on: bool) {
-    let hs = effect_handlers(EffectRef::Move(mv));
-    for &e in events {
-        for &(ev, key) in hs.iter().filter(|(ev, _)| *ev == e) {
-            if on {
-                b.reg.on(ev, key, Subject::Mon(att));
-            } else {
-                b.reg.off(ev, key, Subject::Mon(att));
-            }
-        }
-    }
-}
-
 /// `やどりぎのタネ_apply` (`handlers/move_status.py:3211`)。
 pub fn やどりぎのタネ_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     apply_volatile_to_defender(b, c, v, Volatile::LeechSeed, VolatileInit::default(), 1.0)

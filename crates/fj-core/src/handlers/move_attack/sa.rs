@@ -6,8 +6,7 @@ use super::common::{_drain_hp, _recoil};
 use crate::handlers::prelude::*;
 
 use super::a::{
-    break_screens, charge_volatile, crash_damage, fail_move, hp_low_to_power, is_sunny, pyval_i32,
-    ranked_stat, sucker_punch_can_apply, thaw_attacker,
+    break_screens, charge_volatile, crash_damage, hp_low_to_power, sucker_punch_can_apply,
 };
 
 /// `Gのちから_gravity_boost` (`handlers/move_attack.py:225`, ON_CALC_POWER_MODIFIER): じゅうりょく中 1.5 倍。

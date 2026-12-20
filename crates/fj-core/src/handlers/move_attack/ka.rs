@@ -14,24 +14,11 @@ pub fn かえんほうしゃ_apply_burn_to_defender(
     apply_ailment_to_defender(b, c, v, Ailment::Burn, None, 0.1)
 }
 
-use super::a::{
-    break_screens, clear_spin_effects, crash_damage, fail_move, hp_low_to_power, is_rainy,
-    is_sunny, pyval_i32, thaw_attacker, weight_to_power,
-};
-
-/// `last_physical_damage_received` (`model/pokemon.py:284`)。
-fn last_physical_damage_received(b: &Battle, mon: MonRef) -> i32 {
-    let (d, cat) = b.mon(mon).mem_turn.last_damage_taken;
-    if cat == Some(MoveCategory::Physical) {
-        d as i32
-    } else {
-        0
-    }
-}
+use super::a::{break_screens, clear_spin_effects, crash_damage, hp_low_to_power, weight_to_power};
 
 /// `カウンター_can_use` (`handlers/move_attack.py:595`, ON_TRY_MOVE_1)。
 pub fn カウンター_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    if last_physical_damage_received(b, c.attacker) <= 0 {
+    if last_damage_received(b, c.attacker, MoveCategory::Physical) <= 0 {
         return fail_move(b, c, LogCode::MoveFailed, "カウンター");
     }
     HR::cont(v)
@@ -39,7 +26,7 @@ pub fn カウンター_can_use(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR
 
 /// `カウンター_modify_damage` (`:609`, ON_MODIFY_MOVE_DAMAGE): 物理被弾 × 2。
 pub fn カウンター_modify_damage(b: &mut Battle, c: &mut AttackCtx, _v: i32) -> HR<i32> {
-    HR::cont(last_physical_damage_received(b, c.attacker) * 2)
+    HR::cont(last_damage_received(b, c.attacker, MoveCategory::Physical) * 2)
 }
 
 /// `かえんぐるま_thaw_attacker` (`:618`, ON_TRY_ACTION)。
