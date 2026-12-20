@@ -220,3 +220,39 @@ bash scripts/check.sh
 - `SwitchPolicy::Scripted` は尽きたら合法手の先頭 (jpoke テストランナーの ScriptedPlayer と同じ。契約 doc の「panic」と異なる)。
   非合法手は panic。External 方策には観測ではなく本体 `&Battle` を渡す。
 - `step(cmds)` は jpoke 同様 `required_command_type` で検証する (直前の解決が "switch" だと MOVE は不正 → panic)。
+
+## Phase 2 統合 (完了)
+
+### 実施内容
+- ビルド: テスト用 Battle リテラル (turn.rs `test_util` / emit_tests) に `suppress_berry_consumed` を追加。lib.rs の契約段階
+  `#![allow(unused_variables, unreachable_code, dead_code, ..)]` を削除 (警告は doc 空行 1 件のみ → 修正)。clippy -D warnings 通過。
+- `#[ignore]` 全解除 (damage `golden_battle`、turn `plain_attack_battle_matches_jpoke_seed1`、P2-E 6 件)。修正なしで全て通過。fj-core 81 件。
+- ストリーム間の課題:
+  - 効果オブジェクトの `revealed` 既定 true: P2-A で既に jpoke どおり (Pokemon 自体は false、PlayerState::new が open_sheet で上書き)。
+  - `AilmentState::is_active` を jpoke どおり `name() != None` (無効化中 false) に変更。ailment.rs/emit.rs の判定と一致。
+  - `SwitchMem.transform_types` を `ArrayVec<Type, 6>` に (jpoke `list(target.types)`、base 2 + added 最大 3)。`transform` は全タイプを保持。
+  - `finished()`/`can_continue()` (&self) は判定のみのまま、jpoke と同じ副作用 (`judge_winner`: TOD 決着時の winner + 保留ログ) 付きの
+    `finished_mut()` / `can_continue_mut()` を追加。`play_out` と差分ランナーはこちらを使う。
+- 差分ハーネス (fj-py `diff.rs`): ループを jpoke と同じ `step_auto()` (行動も方策で解決) に変更。方策の合法手は `last_available`
+  (複製上の再計算をやめた: 旧実装は phase=None で panic)。終了時 `Battle.unsupported` なら `NotImplementedError("unported ...")` → pytest は xfail。
+- シナリオ修正: 固定シナリオのハンドラ付き技 (でんきショック=まひ追加効果, はねる) を たいあたり に。p2d `stat_variants` の evs をリスト形式に。
+  `test_diff_fast_jpoke.py` に p2d 13 本と拡張ファジング (`scenario_gen.random_scenario_ext`: 1〜6 体/選出 1〜3、レベル・個体値・性別・
+  テラタイプ・TERASTAL 指示、急所/乱数/命中固定/テラ可否オプション) を追加。
+- ハンドラ 1 件を先行移植: `わるあがき_self_damage` (PP 切れでハンドラなし対戦でも到達するため)。gen_dispatch 再生成。
+
+### 差分結果 (state + ログ + RNG 指紋の全 snapshot 一致)
+- 固定 2 本 + p2d 13 本: 全一致。
+- ファジング (supported.json = ハンドラなし技 69 種・全種族): 基本 seed 0〜6999 (7,000 件)、拡張 seed 0〜4999 (5,000 件) 全一致。
+  `panic-unported` feature 付きビルドで基本 2,000 件を回し未移植ハンドラ到達ゼロを確認 (わるあがき移植後)。
+- divergence の修正は fj-core 側には不要だった (差分は全てハーネス・シナリオ側)。
+
+### 性能 (release, `cargo run -p fj-core --release --example bench_playout`)
+- ハンドラなし 3v3、SharedRandom 方策、ログ無効: **1.42 µs/step** (26 µs/対戦、構築・start 込み、平均 18.5 ターン)。
+- `Battle` clone **642 ns**、branch (reseed) 700 ns。`size_of::<Battle>()` = 10,992 B。
+- 参考: jpoke 同条件 (RandomPlayer、観測生成込み) 約 930 µs/step。
+
+### 残課題
+- Phase 3: ハンドラ移植 (移植済み 1/1586)。移植したら supported.json に追記してファジング対象を広げる。
+- Battle リテラル構築のテスト用ヘルパが 3 箇所 (turn.rs `test_util`, emit_tests, field.rs `tests`) に重複。フィールド追加時は全て直す必要あり。
+- `observe.rs::build_observation` 未実装 (Phase 4)。ExternalPolicy には本体 `&Battle` を渡している。
+- `event_logs(None)` は全件 (jpoke は現ターン)。cargo feature `event-log` 未導入。

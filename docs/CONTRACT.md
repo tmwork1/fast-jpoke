@@ -10,7 +10,7 @@ DESIGN.md §8.1 step 1 の並列作業用。契約 (型・署名・生成表) �
 - 他ストリームの関数は署名どおり呼んでよい (相手が未実装なら実行時 `todo!` で落ちるだけでビルドは通る)。
   単体テストで他ストリームの未実装関数が要る場合は、テスト内で状態を直接組み立てて回避する。
 - 各関数の doc に jpoke の `file:line` がある (起点 `jpoke/src/jpoke/`)。挙動の正は jpoke。RNG の呼び出し位置・回数を変えない。
-- crate 先頭の `#![allow(unused_variables, unreachable_code, dead_code, …)]` (lib.rs) は契約段階用。Phase 2 統合時に外す。
+- crate 先頭の契約段階用 `#![allow(unused_variables, …)]` は Phase 2 統合で削除済み。
 - 生成物 (`crates/fj-core/src/event/gen_*.rs`, `crates/fj-data/src/generated/*`) は手編集禁止。`tools/codegen/gen_core.py` / `gen.py` を再実行。
 - DoD: 担当関数の最小単体テスト (1 テスト <1s) + `bash scripts/check.sh` 通過 + commit。
 
