@@ -15,6 +15,7 @@ pub mod ailment;
 pub mod common;
 pub mod field;
 pub mod item;
+pub mod lethal;
 pub mod move_attack;
 pub mod move_status;
 #[cfg(test)]

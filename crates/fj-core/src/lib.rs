@@ -14,6 +14,7 @@
 pub mod engine;
 pub mod event;
 pub mod handlers;
+pub mod lethal;
 pub mod log;
 pub mod prof;
 pub mod py;
