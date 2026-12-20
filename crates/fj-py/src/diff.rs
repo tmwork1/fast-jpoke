@@ -57,6 +57,15 @@ impl Script {
 }
 
 fn run(scenario: &J, obs_log: Option<Arc<Mutex<Vec<J>>>>) -> PyResult<J> {
+    Ok(run_battle(scenario, obs_log, true)?.1)
+}
+
+/// シナリオを最後まで実行した Battle (と `snaps` なら Snapshot 列)。致死率差分 (`lethal.rs`) も使う。
+pub(crate) fn run_battle(
+    scenario: &J,
+    obs_log: Option<Arc<Mutex<Vec<J>>>>,
+    snaps_on: bool,
+) -> PyResult<(Battle, J)> {
     let seed = scenario
         .get("seed")
         .and_then(J::as_i64)
@@ -134,14 +143,19 @@ fn run(scenario: &J, obs_log: Option<Arc<Mutex<Vec<J>>>>) -> PyResult<J> {
     let mut tracker = RngTracker::new(seed);
     b.start([&sel, &sel]);
     take_err(&script)?;
-    let mut snaps = vec![b.diff_snapshot(0, Some(tracker.update(&b.rng)))];
+    let mut snaps = Vec::new();
+    if snaps_on {
+        snaps.push(b.diff_snapshot(0, Some(tracker.update(&b.rng))));
+    }
     let mut seen = b.log.entries().len();
     while b.can_continue_mut(max_turns) {
         // jpoke `battle.step()` (commands=None) と同じく方策で行動を解決する。
         b.step_auto();
         take_err(&script)?;
-        snaps.push(b.diff_snapshot(seen, Some(tracker.update(&b.rng))));
-        seen = b.log.entries().len();
+        if snaps_on {
+            snaps.push(b.diff_snapshot(seen, Some(tracker.update(&b.rng))));
+            seen = b.log.entries().len();
+        }
     }
     if b.unsupported {
         // 未移植ハンドラを素通しした結果は jpoke と一致する保証が無い (DESIGN §8.3)。
@@ -149,7 +163,7 @@ fn run(scenario: &J, obs_log: Option<Arc<Mutex<Vec<J>>>>) -> PyResult<J> {
             "unported: 未移植ハンドラに到達 (Battle.unsupported)",
         ));
     }
-    Ok(J::Arr(snaps))
+    Ok((b, J::Arr(snaps)))
 }
 
 /// シナリオ JSON → Snapshot 列 (JSON 文字列)。未実装 (`todo!`) に当たると PanicException。

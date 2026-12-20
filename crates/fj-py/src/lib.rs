@@ -10,6 +10,7 @@ mod convert;
 mod data;
 mod diff;
 mod errors;
+mod lethal;
 mod search;
 mod sim;
 
@@ -30,5 +31,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     battle::register(m)?;
     search::register(m)?;
     sim::register(m)?;
+    lethal::register(m)?;
     Ok(())
 }

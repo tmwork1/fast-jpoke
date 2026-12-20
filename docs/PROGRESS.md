@@ -834,3 +834,55 @@ bash scripts/check.sh
 - jpoke との既知の差: 控えのなげつける (持ち物なし) の calc_damages。jpoke は [0]、fj は ValueError。
 - depth 3 到達率は締切 1.5 s で 30〜50%。根の手数が多い局面 (交代 + テラ/メガ) で depth 2 が重い。
 - `bench_search sample` は Windows 専用。backtrace クレートは windows-gnu では dlltool が無くビルドできないため、object の COFF シンボル表で代替している。
+
+## Phase 6 lethal (致死率計算)
+
+jpoke `core/lethal.py` (計算エンジン) と `handlers/lethal.py` の LethalFn 93 個を移植した。**93/93 移植済み** (`tools/port_status.py --stream P6`)。
+
+### 構成
+- `fj-core/src/lethal/`
+  - `freq.rs`: 頻度 `Freq`。普段は u128、溢れたら多倍長に昇格する。頻度は 16^ヒット数で増え、20 ヒットで u64 を超える。
+    `Freq::ratio` は Python の `int / int` と同じく正しく丸めた f64 を返す。
+  - `dist.rs`: `LState{value, ability_enabled, item_enabled}` → 頻度 のソート済み分布。`add_dist` / `subtract_dist` は畳み込み・フラグ AND・クリップ。
+  - `mod.rs`: エンジン本体と公開 API。
+    - jpoke の `_lethal_loop` / `_run_move` / `_calc_damage_dist` / `_apply_damage(_by_branch)` / `_get_handlers` と同じ順序・同じ分岐で書いている。
+      全 HP 分岐の `full_hp_damage_modifier`、`damage_from_hp` (半減・一撃・がむしゃら・みねうち・おやこあい合成) も同様。
+    - `call_lethal` は `LethalFn` 全 93 個の網羅 match。gen_core は変更していない。jpoke に新しい LethalFn が増えるとコンパイルエラーになる。
+  - `Battle::calc_lethal(seat, moves, critical, move_secondary, max_attack, resume_from)` / `calc_lethal_monitor` (jpoke の `monitor=` 相当)。
+    計算は `self.clone()` 上で行い、元の Battle は変更しない。
+  - `LethalHitResult` は jpoke と同じ構成。hp_counter / damage_counter / min・max_damage / lethal_probability / `add` (`__add__`) を持つ。
+- `fj-core/src/handlers/lethal.rs`: LethalFn 93 個。半減実・ランク変化技はマクロで定義するが、呼び出しを `pub fn 名前(...)` 形式にして移植済み判定に掛かるようにした。
+- `fj-py/src/lethal.rs`:
+  - `fast_jpoke._native.calc_lethal(battle, seat, moves, *, critical, move_secondary, max_attack, resume_from, monitor)`。GIL を解放する。
+  - `LethalHitResult` クラス。分布は `{(hp, ab, it): int}`、頻度は Python int。
+  - 差分用の `run_lethal_scenario`。
+
+### 検証
+- 単体テスト (`lethal/tests.rs`): `tools/gen_lethal_golden.py` が jpoke から 109 ケースを生成する。
+  - 群は基本 / 特性 / 道具 / 固定ダメージ / 技 / ターン終了。各群で全ヒットの分布と計算後の状態 (monitor) が一致する。
+  - ほかに resume_from、加算、多倍長頻度、damage_from_hp。各テストは 0.01 s。
+- 差分 (`tests/diff/lethal_diff.py`、pytest は `test_lethal_diff.py`):
+  - シナリオを 0〜8 ターン進めた局面で、各技・連続技・技の列・急所・追加効果・resume_from を問い合わせ、結果列 (フラグ込み分布) と monitor を比べる。
+  - シナリオは 3 種類。
+    - champions 実型 (bench/data/teams.json)
+    - champions 合法ランダム
+    - 致死率ハンドラ持ちを多めに混ぜた全種族ランダム
+  - **3,000 シナリオ・41,636 クエリで不一致 0**。93 ハンドラ全てに到達することを計測で確認した。
+- Python API: `tests/py/test_lethal_api.py`。
+
+### 性能 (`bench/bench_lethal.py`、champions 型の初期局面、各攻撃技 max_attack=3)
+| | 1 クエリ |
+|---|---|
+| jpoke | 0.82 ms |
+| fast_jpoke (PyO3 呼び出し込み) | 0.015 ms (**約 53 倍**) |
+
+### 共有ファイルの変更
+- `fj-core/src/lib.rs` と `handlers/mod.rs`: `pub mod lethal;` を追加。
+- `fj-py/src/lib.rs`: `mod lethal;` と `lethal::register(m)?;` を追加。
+- `fj-py/src/diff.rs`: `run` を `run_battle(scenario, obs_log, snaps_on)` に分けて Battle を返すようにした。挙動は変えていない。
+- `tools/port_status.py`: LethalFn (キーなし) は `handlers/lethal.rs` の `pub fn` 名で移植済みと判定する。
+
+### jpoke の癖 (そのまま再現)
+- メテオビームの lethal ハンドラは `boosts["spa"] += 1` でランクを ±6 にクランプしない。
+- 状態異常・揮発状態の付与はレジストリを通さない直接代入で、登録イベントは発火しない。
+- 攻撃側が倒れた分岐 (いのちがけ) があると、そのラウンドの残りを打ち切る。

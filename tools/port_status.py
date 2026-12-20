@@ -130,6 +130,7 @@ class Status:
         self.gc = GC.GenCore()
         self.gc.run()
         ported_names = GC.scan_ported()
+        self._lethal_ported = ported_names.get("lethal", set())
         # 関数 → 情報
         self.funcs: dict[tuple[str, str], dict] = {}
         self.key_ported: dict[int, bool] = {}
@@ -180,6 +181,8 @@ class Status:
         return self.funcs[key]
 
     def ported(self, f: dict) -> bool:
+        if f["lethal"] and not f["keys"]:  # LethalFn: handlers/lethal.rs の `pub fn` 名で判定
+            return f["name"] in self._lethal_ported
         return bool(f["keys"]) and all(self.key_ported[k] for k in f["keys"])
 
     # ------------------------------------------------------------------ #

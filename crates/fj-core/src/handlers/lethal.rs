@@ -510,8 +510,9 @@ fn type_resist_berry(
     consume_item_flag(d)
 }
 
+/// 呼び出しは `pub fn 名前(タイプ);` 形式 (gen_core の移植済み判定が `pub fn 名前(` を拾うため)。
 macro_rules! resist_berry {
-    ($($name:ident => $ty:ident),* $(,)?) => {
+    ($(pub fn $name:ident($ty:ident);)*) => {
         $(
             #[doc = concat!("`", stringify!($name), "`: 効果バツグンの技を半減して消費。")]
             pub fn $name(b: &mut Battle, c: &mut LethalCtx, d: Dist) -> Dist {
@@ -522,23 +523,23 @@ macro_rules! resist_berry {
 }
 
 resist_berry! {
-    イトケのみ_resist_water => Water,
-    ウタンのみ_resist_psychic => Psychic,
-    オッカのみ_resist_fire => Fire,
-    カシブのみ_resist_ghost => Ghost,
-    シュカのみ_resist_ground => Ground,
-    ソクノのみ_resist_electric => Electric,
-    タンガのみ_resist_bug => Bug,
-    ナモのみ_resist_dark => Dark,
-    ハバンのみ_resist_dragon => Dragon,
-    バコウのみ_resist_flying => Flying,
-    ビアーのみ_resist_poison => Poison,
-    ヤチェのみ_resist_ice => Ice,
-    ヨプのみ_resist_fighting => Fighting,
-    ヨロギのみ_resist_rock => Rock,
-    リリバのみ_resist_steel => Steel,
-    リンドのみ_resist_grass => Grass,
-    ロゼルのみ_resist_fairy => Fairy,
+    pub fn イトケのみ_resist_water(Water);
+    pub fn ウタンのみ_resist_psychic(Psychic);
+    pub fn オッカのみ_resist_fire(Fire);
+    pub fn カシブのみ_resist_ghost(Ghost);
+    pub fn シュカのみ_resist_ground(Ground);
+    pub fn ソクノのみ_resist_electric(Electric);
+    pub fn タンガのみ_resist_bug(Bug);
+    pub fn ナモのみ_resist_dark(Dark);
+    pub fn ハバンのみ_resist_dragon(Dragon);
+    pub fn バコウのみ_resist_flying(Flying);
+    pub fn ビアーのみ_resist_poison(Poison);
+    pub fn ヤチェのみ_resist_ice(Ice);
+    pub fn ヨプのみ_resist_fighting(Fighting);
+    pub fn ヨロギのみ_resist_rock(Rock);
+    pub fn リリバのみ_resist_steel(Steel);
+    pub fn リンドのみ_resist_grass(Grass);
+    pub fn ロゼルのみ_resist_fairy(Fairy);
 }
 
 /// `ホズのみ_resist_normal`: ノーマル技全般を半減して消費 (抜群不要)。
@@ -549,8 +550,9 @@ pub fn ホズのみ_resist_normal(b: &mut Battle, c: &mut LethalCtx, d: Dist) ->
 // ---- 技 (命中後のランク変化・状態付与) --------------------------------------------
 
 /// 攻撃側/防御側のランク変化 (追加効果条件付き) をまとめて定義する。
+/// 呼び出しは `pub fn 名前(対象, secondary=..., [(ランク, 変化)...]);` 形式 (移植済み判定用)。
 macro_rules! stat_move {
-    ($($(#[$m:meta])* $name:ident: $who:ident, secondary=$sec:literal, [$(($stat:ident, $delta:expr)),*];)*) => {
+    ($($(#[$m:meta])* pub fn $name:ident($who:ident, secondary=$sec:literal, [$(($stat:ident, $delta:expr)),*]);)*) => {
         $(
             $(#[$m])*
             pub fn $name(b: &mut Battle, c: &mut LethalCtx, d: Dist) -> Dist {
@@ -567,45 +569,45 @@ macro_rules! stat_move {
 
 stat_move! {
     /// `Gのちから_lower_def`: (追加効果) 防御側 ぼうぎょ-1。
-    Gのちから_lower_def: defender, secondary=true, [(Def, -1)];
+    pub fn Gのちから_lower_def(defender, secondary=true, [(Def, -1)]);
     /// `アシッドボム_reduce_spd`: 防御側 とくぼう-2。
-    アシッドボム_reduce_spd: defender, secondary=false, [(Spd, -2)];
+    pub fn アシッドボム_reduce_spd(defender, secondary=false, [(Spd, -2)]);
     /// `Vジェネレート_lower_attacker_def_spd_spe`: (追加効果) 攻撃側 B/D/S-1。
-    Vジェネレート_lower_attacker_def_spd_spe: attacker, secondary=true, [(Def, -1), (Spd, -1), (Spe, -1)];
+    pub fn Vジェネレート_lower_attacker_def_spd_spe(attacker, secondary=true, [(Def, -1), (Spd, -1), (Spe, -1)]);
     /// `いじげんラッシュ_lower_attacker_def`: 攻撃側 ぼうぎょ-1。
-    いじげんラッシュ_lower_attacker_def: attacker, secondary=false, [(Def, -1)];
+    pub fn いじげんラッシュ_lower_attacker_def(attacker, secondary=false, [(Def, -1)]);
     /// `エレクトロビーム_boost_spa`: (追加効果) 攻撃側 とくこう+1。
-    エレクトロビーム_boost_spa: attacker, secondary=true, [(Spa, 1)];
+    pub fn エレクトロビーム_boost_spa(attacker, secondary=true, [(Spa, 1)]);
     /// `オーバーヒート_lower_attacker_spa`: 攻撃側 とくこう-2。
-    オーバーヒート_lower_attacker_spa: attacker, secondary=false, [(Spa, -2)];
+    pub fn オーバーヒート_lower_attacker_spa(attacker, secondary=false, [(Spa, -2)]);
     /// `グロウパンチ_boost_attacker_atk`: (追加効果) 攻撃側 こうげき+1。
-    グロウパンチ_boost_attacker_atk: attacker, secondary=true, [(Atk, 1)];
+    pub fn グロウパンチ_boost_attacker_atk(attacker, secondary=true, [(Atk, 1)]);
     /// `ゴールドラッシュ_lower_spa`: 攻撃側 とくこう-2。
-    ゴールドラッシュ_lower_spa: attacker, secondary=false, [(Spa, -2)];
+    pub fn ゴールドラッシュ_lower_spa(attacker, secondary=false, [(Spa, -2)]);
     /// `サイコブースト_lower_spa`: 攻撃側 とくこう-2。
-    サイコブースト_lower_spa: attacker, secondary=false, [(Spa, -2)];
+    pub fn サイコブースト_lower_spa(attacker, secondary=false, [(Spa, -2)]);
     /// `しんぴのちから_boost_spa`: (追加効果) 攻撃側 とくこう+1。
-    しんぴのちから_boost_spa: attacker, secondary=true, [(Spa, 1)];
+    pub fn しんぴのちから_boost_spa(attacker, secondary=true, [(Spa, 1)]);
     /// `チャージビーム_boost_spa`: (追加効果) 攻撃側 とくこう+1。
-    チャージビーム_boost_spa: attacker, secondary=true, [(Spa, 1)];
+    pub fn チャージビーム_boost_spa(attacker, secondary=true, [(Spa, 1)]);
     /// `ばかぢから_lower_atk_def`: 攻撃側 こうげき・ぼうぎょ-1。
-    ばかぢから_lower_atk_def: attacker, secondary=false, [(Atk, -1), (Def, -1)];
+    pub fn ばかぢから_lower_atk_def(attacker, secondary=false, [(Atk, -1), (Def, -1)]);
     /// `フルールカノン_lower_spa`: 攻撃側 とくこう-2。
-    フルールカノン_lower_spa: attacker, secondary=false, [(Spa, -2)];
+    pub fn フルールカノン_lower_spa(attacker, secondary=false, [(Spa, -2)]);
     /// `フレアソング_boost_spa`: (追加効果) 攻撃側 とくこう+1。
-    フレアソング_boost_spa: attacker, secondary=true, [(Spa, 1)];
+    pub fn フレアソング_boost_spa(attacker, secondary=true, [(Spa, 1)]);
     /// `ホイールスピン_sharply_lower_attacker_spe`: 攻撃側 すばやさ-2。
-    ホイールスピン_sharply_lower_attacker_spe: attacker, secondary=false, [(Spe, -2)];
+    pub fn ホイールスピン_sharply_lower_attacker_spe(attacker, secondary=false, [(Spe, -2)]);
     /// `ほのおのまい_boost_spa`: (追加効果) 攻撃側 とくこう+1。
-    ほのおのまい_boost_spa: attacker, secondary=true, [(Spa, 1)];
+    pub fn ほのおのまい_boost_spa(attacker, secondary=true, [(Spa, 1)]);
     /// `ほのおのムチ_lower_def`: (追加効果) 防御側 ぼうぎょ-1。
-    ほのおのムチ_lower_def: defender, secondary=true, [(Def, -1)];
+    pub fn ほのおのムチ_lower_def(defender, secondary=true, [(Def, -1)]);
     /// `りゅうせいぐん_lower_spa`: 攻撃側 とくこう-2。
-    りゅうせいぐん_lower_spa: attacker, secondary=false, [(Spa, -2)];
+    pub fn りゅうせいぐん_lower_spa(attacker, secondary=false, [(Spa, -2)]);
     /// `りんごさん_lower_spd`: (追加効果) 防御側 とくぼう-1。
-    りんごさん_lower_spd: defender, secondary=true, [(Spd, -1)];
+    pub fn りんごさん_lower_spd(defender, secondary=true, [(Spd, -1)]);
     /// `ルミナコリジョン_lower_spd`: (追加効果) 防御側 とくぼう-2。
-    ルミナコリジョン_lower_spd: defender, secondary=true, [(Spd, -2)];
+    pub fn ルミナコリジョン_lower_spd(defender, secondary=true, [(Spd, -2)]);
 }
 
 /// `メテオビーム_boost_spa`: (追加効果) 攻撃側 とくこう+1 (jpoke はクランプしない)。
