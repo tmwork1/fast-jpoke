@@ -101,3 +101,21 @@ bash scripts/check.sh
 - 方策は `Battle.policies` (Clone enum + `External(Arc<dyn Fn>)`)。ハンドラ (レッドカード等) → run_switch_at → だっしゅつパック → 方策 の経路があるため引数渡し不可。
 - 依存追加: `arrayvec`。fj-data に `Default (=None)` impl を追加。
 - `#![allow(unused_variables, dead_code, …)]` は契約段階用 (Phase 2 統合時に外す)。
+
+## Phase 2 P2-A: 状態 (完了, ブランチ worktree-agent-a07f0044aafb19967)
+
+### 実施内容
+- `state/{option,effects,pokemon,player,battle}.rs` の `todo!` を全て実装 (jpoke `model/*.py`, `core/player_state.py`, `core/battle.py`)。
+- テスト `state/state_tests.rs` (19 件, 計 <0.1s)。ゴールデン `state/state_golden.rs` は `tools/gen_state_golden.py` (jpoke から生成、80KB):
+  実数値 600 件 (全種族・性格から固定 seed 抽出, ヌケニン含む)、体重 200 件 (ライトメタル/ヘヴィメタル/かるいし)、HP 追従 120 件 (keep_absolute/keep_ratio/reset)。
+  タイプ上書き規則は jpoke 実測値で確認。
+
+### 判断・注意点
+- `Battle::branch` = jpoke `copy(reseed=True, copy_logs=False)` (`players/tree_search_player.py:319-342`)。ログは seq=0・last_code=None・全文ログの有効状態は維持して空。
+- `copy`/`branch` とも `late_field_activation=false` (`_clone`)。`Battle::new` の `log` は `LogSink::default()` (全文ログ無効)。差分テストでは `set_logging(true)` が必要。
+- `added_types` は「上書き後の base に無いもの」を追記 (base が上書きされると種族タイプも added 側から戻りうる。jpoke どおり)。
+- `ItemState::is_berry` は jpoke どおり無効時 (name="") は false。`AilmentState::is_active` (契約側実装) は id 判定で、jpoke の `name != ""` (無効時 false) と異なる (ailment の無効化は実際には起きない想定)。
+- jpoke の data.weight は int の種族もある (Python では int のまま返る)。f64 比較で同値。
+- `set_form` の `set_default_ability` は非公開 `Pokemon::set_form_ex(.., bool) -> bool` (`pub(crate)`)、`megaevolve` が使う。
+- `PlayerState::{bench, reset_turn_state}` は active 無しで panic (jpoke ValueError)。`MoveSlot.pp` は u8 (データ pp>255 はクランプ)。
+- 共有型の変更なし。
