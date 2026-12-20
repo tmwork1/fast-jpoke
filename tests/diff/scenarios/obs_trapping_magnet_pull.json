@@ -1,0 +1,14 @@
+{
+ "note": "観測/合法手: 未公開のじりょく (はがね対象)",
+ "seed": 777,
+ "teams": [
+  [{"name": "ハッサム", "moves": ["たいあたり"]},
+   {"name": "カビゴン", "moves": ["たいあたり"]}],
+  [{"name": "ジバコイル", "ability": "じりょく", "moves": ["たいあたり"]},
+   {"name": "コイキング", "moves": ["たいあたり"]}]
+ ],
+ "options": {"n_selected": 2},
+ "commands": [["SWITCH_1", "SWITCH_0", "MOVE_0"], ["MOVE_0", "MOVE_0", "MOVE_0"]],
+ "max_turns": 6,
+ "strict": true
+}

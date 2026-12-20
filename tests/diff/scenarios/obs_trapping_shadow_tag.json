@@ -1,0 +1,14 @@
+{
+ "note": "観測/合法手: 未公開のかげふみ",
+ "seed": 31337,
+ "teams": [
+  [{"name": "ピカチュウ", "moves": ["たいあたり"]},
+   {"name": "カビゴン", "moves": ["たいあたり"]}],
+  [{"name": "ソーナンス", "ability": "かげふみ", "moves": ["カウンター"]},
+   {"name": "コイキング", "moves": ["たいあたり"]}]
+ ],
+ "options": {"n_selected": 2},
+ "commands": [["SWITCH_1", "SWITCH_0", "MOVE_0", "SWITCH_1"], ["MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0"]],
+ "max_turns": 6,
+ "strict": true
+}

@@ -1,0 +1,15 @@
+{
+ "note": "観測/合法手: 未公開のありじごくは観測に無いので交代コマンドが合法 → 本体でも交代が実行される",
+ "seed": 4242,
+ "teams": [
+  [{"name": "カビゴン", "moves": ["たいあたり"]},
+   {"name": "ピカチュウ", "moves": ["たいあたり"]},
+   {"name": "ギャラドス", "moves": ["たいあたり"]}],
+  [{"name": "ダグトリオ", "ability": "ありじごく", "moves": ["たいあたり"]},
+   {"name": "コイキング", "moves": ["たいあたり"]}]
+ ],
+ "options": {"n_selected": 2},
+ "commands": [["SWITCH_1", "MOVE_0", "SWITCH_0", "MOVE_0"], ["MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0"]],
+ "max_turns": 8,
+ "strict": true
+}

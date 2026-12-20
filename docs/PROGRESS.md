@@ -513,3 +513,33 @@ bash scripts/check.sh
 - 同一関数が値型の異なるイベントに登録されているものは `__EVENT` 変種 (例: `こだわり_lock_move__ON_PP_CONSUMED`、
   `キーのみ_cure_confusion__ON_VOLATILE_START`、`マジックルーム_apply__ON_SWITCH_IN`)。
 - field の tick 系はマクロ展開せず明示的な `pub fn` (gen_core の検出対象にするため)。
+
+## Phase 3 統合: 観測/合法手 (ありじごく・じりょく・かげふみ)
+
+### jpoke の挙動
+- `resolve_command_at` は本体で `last_available_commands` を記録した後、方策には `build_observation(ply)` の盤面を渡す
+  (`core/command_manager.py:214-218`)。ScriptedPlayer / RandomPlayer / 既定 Player は**観測上の** `available_commands` で合法手を判定する。
+- 観測 (`core/observation_builder.py`) は相手席を mask: 性格まじめ・努力値 0 (keep_ratio)、テラタイプ (open_sheet 以外)、
+  特性 (特性候補 2 つ以上かつ未公開なら空特性に差し替え、場のポケモンはハンドラ登録も解除)、持ち物 (未公開なら空)、未公開技の除去、
+  選出の公開済みへの絞り込み、`last_available_commands` の再マップ。
+- そのため未公開のありじごく/じりょく/かげふみは観測にハンドラが無く交代が合法になり、本体は交代コマンドを**再検査せず実行**する
+  (`turn_controller._run_switch_phase` → `run_switch_at`)。
+
+### 実装
+- `engine/observe.rs`: `build_observation(seat)` (上記 mask を全て移植。`_mask_command` の required_command_type / 技添字の再マップ含む)。
+  jpoke との差: decision_rng は共有せず複製、相手席の代役方策は `FirstLegal` (jpoke 既定 `Player()`)、ログは空 (`copy_logs=False` 相当)。
+- `policy_commands(seat)`: 方策が見る合法手。相手の場のポケモンの**未公開**特性/持ち物が ON_CHECK_TRAPPED / ON_MODIFY_COMMAND_OPTIONS に
+  foe 側ハンドラを持つとき (`observation_may_change_legality`) だけ観測を作って再計算、それ以外は `last_available` (ホットパス不変:
+  bench_playout 1.42 µs/step で変化なし)。`choose_by_policy` の全方策で使用。External には呼び出し中だけ `state.last_available` を
+  観測の合法手に差し替えて渡す (fj-py 差分ハーネスはこれを読む)。
+- 差分シナリオ `scenarios/obs_trapping_{arena_trap,magnet_pull,shadow_tag}.json` (strict、交代を試みる) 一致。
+  supported/H-ab1.json に 3 特性を追加。
+
+### 差分
+- 相手 (と一部自分) の特性を 3 特性に固定した重点ファジング (基本+拡張 各 300 seed) 600 件一致。
+- `FJ_FUZZ_N=1000 -k "fuzz or fixed"` 2015 件一致 (xfail 0)。
+
+### 残り (Phase 4)
+- 観測の decision_rng 共有 (方策が観測上で decision_rng を引く設計の場合に必要)、`OBSERVED_MOVE_INDEXES` を使う方策側の
+  技添字変換、相手代役 Player の差し替え API。`policy_commands` の判定は現行データで合法手に影響する mask (相手の未公開特性/持ち物の
+  foe 側 trap/command ハンドラ) に限定している — 相手の技・性格・努力値の mask が合法手に効くハンドラが増えたら条件を広げること。
