@@ -1,6 +1,6 @@
 //! `handlers/move_attack.py`: 先頭が「a」行の関数。
 
-#[allow(unused_imports)]
+use super::common::remove_protect;
 use super::common::{_drain_hp, _recoil};
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
@@ -117,15 +117,6 @@ pub(super) fn force_switch_random(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -
     HR::cont(v)
 }
 
-/// `_ふいうち系_can_apply` (`handlers/move_attack.py:2950`, ふいうち (H-ma2) と共用)。
-pub(super) fn sucker_punch_can_apply(b: &mut Battle, c: &AttackCtx) -> bool {
-    let def_seat = b.seat_of(c.defender.expect("ふいうち系: defender"));
-    let Some(cmd) = b.state(def_seat).next_command() else {
-        return false;
-    };
-    b.resolve_move_at(def_seat, cmd).is_attack()
-}
-
 /// `あばれる_tick` (`handlers/volatile.py:182`, H-vf 所有) の複製: count-1 → 解除されたら こんらん。
 pub(super) fn thrash_tick(b: &mut Battle, c: &AttackCtx, v: PyVal) -> HR<PyVal> {
     let mon = c.attacker;
@@ -150,34 +141,6 @@ pub(super) fn charge_volatile(b: &mut Battle, c: &AttackCtx, v: bool, name: Vola
         return HR::stop(false);
     }
     HR::cont(v)
-}
-
-/// まもる系 (`_FAINT_REMOVE_VOLATILES` `:3007`)。jpoke の "みきり" は揮発状態データに無く常に偽なので省く。
-const _FAINT_REMOVE_VOLATILES: [Volatile; 8] = [
-    Volatile::Protect,
-    Volatile::BanefulBunker,
-    Volatile::KingsShield,
-    Volatile::SpikyShield,
-    Volatile::SilkTrap,
-    Volatile::BurningBulwark,
-    Volatile::QuickGuard,
-    Volatile::WideGuard,
-];
-
-/// いじげんホール/いじげんラッシュ: まもる系を解除し、追加で VOLATILE_REMOVED を記録 (remove 自身のログと二重。jpoke どおり)。
-fn remove_protect(b: &mut Battle, c: &AttackCtx, reason: &'static str) {
-    let def = c.defender.expect("remove_protect: defender");
-    for vol in _FAINT_REMOVE_VOLATILES {
-        if b.mon(def).has_volatile(vol) {
-            b.remove_volatile(def, vol, ReasonStr::Empty);
-            let payload = Payload::Volatile {
-                volatile: vol,
-                source: None,
-                reason: ReasonStr::Static(reason),
-            };
-            b.log(LogSrc::Mon(def), LogCode::VolatileRemoved, payload);
-        }
-    }
 }
 
 /// ウェザーボール: 天候 → タイプ (`WEATHERBALL_TYPE_MAP` `:330`)。

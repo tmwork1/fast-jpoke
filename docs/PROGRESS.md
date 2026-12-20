@@ -543,3 +543,68 @@ bash scripts/check.sh
 - 観測の decision_rng 共有 (方策が観測上で decision_rng を引く設計の場合に必要)、`OBSERVED_MOVE_INDEXES` を使う方策側の
   技添字変換、相手代役 Player の差し替え API。`policy_commands` の判定は現行データで合法手に影響する mask (相手の未公開特性/持ち物の
   foe 側 trap/command ハンドラ) に限定している — 相手の技・性格・努力値の mask が合法手に効くハンドラが増えたら条件を広げること。
+
+## Phase 3 統合 (完了)
+
+### 実施内容
+- 契約: `StatReason::{Moody, Berserk, SyrupBomb}` (="ムラっけ"/"ぎゃくじょう"/"あめまみれ")、`HpReason::Ability` (="ability")。
+  いずれも jpoke の Literal 外の値 (jpoke 側の型違反) をログ文字列どおりに表現。`_modify_stats_moody` の複製を `Battle::modify_stats` に置換。
+  `SwitchMem.move_override_types` を `ArrayVec<Type, 6>` に (ミラータイプの unsupported 退避を削除)。`Battle::set_active_move_pp` を
+  `pub(crate)` にして item/volatile の複製を削除。
+- 残りハンドラ移植: ゆうばく・うのミサイル_spit_out_prey・ぎゃくじょう・あめまみれ_turn_end・ブーストエナジー_refresh_paradox_charge
+  (+ 単体テスト)。**P6 (lethal) 以外の全 1,586 ハンドラが移植済み**。
+- 観測/合法手: 上節 (build_observation + policy_commands)。
+- 共通化: `handlers/common.rs` に `def` / `is_rainy` / `is_sunny` / `log_move_failure` / `fail_move` / `fail` / `pyval_i32` / `ranked_stat` /
+  `last_damage_received` / `toggle_move_handlers` / `pp_consumed_slot` / `ability_name_to_copy` / `heal_ratio` / `thaw_attacker` /
+  きのみ (`is_ripen` / `BerryHeal` / `berry_heal_amount` / `himeri_*`)。`ability/common.rs` に ab1_shared と H-ab2 ta.rs の重複
+  (`_apply_type_absorb` / スキン系 / `_apply_contact_counter_*` / `_cure_{ailment,volatile}_on_enable` / `_deactivate_strong_weather` /
+  `_overwrite_ability_on_contact` / `_trigger_emergency_switch` / `_boost_on_move_ko` / `ghost_immune_bypass` / `held_item_name` 等)。
+  `move_attack/common.rs` に `recoil_on_hit` / `drain_on_hit` (ma2_*)、`sucker_punch_can_apply`、`remove_protect` (+ `_FAINT_REMOVE_VOLATILES`)。
+  重複定義を約 45 個削除 (move_status 各ファイルの fail/def、ma2_* 一式、field/volatile の def 等)。
+  残した重複: `thrash_tick` (move_attack, AttackCtx) と volatile `あばれる_tick` (EventCtx) はイベント型が違う。`move_status/ta.rs` の
+  `fail_r` (ReasonStr 版)。
+- engine 修正 (fuzz で発見): **へんしん後の技スロット汚染**。jpoke は Move オブジェクトを直接持つので、へんしん (技リスト差し替え) 後の
+  `run_move` finally の `reset()` は旧オブジェクトに効く。fj は ActiveMove が (所有者, 添字) を持つため、新しい技リストの同じ添字
+  (例: はどうだん) に へんしん の type/category/power を書き戻し、次の使用が変化技扱いで無言失敗していた。
+  `active_slot(_mut)`: 添字の技 id が一致するときだけ同一オブジェクトとみなし、無ければ `pre_transform_moves` の同添字、どちらも違えば
+  書き込まない (`set_active_move_{type,category,base_power,pp}`、`consume_pp` の revealed)。
+- 差分ハーネス: `scenario_gen.random_scenario_champ` (champions 合法の種族・特性・道具・技 (レギュレーション禁止技除外) で 6 体見せ合い
+  3 体選出、テラ・メガ指示混入) と `test_fuzz_champ`、`FJ_FUZZ_START`、`fj_runner --logs` (不一致スナップショットのログ unified diff)。
+- supported: `supported/integration.json` に残りの実在技 211・特性 57・道具 1 を追加 → 実在技 516 + ハンドラなし初期分・特性 314・道具 277 全部。
+  **champions: 技 512/512、特性 213/213、道具 173/173 (100%)**。
+
+### 差分結果 (`panic-unported` ビルド、xfail 0)
+- 固定シナリオ・p2d 全一致。
+- 統合前ビルド: 基本 5,000 + 拡張 5,000 一致、champions 10,000 で不一致 1 (上記へんしん) → 修正後 champions 0〜9,999 一致。
+- 最終ビルド: 下記「最終ファジング」参照。
+
+### 性能 (release, `bench_playout`, SharedRandom, ログ無効)
+- ハンドラなし 3v3: 1.41 µs/step (26 µs/対戦)。clone 645 ns / branch 885 ns、`size_of::<Battle>()` = 11,088 B。
+- **champions 3v3 (ガブリアス@スカーフ/カイリュー@いのちのたま/サーフゴー@メガネ vs ハッサム@オボン/ミミッキュ@タスキ/ドドゲザン@たべのこし、
+  特性・変化技込み): 2.08 µs/step (37 µs/対戦、平均 17.8 ターン)**。clone 666 ns / branch 927 ns。
+
+### jpoke の疑わしい挙動 (全ストリームの報告を集約。全て fj で再現済み・未修正)
+1. **Literal 外の reason**: ムラっけ/ぎゃくじょう/あめまみれ の `modify_stats(reason=...)`、ゆうばく/うのミサイル の `modify_hp(reason="ability")`
+   (StatChangeReason / HPChangeReason の型違反。ctx の reason 比較は全て不一致扱いになる)。
+2. **VOLATILE_REMOVED の二重ログ**: フェイント・いじげんホール・いじげんラッシュは `volatile_manager.remove` 自身のログの後に同じログをもう一度出す。
+   `_FAINT_REMOVE_VOLATILES` の "みきり" は揮発状態に存在せず常に偽。
+3. **追加効果の RNG 消費の不統一**: トライアタックは `resolve_secondary_chance` の結果に関わらず `random()` を必ず 1 回引く (他は chance<1 のときだけ)。
+4. **追加効果ヘルパが値を bool に置換**: `apply_ailment_to_defender` 等は ON_HIT/ON_DAMAGE_HIT の値 (実ダメージ int) を bool に置き換える (後続ハンドラが値を読むと影響)。
+5. アイアンローラー (`value <= 0`) とアイススピナー (`value == 0 and not attacker.fainted`) で ON_HIT 側の解除条件が不揃い。
+6. デカハンマー_apply_reuse_block は ON_TRY_MOVE_1 で apply 結果を値にするため、揮発状態付与に失敗すると技自体が失敗する。
+7. はきだす_check_can_use は `count == 0` 判定のため count=None のたくわえるで失敗しない (calc_power は 0 扱い)。
+8. フライングプレス: 静的相性表 × `defender.types` で補正 (ON_CALC_DEF_TYPE_MODIFIER の他の特例を通らない)。
+9. みをけずる の HP 消費が `reason="self_cost"` 無し / source 無しの `modify_hp(r=-0.5)` (はらだいこ・みがわりは self_cost)。マジックガード等の扱いが異なりうる。
+10. まほうのこな/みずびたし の失敗判定が `name in ("アルセウス", "シルヴァディ")` の完全一致 (別フォルム名は対象外)。
+11. いやしのねがい_apply / さむいギャグ / しっぽきり_check が `can_switch_at` (とらわれ判定込み) を使い、とらわれ中は交代しない
+    (テレポート・すてゼリフは控え生存のみで判定しており不統一)。
+12. マルチタイプ_block_item_change / ARシステム は防がない場合も値を True に置き換える (前段の False を上書き)。
+13. さわぐ_start は ON_VOLATILE_START の値を True に置き換える (同チェーンの他ハンドラは揮発名との比較なので fj は素通しで等価)。
+14. 観測ベースの合法手: 未公開のありじごく/じりょく/かげふみ下で方策が交代を選ぶと、本体は再検査せず交代を実行する
+    (`_run_switch_phase` → `run_switch_at`)。実質的にとらわれを無視できる (fj は観測を作って再現)。
+15. MOVES 未収録の技名 (アイスボール・しぜんのめぐみ・マルチアタック・マグニチュード・おんがえし等) を含む集合定数がある (比較は常に偽)。
+
+### 残課題
+- P6 (lethal, 93 関数) は Phase 6。
+- 観測の decision_rng 共有・代役方策 (Phase 4)。
+- `event_logs(None)` は全件 (jpoke は現ターン)。

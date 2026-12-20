@@ -69,6 +69,44 @@ pub(crate) fn drain_on_hit(b: &mut Battle, c: &mut AttackCtx, v: PyVal, ratio: f
     HR::cont(v)
 }
 
+/// `_ふいうち系_can_apply` (`handlers/move_attack.py:2950`): 対象が未行動 (予約コマンドあり) かつ攻撃技を選択。
+pub(crate) fn sucker_punch_can_apply(b: &mut Battle, c: &AttackCtx) -> bool {
+    let def_seat = b.seat_of(c.defender.expect("ふいうち系: defender"));
+    let Some(cmd) = b.state(def_seat).next_command() else {
+        return false;
+    };
+    b.resolve_move_at(def_seat, cmd).is_attack()
+}
+
+/// `_FAINT_REMOVE_VOLATILES` (`:3006`)。jpoke の "みきり" は揮発状態データに無く常に偽なので省く。
+const _FAINT_REMOVE_VOLATILES: [Volatile; 8] = [
+    Volatile::Protect,
+    Volatile::BanefulBunker,
+    Volatile::KingsShield,
+    Volatile::SpikyShield,
+    Volatile::SilkTrap,
+    Volatile::BurningBulwark,
+    Volatile::QuickGuard,
+    Volatile::WideGuard,
+];
+
+/// フェイント / いじげんホール / いじげんラッシュ: まもる系を解除し、追加で VOLATILE_REMOVED(display_reason) を記録
+/// (remove 自身のログと二重。jpoke どおり)。
+pub(crate) fn remove_protect(b: &mut Battle, c: &AttackCtx, reason: &'static str) {
+    let def = c.defender.expect("remove_protect: defender");
+    for vol in _FAINT_REMOVE_VOLATILES {
+        if b.mon(def).has_volatile(vol) {
+            b.remove_volatile(def, vol, ReasonStr::Empty);
+            let payload = Payload::Volatile {
+                volatile: vol,
+                source: None,
+                reason: ReasonStr::Static(reason),
+            };
+            b.log(LogSrc::Mon(def), LogCode::VolatileRemoved, payload);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

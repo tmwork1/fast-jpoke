@@ -37,10 +37,6 @@ fn src(c: &EventCtx) -> MonRef {
     c.source.expect("volatile handler: ctx.source が無い")
 }
 
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("volatile handler: ctx.defender が無い")
-}
-
 /// `can_hit_hidden_target` (`:99`, ON_TRY_MOVE_1)。
 fn can_hit_hidden_target(b: &mut Battle, c: &mut AttackCtx, v: bool, vol: Volatile) -> HR<bool> {
     if c.mv.id.data().target != MoveTarget::Foe {

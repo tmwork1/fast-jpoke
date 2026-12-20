@@ -1,13 +1,11 @@
 //! `handlers/move_attack.py`: 先頭が「sa」行の関数。
 
-#[allow(unused_imports)]
+use super::common::sucker_punch_can_apply;
 use super::common::{_drain_hp, _recoil};
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
 
-use super::a::{
-    break_screens, charge_volatile, crash_damage, hp_low_to_power, sucker_punch_can_apply,
-};
+use super::a::{break_screens, charge_volatile, crash_damage, hp_low_to_power};
 
 /// `Gのちから_gravity_boost` (`handlers/move_attack.py:225`, ON_CALC_POWER_MODIFIER): じゅうりょく中 1.5 倍。
 pub fn Gのちから_gravity_boost(b: &mut Battle, _c: &mut AttackCtx, v: i32) -> HR<i32> {

@@ -1,6 +1,7 @@
 //! `handlers/move_attack.py`: 先頭が「ha」行の関数。
 
 use super::common::_is_sheer_force_blocked;
+use super::common::{remove_protect, sucker_punch_can_apply};
 #[allow(unused_imports)]
 use crate::handlers::prelude::*;
 
@@ -581,7 +582,7 @@ pub fn ヘビーボンバー_calc_power(
 
 /// `ふいうち_try_move` (`handlers/move_attack.py:2972`, ON_TRY_MOVE_1)。
 pub fn ふいうち_try_move(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    let ok = ma2_defender_reserved_move(b, c).is_some_and(|m| m.is_attack());
+    let ok = sucker_punch_can_apply(b, c);
     if !ok {
         return fail(b, c, "ふいうち");
     }
@@ -612,32 +613,9 @@ pub fn フェイタルクロー_apply_ailment_to_defender(
     HR::cont(PyVal::Bool(b.apply_ailment(c.defender.unwrap(), a, opts)))
 }
 
-/// `_FAINT_REMOVE_VOLATILES` (`handlers/move_attack.py:3006`)。みきり は揮発状態として存在しない (has_volatile 常に偽) ため除外。
-const _FAINT_REMOVE_VOLATILES: [Volatile; 8] = [
-    Volatile::Protect,
-    Volatile::BanefulBunker,
-    Volatile::KingsShield,
-    Volatile::SpikyShield,
-    Volatile::SilkTrap,
-    Volatile::BurningBulwark,
-    Volatile::QuickGuard,
-    Volatile::WideGuard,
-];
-
 /// `フェイント_remove_protect` (`handlers/move_attack.py:3013`, ON_HIT)。
 pub fn フェイント_remove_protect(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    let def = c.defender.unwrap();
-    for vol in _FAINT_REMOVE_VOLATILES {
-        if b.mon(def).has_volatile(vol) {
-            b.remove_volatile(def, vol, ReasonStr::Empty);
-            let p = Payload::Volatile {
-                volatile: vol,
-                source: None,
-                reason: ReasonStr::Static("フェイント"),
-            };
-            b.log(LogSrc::Mon(def), LogCode::VolatileRemoved, p);
-        }
-    }
+    remove_protect(b, c, "フェイント");
     HR::cont(v)
 }
 

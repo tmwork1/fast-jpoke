@@ -29,10 +29,6 @@ fn tgt(c: &EventCtx) -> MonRef {
     c.target.expect("field handler: target が無い")
 }
 
-fn def(c: &AttackCtx) -> MonRef {
-    c.defender.expect("field handler: defender が無い")
-}
-
 fn side_slot(b: &Battle, seat: u8, s: SideField) -> &FieldSlot {
     &b.sides[seat as usize].slots[s as usize]
 }
