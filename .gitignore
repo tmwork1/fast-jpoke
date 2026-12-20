@@ -6,4 +6,5 @@ __pycache__/
 python/fast_jpoke/*.pyd
 *.egg-info/
 .pytest_cache/
-.claude/
+.claude/worktrees/
+.claude/settings.local.json
