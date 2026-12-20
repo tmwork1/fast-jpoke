@@ -119,3 +119,20 @@ bash scripts/check.sh
 - `set_form` の `set_default_ability` は非公開 `Pokemon::set_form_ex(.., bool) -> bool` (`pub(crate)`)、`megaevolve` が使う。
 - `PlayerState::{bench, reset_turn_state}` は active 無しで panic (jpoke ValueError)。`MoveSlot.pp` は u8 (データ pp>255 はクランプ)。
 - 共有型の変更なし。
+## Phase 2 P2-E: 管理 (status/ailment/volatile/item/ability/field) (完了・統合待ち)
+
+### 実施内容
+- `engine/{status,ailment,volatile,item,ability,field}.rs` の全 `todo!()` を jpoke の各 Manager と同順 (emit・ログ・RNG 位置) で実装。
+- 単体テスト (`engine/field.rs` の `tests`): 他ストリームの `todo!()` に到達しない経路 7 件 (場のスロット対応・早期 return・
+  ねむり count の RNG 消費位置・secondary_chance の test 上書き)。emit/log/P2-A 状態メソッドに到達する 6 件は `#[ignore]` (統合後に外す)。
+  テスト用 Battle/Pokemon リテラル構築ヘルパ `engine::field::tests::{battle, mon}` (pub(crate))。
+
+### 判断・注意点
+- 共有型変更: `Battle.suppress_berry_consumed: bool` を追加 (`ItemManager.suppress_berry_consumed_event`、はんすう用)。P2-A の `Battle::new` で false 初期化が必要。
+- 追加 pub API: `swap_side_fields_from(self_seat, names) -> bool` (jpoke は self=攻撃側。登録順が変わるため)。契約の `swap_side_fields(names)` は self=席 0 として委譲。
+- 状態異常の「有効」は jpoke どおり `ailment.name() != None` で判定 (`AilmentState::is_active` は id 判定で、無効化時に差が出る)。
+- 効果状態の生成は P2-A の `AbilityState/ItemState/AilmentState/VolatileState::new` を使う (jpoke の GameEffect 既定 revealed=True を P2-A 側で合わせること)。
+- `transform`: `SwitchMem.transform_types` が `ArrayVec<Type,2>` のため `types()` の先頭 2 つのみ保持 (jpoke は追加タイプ込みの list)。要検討。
+- `force_trigger_berry` は jpoke が None を返すため常に false。
+- 場の `Field.name` 相当 (count>0 かつ有効) を `raw_weather()/terrain()/FIELD_STARTED payload` に使う。`tick_down_field` で天候を消しても current は残る (jpoke と同じ)。
+- StatChangeReason `""` は `ReasonStr::Empty`、それ以外は `ReasonStr::StatReason(..)`。
