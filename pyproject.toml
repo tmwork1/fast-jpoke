@@ -1,0 +1,20 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "fast-jpoke"
+version = "0.1.0"
+description = "jpoke の Rust + PyO3 移植"
+requires-python = ">=3.11"
+
+[tool.maturin]
+manifest-path = "crates/fj-py/Cargo.toml"
+python-source = "python"
+module-name = "fast_jpoke._native"
+features = ["pyo3/extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: 重いテスト (通常実行から除外)"]
+addopts = "-m 'not slow'"

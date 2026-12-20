@@ -1,0 +1,18 @@
+[package]
+name = "fj-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "fast-jpoke: PyO3 バインディング"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib", "rlib"]
+# テストバイナリは実行時に python3.dll を要するため Rust 側テストは持たない (pytest で検証)
+test = false
+doctest = false
+
+[dependencies]
+fj-core.workspace = true
+fj-search.workspace = true
+pyo3.workspace = true

@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/fj-data", "crates/fj-core", "crates/fj-search", "crates/fj-py"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+fj-data = { path = "crates/fj-data" }
+fj-core = { path = "crates/fj-core" }
+fj-search = { path = "crates/fj-search" }
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+# panic="abort" はプロファイル単位でしか指定できず、fj-py (PyO3) では
+# Rust パニックを Python 例外へ変換する unwind が必要なため指定しない。
+
+[profile.bench]
+inherits = "release"

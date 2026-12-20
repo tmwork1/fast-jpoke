@@ -1,0 +1,9 @@
+# windows-gnu (MSVC 無し) で PyO3 をリンクするための設定。
+# pyo3-ffi 0.30 は Windows で既定 raw-dylib リンクを使うが、windows-gnu の rustc は
+# raw-dylib のインポートライブラリ生成に dlltool + as (binutils) を要求し、
+# rustup 同梱の self-contained には as が無いため失敗する。
+# → raw-dylib を無効化し、uv 管理 Python の libs/python3.lib (MSVC 形式 import lib、
+#   GNU ld でも読める) へ通常リンクさせる。
+[env]
+PYO3_USE_RAW_DYLIB = "0"
+PYO3_PYTHON = { value = ".venv/Scripts/python.exe", relative = true }

@@ -1,0 +1,9 @@
+[package]
+name = "fj-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "fast-jpoke: 状態・乱数・イベント・ダメージ・ターン進行"
+
+[dependencies]
+fj-data.workspace = true

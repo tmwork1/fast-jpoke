@@ -1,0 +1,9 @@
+[package]
+name = "fj-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "fast-jpoke: 探索 (minimax / sim_eval)"
+
+[dependencies]
+fj-core.workspace = true
