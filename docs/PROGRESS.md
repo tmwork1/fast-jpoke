@@ -677,3 +677,27 @@ bash scripts/check.sh
 - `_mask_command` は active 無しの非 selection フェーズで `OBSERVED_MOVE_INDEXES[None]` の KeyError (fj は技コマンドを全て捨てる)。実戦では到達しない。
 - `SwitchPolicy::FallbackCopy` は decision_rng を複製して引く (探索 sim = 観測由来盤面の観測は複製なので正しい)。本物の盤面の方策として
   使うと jpoke `TreeSearchPlayer.fallback` (観測 = 共有 decision_random を進める) とずれる → 本物の盤面では External + `with_observation` を使うこと。
+## S4-POL (bot 方策・並列 sim_eval)
+
+### 実施内容
+- `fj-search/src/policy.rs`: `BotPolicy::choose` (Bot = BotPolicyPlayer `sim_eval.py:482-503` / PlainMinimax = `_best_command` トップ経路)、
+  `into_switch_policy` (External closure。統計・トレース・エラーは `PolicySink`、エラー後は合法手の先頭)、`fallback_shared`、
+  `fill_from_belief`、`switch_risks` (`query_calc_damages` = jpoke `Battle.calc_damages`)、`penalize`、`best` (Python タプル比較の再現)、
+  `tiebreak`、`move_value`、`BotParams::default` (bot d5589d2 の定数)。観測は `with_observation`、探索 sim の自席割り込みは FallbackCopy。
+- `fj-search/src/sim_eval.rs`: `PreparedTeam::new` (= `Pokemon::new`)、`play` (catch_unwind、status 優先 Panic > InvalidCommand > Unsupported > Ok、
+  探索 sim・観測の unsupported は `b.unsupported` に集約)、`play_many` (rayon par_iter、threads 指定時は専用プール、deadline 後は None)。
+- `tests/search/ref_bot.py`: bot 方策の縮約コピー (jpoke 上。bot 行番号を明記)。本物の bot `BotPolicyPlayer` と 40 戦で判断列・勝敗一致を確認済み。
+- `tests/search/test_bot_parity.py`: 6 体チーム (scenario_gen の supported) / 選出 3 / 信念は本当の型と別型を混在 / 10% minimax。
+  毎判断 (turn, seat, scores 順序・ビット一致, cmd) + 勝敗・ターン・top/blind_calls を比較。quick 2 戦 + slow 300 戦。
+  fast_jpoke の `sim_eval_many(trace=True)` / `BotParams` / `BotPolicy` (S5-PY) が無い間は skip。
+
+### 結果 (S4-SRCH 未着地のため evaluate_commands の最小実装を一時的に当てて検証。未コミット)
+- パリティ: 910 戦 (seed 2026×300, 7×600, 1×10) 全一致、unsupported 0。
+- 速度 (release, 1 戦, 6 体・選出 3, depth 1): 1 スレッド中央値 3.3 ms / p90 7.9 ms (中央 13 ターン)。300 戦: 1 スレッド 1.27 s、8 スレッド 0.17 s。
+  jpoke ref は約 250 ms/戦。目標 ≤2 ms は未達 (必達 ≤5 ms は達成)。探索本体 (S4-SRCH) 着地後に再計測する。
+
+### 申し送り
+- `play_is_deterministic_and_thread_independent` / `choose_without_belief_is_blind_fallback_on_shared_rng` は evaluate_commands 待ちで `#[ignore]`。
+- `PolicySink.trace` を `Option<Arc<Mutex<Vec<_>>>>` に変更 (両席で共有し判断順に並べるため。policy.rs 内のみ)。
+- `CmdKind::of` は GIGAMAX/ZMOVE を Move にするが、`best` は bot と同じく kinds 外として扱う (`bot_kind`)。
+- `BotPolicy.search.max_depth` を max_plies として 1 回の evaluate_commands に使う (反復深化はしない)。
