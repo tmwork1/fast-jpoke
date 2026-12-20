@@ -17,6 +17,8 @@ pub mod field;
 pub mod item;
 pub mod move_attack;
 pub mod move_status;
+#[cfg(test)]
+pub mod test_util;
 pub mod volatile;
 
 use crate::event::{HandlerKey, HR};
@@ -26,6 +28,7 @@ use crate::state::Battle;
 pub mod prelude {
     pub use crate::engine::{AilmentOpts, DamageRolls, HpDelta};
     pub use crate::event::{ev, AttackCtx, EventCtx, PyVal, StatDelta, HR};
+    pub use crate::handlers::common::*;
     pub use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
     pub use crate::py::*;
     pub use crate::state::{

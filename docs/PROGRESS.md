@@ -256,3 +256,25 @@ bash scripts/check.sh
 - Battle リテラル構築のテスト用ヘルパが 3 箇所 (turn.rs `test_util`, emit_tests, field.rs `tests`) に重複。フィールド追加時は全て直す必要あり。
 - `observe.rs::build_observation` 未実装 (Phase 4)。ExternalPolicy には本体 `&Battle` を渡している。
 - `event_logs(None)` は全件 (jpoke は現ターン)。cargo feature `event-log` 未導入。
+
+## Phase 3 準備 (完了)
+
+### 実施内容
+- `tools/port_status.py`: jpoke ハンドラ関数 (+ LethalFn) ごとに担当ストリーム・Rust ファイル・移植済み (gen_dispatch と同じ走査)・
+  champions 到達可能・jpoke `file:line` を出す。`docs/PORT_STATUS.md` 生成、`--stream H-xx` (todo)、`--balance`、
+  `--scenario` (jpoke で走らせ到達した未移植ハンドラを表示)。
+  champions 判定: `POKEDEX.regulations` 非空の種族 (+ 合法メガストーンのメガ形態) の特性・learnset (MOVES 実装済み・
+  no_effect_in_singles 除外) + `ITEMS.regulations` 非空の道具 + わるあがき + 状態異常全部 + それらのハンドラ/jpoke core・model の
+  文字列リテラルから不動点で辿れる揮発状態・場 (過大評価寄り)。合法: 種族・特性・道具・技の数は PORT_STATUS.md 冒頭。
+- 担当の再配分と規約: `docs/PHASE3.md` (champions 行数 1026〜1303 に均した)。
+- 共通部を移植 (`handlers/common.rs` = move.py 全ヘルパ + 登録関数 3、`ability/common.rs`、`move_attack/common.rs`、
+  `move_status/common.rs`、`item/common.rs`) + テスト。prelude に `handlers::common::*` と `GlobalField` を追加。
+- テスト用ビルダ `handlers/test_util.rs`。
+- 見本ハンドラ: いかく / たべのこし / アイアンテール / かえんほうしゃ (単体テスト)、差分 `scenarios/p3_examples.json` 一致。
+- `tests/diff/scenario_gen.load_supported`: `supported.json` + `supported/*.json` (ストリーム別) を和集合マージ。
+  H-ab1: いかく、H-it: たべのこし、H-ma1: アイアンテール を追加。ファジング基本・拡張 各 600 件一致 (xfail 0)。
+- fj-py に feature `panic-unported` (`maturin develop -F panic-unported`)。
+
+### 注意
+- `maturin develop` はリポジトリ直下で実行すること (crates/fj-py で実行すると別名パッケージ fj-py が入り、古い `_native` が残る)。
+- 移植済み関数: 1 → 18 (lead 13 + 見本 4 + わるあがき)。

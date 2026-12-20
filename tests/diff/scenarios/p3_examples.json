@@ -1,0 +1,13 @@
+{
+ "note": "Phase 3 見本ハンドラ: いかく (登場時・交代で再発動) / たべのこし (ターン終了回復) / アイアンテール (30% ぼうぎょ↓)",
+ "seed": 3,
+ "teams": [
+  [{"name": "ギャラドス", "ability": "いかく", "item": "たべのこし", "moves": ["たいあたり"]},
+   {"name": "ウインディ", "ability": "いかく", "moves": ["たいあたり"]}],
+  [{"name": "ピカチュウ", "item": "たべのこし", "moves": ["アイアンテール"]},
+   {"name": "カビゴン", "item": "たべのこし", "moves": ["アイアンテール"]}]
+ ],
+ "commands": [["MOVE_0", "SWITCH_1", "MOVE_0", "SWITCH_0", "MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0"],
+              ["MOVE_0", "MOVE_0", "SWITCH_1", "MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0"]],
+ "max_turns": 8
+}

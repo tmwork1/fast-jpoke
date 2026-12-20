@@ -66,6 +66,8 @@ pub fn on_try_blow(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) 
 
 pub fn on_ability_enabled(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        17 => crate::handlers::ability::いかく_lower_foe_atk(b, c, v),
+        50 => crate::handlers::ability::announce_ability_triggered(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -102,6 +104,9 @@ pub fn on_item_lost(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) ->
 
 pub fn on_switch_in(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        16 => crate::handlers::ability::いかく_lower_foe_atk(b, c, v),
+        49 => crate::handlers::ability::announce_ability_triggered(b, c, v),
+        97 => crate::handlers::ability::announce_ability_triggered(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -180,12 +185,22 @@ pub fn on_try_action(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool
 
 pub fn on_move_charge(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        691 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::Dig),
+        876 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::IceBurn),
+        879 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::SkyAttack),
+        882 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::ShadowForce),
+        919 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::ShadowForce),
+        984 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::Fly),
+        1005 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::Dive),
+        1068 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::Fly),
+        1218 => crate::handlers::common::charge_into_volatile(b, c, v, Volatile::FreezeShock),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_try_move_1(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        983 => crate::handlers::common::gravity_restricted_fail(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -247,6 +262,9 @@ pub fn on_pay_hp(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> H
 
 pub fn on_modify_move_damage(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        708 => crate::handlers::move_attack::half_damage(b, c, v),
+        947 => crate::handlers::move_attack::ohko_damage(b, c, v),
+        1017 => crate::handlers::move_attack::level_fixed_damage(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -271,6 +289,8 @@ pub fn on_modify_secondary_chance(key: HandlerKey, b: &mut Battle, c: &mut Attac
 
 pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     match key.0 {
+        669 => crate::handlers::move_attack::アイアンテール_lower_defender_def(b, c, v),
+        786 => crate::handlers::move_attack::かえんほうしゃ_apply_burn_to_defender(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -319,6 +339,7 @@ pub fn on_after_action_resolved(key: HandlerKey, b: &mut Battle, c: &mut EventCt
 
 pub fn on_turn_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        535 => crate::handlers::item::たべのこし_heal(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -337,6 +358,11 @@ pub fn on_modify_heal(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32)
 
 pub fn on_before_apply_ailment(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
     match key.0 {
+        149 => crate::handlers::ability::prevent_paralysis_ailment(b, c, v),
+        158 => crate::handlers::ability::prevent_burn_ailment(b, c, v),
+        160 => crate::handlers::ability::prevent_sleep_ailment(b, c, v),
+        306 => crate::handlers::ability::prevent_poison_ailment(b, c, v),
+        370 => crate::handlers::ability::prevent_freeze_ailment(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -385,6 +411,19 @@ pub fn on_pp_consumed(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32
 
 pub fn on_modify_pp_consumed(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        692 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::Dig),
+        756 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::ElectroShot),
+        877 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::IceBurn),
+        880 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::SkyAttack),
+        883 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::ShadowForce),
+        920 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::ShadowForce),
+        985 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::Fly),
+        988 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::SolarBeam),
+        992 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::SolarBlade),
+        1006 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::Dive),
+        1069 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::Fly),
+        1219 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::FreezeShock),
+        1326 => crate::handlers::common::suppress_pp_on_charge_continuation(b, c, v, Volatile::MeteorBeam),
         _ => unported(b, key, v),
     }
 }
@@ -565,6 +604,7 @@ pub fn on_calc_burn_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
 
 pub fn on_calc_damage_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        690 => crate::handlers::move_attack::reduce_damage_in_double_battle(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -600,7 +640,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000200000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
+pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
 
 /// `key` の関数が移植済みか。
 #[inline]

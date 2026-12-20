@@ -16,3 +16,7 @@ doctest = false
 fj-core.workspace = true
 fj-search.workspace = true
 pyo3.workspace = true
+
+[features]
+# 未移植ハンドラ到達で panic (差分デバッグ用): maturin develop -F panic-unported
+panic-unported = ["fj-core/panic-unported"]

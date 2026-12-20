@@ -19,12 +19,21 @@ from pathlib import Path
 from typing import Any
 
 SUPPORTED_PATH = Path(__file__).parent / "supported.json"
+# Phase 3: ストリーム別の追記先 (競合回避)。`supported/<stream>.json` を supported.json に和集合でマージする。
+SUPPORTED_DIR = Path(__file__).parent / "supported"
+_KEYS = ("species", "moves", "abilities", "items")
 
 
-def load_supported(path: str | Path = SUPPORTED_PATH) -> dict[str, list[str]]:
-    with open(path, encoding="utf-8") as f:
-        d = json.load(f)
-    return {k: list(d.get(k, [])) for k in ("species", "moves", "abilities", "items")}
+def load_supported(path: str | Path | None = None) -> dict[str, list[str]]:
+    """supported.json (+ `path` 未指定なら supported/*.json をファイル名順にマージ)。重複は除き初出順。"""
+    paths = [Path(path)] if path is not None else [SUPPORTED_PATH, *sorted(SUPPORTED_DIR.glob("*.json"))]
+    out: dict[str, list[str]] = {k: [] for k in _KEYS}
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        for k in _KEYS:
+            out[k] += [x for x in d.get(k, []) if x not in out[k]]
+    return out
 
 
 def handlerless_moves() -> list[str]:

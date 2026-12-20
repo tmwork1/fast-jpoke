@@ -816,6 +816,8 @@ pub fn ほうし_maybe_inflict_ailment_on_contact(b: &mut Battle, c: &mut Attack
 2. 統合: 素の技 (handlers 無しの攻撃技) + 状態異常 ailment 8 種 + 天候/場の tick (field.py の tick 系のみ先行移植) で `tests/diff` 全一致。
 
 ### 8.2 Phase 3 (ハンドラ) — ファイル所有
+**実運用の担当は [PHASE3.md](PHASE3.md) (champions 作業量で再配分: field/ailment は H-it、行の割当も変更)。下表は原案。**
+
 | ストリーム | 所有ファイル (これ以外は編集禁止) | 規模 (関数) |
 |---|---|---|
 | H-ab1/2 | `handlers/ability/{a,ka,sa,ta}.rs` / `{na,ha,ma,ya,ra,wa}.rs` (+`ability_paradox.rs` は ab1) | 370+4 |
