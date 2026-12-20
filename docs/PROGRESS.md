@@ -282,10 +282,10 @@ bash scripts/check.sh
 ## Phase 3 H-ma1: move_attack {a,ka,sa,ta} (ブランチ実装済み・統合待ち)
 
 ### 実施内容
-- `handlers/move_attack/{a,ka,sa,ta}.rs` に担当 **252/252 件** (champions 到達可能 177 件 + その他 75 件) を移植。
+- `handlers/move_attack/{a,ka,sa,ta}.rs` に担当 **252/252 件** (champions 到達可能 176 件 + その他 76 件。見本アイアンテール・かえんほうしゃを除く) を移植。
   単純ラッパ 127 件 (modify_*_stats / apply_* / `_recoil` / `_drain_hp`) は jpoke ソースから一時スクリプトで機械生成、残り 125 件は手書き。
 - 単体テスト 41 件 (反動/吸収・交代技・溜め技・天候命中・威力計算・失敗判定・壁/設置物解除・強制交代・トライアタックの乱数消費 等)。
-- `tests/diff/supported/H-ma1.json`: 技 89 件 (効果の全ハンドラ + 付与する揮発状態/状態異常/場のハンドラが移植済みのもの)。
+- `tests/diff/supported/H-ma1.json`: 技 89 件 (うち新規 88。効果の全ハンドラ + 付与する揮発状態/状態異常/場のハンドラが移植済みのもの)。
   `panic-unported` 付き release ビルドで `FJ_FUZZ_N=3000 pytest tests/diff -k "not many"` 6051 件全一致 (xfail 0)。
 - ひるみ・状態異常・こんらん・にげられない・バインド等を付与する技 66 件は H-vf / H-it の移植待ちで supported 未追加
   (`cands` 判定: 技ハンドラ中の揮発状態/状態異常/場の名前リテラルを辿って全ハンドラ移植済みか)。
