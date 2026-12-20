@@ -752,13 +752,85 @@ bash scripts/check.sh
   `BotPolicy`、`sim_eval_many` (deadline は perf_counter 秒 → Instant 換算、空ジョブは即 [])、`SimOutcome`。
 
 ### 判断・注意
-- **jpoke より厳格な点**: `Battle.step` は存在しない技スロット・選出外の交代先を `InvalidCommandError` にする (jpoke は型しか検証せず
+- (Phase 4/5 統合で変更: 検査は fj-core `try_step` に移し、選出外の交代先は許可。下記統合節参照)
+  **jpoke より厳格な点**: `Battle.step` は存在しない技スロット・選出外の交代先を `InvalidCommandError` にする (jpoke は型しか検証せず
   IndexError、fj-core では panic で盤面が壊れる)。イベントを起こさない構造検査のみなので合法手の判定は jpoke と同じ。
 - `available_commands` はターン間 (phase="") では行動コマンド (`available_action_commands`)。
-- 控えの個体を**攻撃側**にした `calc_damages` は fj-core `foe()` が panic → EngineError (防御側が控えは可。bot `_switch_risks` の用途)。
+- 控えの個体を**攻撃側**にした `calc_damages` は fj-core `foe()` が panic → EngineError (統合で ValueError に変更) (防御側が控えは可。bot `_switch_risks` の用途)。
 - `Vec<u8>` は PyO3 で bytes になるため `selected` は u32 で返す。
 - テスト `tests/py/` (40 passed / 7 xfail)。xfail = fj-search の todo!() (probe/switch_risks/BotPolicy play_out/sim_eval_many と、その GIL テスト)。
   S4 マージ後に xfail が消えることを確認すること (`call_or_xfail` は "not yet implemented" のみ xfail)。
   GIL テストは別スレッドの時刻記録が呼び出し区間内にあるかで判定 (ハピナス 6 体の無限戦で play_out を ≥50ms 回す)。
 - bot venv (MS Store CPython 3.11.9, uv venv): `maturin build` の `fast_jpoke-0.1.0-cp311-abi3-win_amd64.whl` を展開して import・対戦・mega API 動作確認
   (python3.dll は MS Store 版にも同梱。インストールは未実施)。
+
+## Phase 4/5 統合 (完了)
+
+### テスト・パリティ
+- `scripts/check.sh` 緑 (fmt / clippy -D warnings / cargo test / `gen_compat.py --check` を追加 / pytest)。
+  fj-search の `#[ignore]` 2 件を解除。tests/py の xfail は全て通常テストに (`call_or_xfail` 削除)。
+  - test_probe は `open_sheet=True` に (False だと観測マスクで相手の未公開技が消え scores が空。jpoke も同じ)。
+  - GIL の probe テストは depth 2 (depth 3 だと 13 s かかる)。
+  - `data.is_known("item"|"ability"|"type", "")` = True、`type_effectiveness("", t)` = 1.0 (jpoke の表に "" がある)。
+- slow テスト (最適化後に再実行):
+  - `pytest tests/search tests/compat -m "slow or not slow"`: 39 passed。内訳は bot parity 300 戦の判断列・勝敗一致、
+    core parity 1000 局面 (jpoke 側例外の 2 局面を除く 998 一致)、compat (native)。
+  - tests/diff `FJ_FUZZ_N=300 -k "fuzz or fixed"`: 2330 passed。
+- 検証の追加:
+  - **belief 経路**: bot parity の信念 (本当の型と別型が混在) で検証済み。
+  - **Nested の入れ子内の不正コマンド**: jpoke の行動フェーズ probe では発生しない
+    (depth 1: 0/6000 seed、depth 2: 0/3000 seed)。交代フェーズの観測 (相手の required=Move) からのみ起きる。
+    単体テスト `nested_inner_invalid_command` (Nested・逐次・Rayon で `Abort::Invalid{seat:1, Switch(1)}`、Fallback は Ok) と
+    jpoke 参照 `tests/search/test_nested_invalid_ref.py` (`Invalid command type for op: SWITCH_1.`) で一致を確認。
+- PHASE4_5 §2.5 の `branch_nth(base+k)` を `branch_nth(k)` (相対添字) に修正。
+
+### 頑健性 (Python から届く fj-core の panic)
+- `Battle::try_step` が `command_in_range` を変更前に検査し、範囲外なら `InvalidCommand` を返す (盤面は不変)。
+  - 範囲外の例: 存在しない技スロット、team 外の交代先。
+  - 選出外の交代先は通す: jpoke の from_observation 補完が使うため。S5-PY の check_structure より緩く、jpoke 互換。
+  - fj-py の `check_structure` は削除 (core 側で検査)。
+- `try_query_calc_damages`: 攻撃側が控えなら Err → Python では `ValueError`。
+  - jpoke も 479 技中 478 で ValueError を出す。例外はなげつけるの持ち物なしで、jpoke は [0] を返す (既知の差)。
+- Python API fuzz 3000 seed で EngineError 0。
+
+### S5-BENCH (`bench/`, `crates/fj-search/examples/bench_search.rs`)
+- データ:
+  - `python -m bench.make_data` → `bench/data/teams.json`。中身は bot の team2 (現行)、相手 100 (pdb_single 上位 60 種の最頻型)、
+    候補 180 (1 枠を 30 種プールで差し替え)。
+  - `python -m bench.common` → `sim_jobs.json` (400 件、gitignore)。
+  - `python -m bench.make_positions` → `positions.json` (200 局面、jpoke 所要時間付き)。
+- 実行:
+  - `cargo run --release -p fj-search --example bench_search -- sim|probe|clone|prof|sample`。prof は `--features prof`。
+    sample は Windows 用の RIP サンプラで、COFF シンボルと DLL の呼び出し元を推定する。
+  - `python -m bench.sim_eval_bench --full --jpoke 20`。
+- 結果 (release, 8 スレッド機。sim_eval は policy=bot・depth 1・6 体見せ合い・3 体選出):
+
+| 項目 | 最適化前 | 最適化後 | jpoke |
+|---|---|---|---|
+| sim_eval 1 戦 中央値 / p90 (1 スレッド) | 5.0 ms / 8.6 ms | **1.5 ms / 2.7 ms** | 290 ms (同ジョブ 20 戦、判断トレース 20/20 一致) |
+| 8 スレッド スループット | 1.18k 戦/s | 3.0〜3.6k 戦/s | — |
+| 18,200 戦 wall (8 スレッド) | 16 s | **5.4 s** (+ Python でのジョブ構築 1.8 s) | 約 1.5 h (1 スレッド換算 290 ms × 18,200) |
+| decision probe depth 1 中央値 (200 局面) | 215 µs (S4-SRCH 計測) | **91 µs** (p95 221 µs)、scores 200/200 一致 | 16 ms |
+| depth 2 完走 ≤1.5 s | — | 100% (逐次 中央値 8.9 ms / max 261 ms、8 並列 中央値 2.5 ms) | 中央値 1.59 s / max 29.6 s (40 局面) |
+| time_limit 1.5 s で depth 3 到達 | — | 逐次 30% / 8 並列 50% | — |
+| clone / branch | 1000 / 1170 ns | 320 / 261 ns | — |
+| 探索 1 分岐 (branch+step+評価) | 7.7 µs | 2.35 µs | — |
+
+### 最適化 (全てパリティ維持)
+1. **rng**: 遅延 twist (必要な語だけ 16 語単位)、`init_by_array` の定数表化・レジスタ化。MT の seed と 1 回の draw は 3.4 → 2.0 µs。
+2. **branch**: `clone_without_log` で rng と decision_rng を複製しない (子は reseed で置き換えるため)。Box 2 個と 5 KB のコピーが減る。
+3. **子の MT を並列初期化**: `Random::new_many::<L>` で独立な L 本を交互に進め、命令レベル並列にする (1 本あたり 2.0 → 0.63 µs)。
+   探索 (`score_command` の minimax/blend) は `child_rngs` で 4 本ずつ事前に初期化して子に渡す。
+   `Random::new(seed)` は seed の純関数なので結果は変わらない。`LazyRandom::get` の初期化は `#[cold]`。
+4. **状態の Clone をビット複製に**:
+   - `state/pod.rs` で Pokemon / PlayerState / SwitchMem / BatonData を `ptr::read` で複製する。
+     ArrayVec の要素ごと複製と細かい memcpy が探索時間の 2 割強を占めていた。
+   - 健全性は全フィールドを `..` なしで分解し `Copy`/`Pod` を要求する検査関数で保証する。フィールドを追加すると、非 Copy ならコンパイルエラーになる。
+   - 構成要素の小さな状態型は `Copy` に。
+- 残りのホットスポット (sample): step_inner 本体 (インライン展開込み) 約 4 割、execute_hit 1 割、resolve_commands_at 6%。
+  MT 初期化は 1 分岐あたり 0.6 µs がまだ残る。
+
+### 残課題
+- jpoke との既知の差: 控えのなげつける (持ち物なし) の calc_damages。jpoke は [0]、fj は ValueError。
+- depth 3 到達率は締切 1.5 s で 30〜50%。根の手数が多い局面 (交代 + テラ/メガ) で depth 2 が重い。
+- `bench_search sample` は Windows 専用。backtrace クレートは windows-gnu では dlltool が無くビルドできないため、object の COFF シンボル表で代替している。
