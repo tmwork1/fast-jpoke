@@ -42,16 +42,17 @@ description: jpoke (Python) を fast-jpoke (Rust + PyO3) へ移植する作業�
 5. **後始末**: `git worktree remove --force <path>` と `git branch -D worktree-agent-*`。
 
 ## 差分テスト (jpoke をオラクルに)
-- 準備: `.venv` で `maturin develop --release` (fast_jpoke 未ビルドなら Rust 側テストは skip)。
+- 準備: **リポジトリ直下で** `maturin develop --release` (crates/fj-py から実行すると古い `_native` が残る。未ビルドなら差分テストは skip)。
 - 固定シナリオ: `tests/diff/scenarios*/` の JSON。単発実行 `python -m tests.diff.fj_runner X.json [--trace]`。
-- ファジング: `tests/diff/scenario_gen.py` が `supported` リスト内の技・特性・道具だけで seed 固定のランダム対戦を生成。移植したものは supported に追記する (ストリーム別ファイルは `docs/PHASE3.md` 参照)。
+- ファジング: `tests/diff/scenario_gen.py` が `supported` リスト内の技・特性・道具だけで seed 固定のランダム対戦を生成。移植したものは `tests/diff/supported/<stream>.json` に追記する。**依存ハンドラ (例: かえんほうしゃ→やけど) が全部揃ってから**追記する。
 - 不一致時: `find_divergence` が最初のずれたターン・フィールド・両側の RNG 指紋 `{draws, index, crc32}` を出す。RNG が先にずれていれば消費順の問題、状態だけなら計算の問題。`--trace` で RNG 呼び出し列を比較。
 - 未移植ハンドラに到達したシナリオは xfail (`unported` が `b.unsupported` を立てる)。
 - jpoke は PYTHONHASHSEED に依存せず決定的 (確認済み)。frozenset 等を扱う生成側は sort する。
 
 ## ハンドラ移植ストリーム (Phase 3 以降)
-- 自分の todo: `.venv/Scripts/python.exe tools/port_status.py --stream H-xx` (チャンピオンズ到達可能分が先頭)。
-- 1 関数ずつ: jpoke の `handlers/*.py` を読む → 担当 Rust ファイルに同名関数 (`<名前>` または `<名前>__<EVENT>`) を追加 → `gen_core.py` 再実行で dispatch に自動登録 → jpoke `tests/` の該当テストを最小単体テストへ移植 → supported に追記して差分ファジング。
+- 自分の todo: `.venv/Scripts/python.exe tools/port_status.py --stream H-xx` (チャンピオンズ到達可能分が先頭)。`--scenario X.json` で jpoke 実行時に到達した未移植ハンドラを列挙。
+- `pub fn` は移植済み判定に使われる → ハンドラ以外に pub を付けない。テスト用ビルダは `handlers::test_util`、見本は いかく・たべのこし・アイアンテール・かえんほうしゃ。
+- 1 関数ずつ: jpoke の `handlers/*.py` を読む → 担当 Rust ファイルに同名関数 (`<名前>` または `<名前>__<EVENT>`) を追加 → `gen_core.py` 再実行で dispatch に自動登録 → jpoke `tests/` の該当テストを最小単体テストへ移植 → supported/<stream>.json に追記して差分ファジング。`docs/PORT_STATUS.md` は commit しない。
 - 共有ヘルパは `handlers/common.rs` (指揮者所有)。必要なら自ファイル内に非公開で書き、報告に「共通化候補」として挙げる。
 - 生成物 `gen_dispatch.rs` はマージ時に競合するので、指揮者がマージ後に `gen_core.py` を再実行する。
 
