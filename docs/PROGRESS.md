@@ -620,3 +620,31 @@ bash scripts/check.sh
   型・署名スケルトン (本体 `todo!`)。担当表は docs/CONTRACT4.md。
 - 差分: `FJ_FUZZ_N=300 -k "fuzz or fixed"` 1315 件一致、`scripts/check.sh` 緑。bench_playout: 1.44 µs/step、clone 605 ns / branch 752 ns (Battle 11,168 B)。
 
+
+## S4-OBS: 観測 (build_observation) の jpoke 一致確認
+
+### 実施内容
+- `engine/observe.rs` の mask 実装 (P2-D/契約時点) は jpoke `core/observation_builder.py` と一致していたため本体ロジックは変更なし。
+  差分用の状態ダンプ `Battle::obs_diff_dump` (`#[doc(hidden)]`) を追加: 性格・努力値・個体値・実数値・テラタイプ・特性/本来の特性/
+  公開フラグ・道具・技 (pp, revealed)・pre_transform_moves・選出・予約・required・last_available・observer/from_observation/snapshot・
+  seed/reseed_count・rng/decision_rng 指紋、最後に両席の `available_commands` (自席ライブ = ハンドラ付替えの検証、相手 snapshot)。
+- 単体テスト: `_mask_command` の技添字再マップ・未公開技/控えの除去・予約クリア、switch フェーズの required (後攻生存→Move)、
+  代役 `obs_stub` の配置、観測由来盤面からの観測 = 素の複製。
+- `tests/diff/test_observe.py`: 方策呼び出し (行動・瀕死交代・割り込み交代) ごとに、(a) 観測ダンプ、(b) fj `policy_commands` が方策に
+  見せた合法手 vs jpoke 観測上の自席合法手、(c) 観測の複製を両席の合法手の先頭で 1 step 進めた結果 (状態 + ログ + 再ダンプ。
+  代役・from_observation 補完・マスク後のハンドラ登録・ターン途中 step を含む) を jpoke と比較。固定シナリオ + fuzz 基本/拡張/champ、
+  slow (ext + champ 各 100 seed)。変異テスト (required 条件を壊す) で検出することを確認。
+- 差分: fuzz ext + champ 2,200 シナリオ (観測レコード約 7.8 万) 全一致。`FJ_FUZZ_N=100` で tests/diff 678 件一致、test_observe slow 込み 130 件一致。
+- decision_rng 共有は契約の `with_observation` (契約テスト済み) で充足。代役は `obs_stub` (既定 FirstLegal = jpoke `Player()`)。
+- `policy_commands` の判定拡張は不要 (上記 (b) が全一致。相手 mask が自席合法手に効くのは現行データでは trap/command 系の未公開特性・道具のみ)。
+
+### 共有ファイルの変更 (S5-PY 所有)
+- `fj-py/src/diff.rs`: `run(scenario, obs_log)` に観測フック引数を追加し、`run_observe_scenario` / `observe_record` を追加。
+- `fj-py/src/lib.rs`: `run_observe_scenario` の登録 1 行。
+
+### 発見事項 (jpoke の挙動、再現のみ)
+- jpoke 観測は既定 `copy_logs=True` (ログ履歴を引き継ぐ)、fj は空ログ。エンジンは emit 前後のログ件数差しか見ないため進行は一致
+  (継続 step の比較でも確認)。方策が観測のログ履歴を読む用途では差になる。
+- `_mask_command` は active 無しの非 selection フェーズで `OBSERVED_MOVE_INDEXES[None]` の KeyError (fj は技コマンドを全て捨てる)。実戦では到達しない。
+- `SwitchPolicy::FallbackCopy` は decision_rng を複製して引く (探索 sim = 観測由来盤面の観測は複製なので正しい)。本物の盤面の方策として
+  使うと jpoke `TreeSearchPlayer.fallback` (観測 = 共有 decision_random を進める) とずれる → 本物の盤面では External + `with_observation` を使うこと。
