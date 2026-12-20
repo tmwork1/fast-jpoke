@@ -305,7 +305,8 @@ pub fn switch_risks(b: &mut Battle, me: u8, sel: &[u8]) -> ArrayVec<(u8, f64), 6
 ### 2.5 並列化と決定性
 - **逐次 (既定, `Threads::Sequential`)**: §1.1 をそのまま。jpoke と同一の scores (ビット一致)・同一 reseed 系列・同一 nodes。
 - **並列 (`Rayon(n)`)**: トップの `evaluate_commands` のみ並列。分岐 (i,j) を `k = i*|opp| + j` に写し、
-  子 = `obs.branch_nth(base + k)` (base = 開始時の `obs.reseed_count`)、終了後 `obs.advance_reseed(|my|*|opp|)`。
+  子 = `obs.branch_nth(k)` (`branch_nth` は親の現在の `reseed_count` からの**相対**添字。base を足すと reseed_count≠0
+  の obs = 反復深化の depth 2 以降でずれる)、終了後 `obs.advance_reseed(|my|*|opp|)`。
   各 i の集約は j 昇順で逐次 fold (py_min / blend) → **結果は逐次と完全一致**。内側の深さは各タスク内で逐次。
   - 前提: `max_nodes == None` (ノード上限での打切りは走査順依存のため、並列指定時に max_nodes があればエラー)。
   - 締切: 全タスクが `ctl.abort` を見て停止、その深さは破棄 → 完走した深さの結果は逐次と同一。どの深さまで届くかは時間依存 (jpoke も同様)。
@@ -526,7 +527,7 @@ bot 側に薄いバックエンド切替モジュールを置く。
 1. F1〜F3 は移行時点ではそのまま再現 (A/B 一致を優先)。bot 側の改善候補として最終報告に挙げる。
 2. 2ms/戦 = 1 スレッド・release の中央値。
 3. fj-core 契約変更 (ExternalPolicy &mut, try_step, branch_nth, 置換ヘルパ) は Phase 4 冒頭の契約エージェントが担当。observe.rs は Phase 3 統合で実装済みのものを前提にする。
-4. bot リポジトリの作業ツリー (未コミット変更あり) には触れない。`git worktree add` で別ブランチ `fast-jpoke-backend` を作り、そこで切替モジュールを実装・commit。マージはユーザー判断。
+4. (2026-12-21 改訂) bot を含む他リポジトリは一切変更しない。S5-BOT の切替モジュール (`engine_fj.py` 相当) と A/B スクリプトは fast-jpoke 側 (`python/fast_jpoke/integrations/poke_champ_bot/`, `scripts/ab_engine.py`) に置き、bot を読み取り専用で import して検証する。bot への組み込みはユーザーが行う (手順を docs に記載)。
 5. rayon 等 crates.io からの取得は可。
 6. bot 方策のネイティブ再実装 (fj-search) は fast-jpoke 側に置く。bot の該当コード行を doc コメントで参照し、A/B テストで乖離を検知する。
 7. get_mega_forms の loose オプションは可。
