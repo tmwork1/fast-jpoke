@@ -3,7 +3,7 @@
 - `mega_base_of(name)`: bot `team_preview.mega_base_of` (team_preview.py:83-103) と同じ規則。
 - `mega_forms(name, mega_index)`: bot `team_preview.mega_forms` (:125-136)。bot はスプライト一覧から作る
   `{メガ形態のスプライト名: ベース}` (`_mega_index`) で絞るので、それを引数で受ける (`build_mega_index(stems)` で作れる)。
-  `mega_index=None` なら絞らず、括弧なし名は `get_mega_forms(loose=True)` で補う。
+  `mega_index=None` なら絞らない (括弧なし名は `get_mega_forms` 自体が解決する。jpoke 2026-12-21 以降)。
 - `MEGA_STONES`: jpoke `jpoke.data.megaevol.MEGA_STONES` と同じ `{ストーン: {ベース: メガ}}` の読み取り Mapping (初回アクセスで構築)。
 - `mega_name` / `can_mega` / `is_mega`: bot `decision._mega_name` (:250-251) / `can_mega` (:614-616) / `_is_mega` (:688-689)。
 """
@@ -101,7 +101,7 @@ def mega_forms(name: str, mega_index: Mapping[str, str] | None = None) -> list[s
     forms = fj.get_mega_forms(name)
     if not forms:
         if mega_index is None:
-            forms = fj.get_mega_forms(name, loose=True)
+            forms = {}
         else:
             base = strip_form(name)
             forms = {}

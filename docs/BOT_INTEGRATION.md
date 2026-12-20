@@ -188,14 +188,13 @@ PYTHONPATH=$(pwd)/python ../poke-champ-bot/.venv/Scripts/python.exe scripts/ab_e
   `IndexError` (`resolve_move_at`) を確認。例外は `choose_action` から出て agent の `_think` が軽量判断に落とす (jpoke と同じ)。
   `except IndexError` でも `except fast_jpoke.EngineError` でも捕まる。Rust の panic メッセージは stderr に出さない
   (fj-py の panic フック。調査時は `FAST_JPOKE_PANIC_TRACE=1`)。`interrupt="fallback"` (F1 の修正) では入れ子探索が無く、該当 23 局面とも正常終了する。
-- **控えのなげつける**: `fj.Battle.calc_damages` で攻撃側が控えのとき、jpoke は持ち物なしのなげつけるで `[0]` を返すが
-  fast_jpoke は ValueError (他の技は jpoke も ValueError)。bot の `_switch_risks` は攻撃側 = 相手の場の個体なので影響しない。
+- **控えの攻撃側**: `fj.Battle.calc_damages` は攻撃側が場に居なければ技・持ち物によらず ValueError (jpoke 2026-12-21 以降と同じ契約・文言)。
 - **sim_eval**:
   - `FastSimulator.unevaluable` は `fj.check_team` も見る: fast_jpoke に未移植の効果を持つチームは評価不能になる (jpoke では評価できる)。
   - 対戦中に未移植の効果に到達した戦 (`status="unsupported"`) と内部エラー (`panic`) は `SimError` (jpoke は最後まで対戦する)。
     内訳は `FastSimulator.status_counts` / `stats()`。
   - seed は `0 <= seed < 2**32` (jpoke は任意の整数)。`block_plan` の `seed * 1_000_003 + j` は seed < 4294 なら収まる。範囲外は ValueError。
   - bot-full / bot-shadow 方策は非対応 (bot 本体の decision を Python で呼ぶ方策なので JpokeSimulator を使う)。
-- `mega_forms("シャリタツ")` は bot の現挙動どおり `[]` (index の base がスプライト粒度の「シャリタツ」で `get_mega_forms` が空)。
-  `fast_jpoke.get_mega_forms(name, loose=True)` を使うと全フォルムのメガを返せる (bot 側で採用するかは任意)。
+- `get_mega_forms("シャリタツ")` は jpoke (2026-12-21 以降) と同じく接尾辞なし名でも `{シャリタツナイト: メガシャリタツ}` を返す
+  (完全一致優先、同じストーンは先に現れるフォルム)。`loose=` は互換のため受けるだけ。
 - Python 3.12 以上に上げる場合: `sum` の補償加算で blend の最終ビットが変わり得る (F5)。A/B の比較は `abs <= 1e-12` に緩める。

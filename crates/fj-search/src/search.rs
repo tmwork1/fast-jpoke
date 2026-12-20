@@ -836,10 +836,10 @@ mod tests {
         }
     }
 
-    /// Nested の入れ子探索の中で起きる不正コマンドが外側の evaluate_commands まで Abort::Invalid で抜ける。
-    /// 局面と期待値は jpoke 参照 `tests/search/test_nested_invalid_ref.py` (jpoke: `Invalid command type for op: SWITCH_1.`)。
-    /// 自分の とんぼがえり の交代フェーズ観測 (相手 required=Move) → 探索 sim で交代先 (HP 1) が倒れ →
-    /// 入れ子 obs2 の相手候補 (from_observation 補完の SWITCH) が required=Move と不一致。
+    /// 入れ子探索の再開 step (jpoke `_filter_resume_commands`, 2026-12-21)。局面と期待値は jpoke 参照
+    /// `tests/search/test_nested_invalid_ref.py`。自分の とんぼがえり の交代フェーズ観測 (相手 required=Move) →
+    /// 探索 sim で交代先 (HP 1) が倒れ → 入れ子 obs2 の相手候補 (from_observation 補完の SWITCH) は、以前は
+    /// required=Move と不一致の InvalidCommand だったが、再開 step では保留中でない席の交代は捨てられる。
     #[test]
     fn nested_inner_invalid_command() {
         use fj_core::fj_data::Ability;
@@ -899,15 +899,16 @@ mod tests {
             b.step_auto();
             let r = out.lock().unwrap().take().expect("交代要求が来ない");
             match im {
+                // jpoke と同じ値 (bit 一致)
                 InterruptMode::Nested => assert_eq!(
-                    r,
-                    Err(Abort::Invalid(InvalidCommand {
-                        seat: 1,
-                        cmd: Command::Switch(1)
-                    })),
+                    bits(&r.unwrap()),
+                    vec![
+                        (Command::Switch(1), (-1.7617021276595743f64).to_bits()),
+                        (Command::Switch(2), (-1.7568665377176014f64).to_bits()),
+                    ],
                     "{th:?}"
                 ),
-                // Fallback では入れ子探索をしないので不正コマンドは起きない
+                // Fallback では入れ子探索をしない
                 InterruptMode::Fallback => assert!(r.is_ok(), "{r:?}"),
             }
         }

@@ -61,8 +61,8 @@ def test_mega_forms_with_index():
     idx = mega.build_mega_index(["メガルカリオ", "メガルカリオZ", "ルカリオ", "メガシャリタツ"])
     assert idx == {"メガルカリオ": "ルカリオ", "メガルカリオZ": "ルカリオ", "メガシャリタツ": "シャリタツ"}
     assert mega.mega_forms("ルカリオ", idx) == ["メガルカリオ", "メガルカリオZ"]
-    # bot と同じ: index の base がスプライト粒度 (シャリタツ) なので get_mega_forms が空 → [] (bot の現挙動)
-    assert mega.mega_forms("シャリタツ", idx) == []
+    # jpoke 2026-12-21 以降 get_mega_forms が接尾辞なし名でも引けるので、スプライト粒度の index でも見つかる
+    assert mega.mega_forms("シャリタツ", idx) == ["メガシャリタツ"]
     assert mega.mega_forms("ピカチュウ", idx) == []
     assert "メガシャリタツ" in mega.mega_forms("シャリタツ")               # index なし → loose
 

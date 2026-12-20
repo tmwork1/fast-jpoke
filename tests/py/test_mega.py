@@ -28,7 +28,7 @@ def test_get_mega_base_all_species():
 
 
 def test_get_mega_forms_all_species():
-    for name in ALL + ["ないポケモン", ""]:
+    for name in ALL + ["ないポケモン", "", "シャリタツ", "ニャオニクス"]:
         got = n.get_mega_forms(name)
         assert list(got.items()) == list(get_mega_forms(name).items()), name
     a = n.get_mega_forms("リザードン")
@@ -41,20 +41,7 @@ def _strip(s: str) -> str:
 
 
 def test_get_mega_forms_loose():
-    groups: dict[str, list[str]] = {}
-    for s in ALL:
-        groups.setdefault(_strip(s), []).append(s)
-    for name, members in groups.items():
-        strict = get_mega_forms(name)
-        loose = n.get_mega_forms(name, loose=True)
-        if strict:
-            assert loose == strict, name
-            continue
-        exp: dict = {}
-        for s in members:
-            exp.update(get_mega_forms(s))
-        assert loose == exp, name
-    # 括弧付きの名前は loose でも厳密
-    for s in ALL:
-        if "(" in s:
-            assert n.get_mega_forms(s, loose=True) == get_mega_forms(s), s
+    # 接尾辞なし名も jpoke が解決する (2026-12-21)。loose は互換のため受けるだけで結果は同じ
+    for name in sorted({_strip(s) for s in ALL}) + ALL:
+        assert list(n.get_mega_forms(name, loose=True).items()) == list(get_mega_forms(name).items()), name
+    assert n.get_mega_forms("シャリタツ") == {"シャリタツナイト": "メガシャリタツ"}

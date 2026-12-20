@@ -39,17 +39,20 @@ def py_get_mega_base(mega_name: str) -> tuple[str, str] | None:
 
 
 def py_get_mega_forms(name: str, *, loose: bool = False) -> dict[str, str]:
-    """種族名 → {メガストーン名: メガ形態名} (新しい dict)。
-
-    loose=True: 括弧なし名 (例 "シャリタツ") で未登録なら、`strip_form(base) == name` となる
-    全フォルムの和 (指揮者決定 7)。
+    """種族名 → {メガストーン名: メガ形態名} (新しい dict)。jpoke `get_mega_forms` と同じ規則:
+    完全一致を優先し、無ければフォルム違い種族を接尾辞なしの名前 (例 "シャリタツ") で解決する
+    (同じストーンで複数フォルムが該当すれば先に現れる側)。``loose`` は互換のため受けるだけ。
     """
+    del loose
     forms_of = _indexes()[1]
-    out = dict(forms_of.get(name, {}))
-    if not out and loose and strip_form(name) == name:
-        for base, forms in forms_of.items():
-            if strip_form(base) == name:
-                out.update(forms)
+    forms = forms_of.get(name)
+    if forms:
+        return dict(forms)
+    out: dict[str, str] = {}
+    for base, fs in forms_of.items():
+        if "(" in base and base.split("(", 1)[0] == name:
+            for stone, mega in fs.items():
+                out.setdefault(stone, mega)
     return out
 
 

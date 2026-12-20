@@ -60,5 +60,5 @@ def get_mega_base(mega_name: str) -> tuple[str, str] | None:
 
 
 def get_mega_forms(name: str, *, loose: bool = False) -> dict[str, str]:
-    """jpoke `get_mega_forms` と同値 (`loose=True` は括弧なし名でフォルムの和)。"""
+    """jpoke `get_mega_forms` と同値 (接尾辞なし名 "シャリタツ" でも引ける)。``loose`` は互換のため受けるだけ。"""
     return _native_fn("get_mega_forms", _native)(name, loose=loose)
