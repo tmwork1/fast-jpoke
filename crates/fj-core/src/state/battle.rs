@@ -161,6 +161,8 @@ pub struct Battle {
     pub switching_out: Option<MonRef>,
     /// `SpeedCalculator._computing_speed` (再入ガード, bit = `MonRef::bit`)。
     pub computing_speed: u16,
+    /// `ItemManager.suppress_berry_consumed_event` (`core/item_manager.py:24`, はんすう用。既定 false)。
+    pub suppress_berry_consumed: bool,
     // --- 観測
     pub observer: Option<u8>,
     pub from_observation: bool,

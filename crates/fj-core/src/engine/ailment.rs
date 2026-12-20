@@ -1,33 +1,159 @@
 //! 状態異常 (DESIGN §3.6, `core/ailment_manager.py`, `core/battle.py:1519-1551`)。所有: P2-E。
+//!
+//! jpoke の `Ailment.is_active` は `name != ""` (無効化中は偽) なので `AilmentState::name()` で判定する。
 
-use fj_data::Ailment;
+use fj_data::{Ability, Ailment, Type};
 
 use super::AilmentOpts;
-use crate::state::{Battle, MonRef};
+use crate::event::{ev, EffectRef, EventCtx};
+use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
+use crate::state::{AilmentState, Battle, MonRef, Subject};
 
 impl Battle {
     /// `AilmentManager.apply` (`core/ailment_manager.py:51-144`)。
     /// [R] ねむり (count=None) は**付与可否判定より前に** `random()<1/3 ? 2 : 3`。
     pub fn apply_ailment(&mut self, target: MonRef, a: Ailment, opts: AilmentOpts) -> bool {
-        todo!("P2-E: core/ailment_manager.py:51 ({target:?} {a:?} {opts:?})")
+        if self.mon(target).fainted() {
+            return false;
+        }
+        let mut count = opts.count;
+        if a == Ailment::Sleep && count.is_none() {
+            count = Some(if self.rng().random() < 1.0 / 3.0 {
+                2
+            } else {
+                3
+            });
+        }
+        let cur = &self.mon(target).ailment;
+        let cur_active = cur.name() != Ailment::None;
+        if cur_active && !opts.overwrite {
+            return false;
+        }
+        if cur_active && cur.id.data().uncurable {
+            return false;
+        }
+        if a == cur.name() {
+            return false;
+        }
+        let source = opts.source;
+        let source_name = source.map(|s| self.mon(s).name());
+        if !self.can_apply_ailment_by_type(target, a, &opts) {
+            self.log(
+                LogSrc::Mon(target),
+                LogCode::AilmentPrevented,
+                Payload::Ailment {
+                    ailment: a,
+                    source: source_name,
+                    reason: ReasonStr::Static("タイプ無効"),
+                },
+            );
+            return false;
+        }
+
+        let mut ctx = EventCtx {
+            source,
+            target: Some(target),
+            ..Default::default()
+        };
+        let resolved = self.emit::<ev::OnBeforeApplyAilment>(&mut ctx, a);
+        if resolved == Ailment::None {
+            return false;
+        }
+
+        let cur = &self.mon(target).ailment;
+        let (cur_name, cur_id) = (cur.name(), cur.id);
+        if cur_name != Ailment::None {
+            self.log(
+                LogSrc::Mon(target),
+                LogCode::AilmentRemoved,
+                Payload::Ailment {
+                    ailment: cur_name,
+                    source: None,
+                    reason: ReasonStr::Empty,
+                },
+            );
+        }
+        self.unregister_effect(EffectRef::Ailment(cur_id), Subject::Mon(target));
+
+        self.log(
+            LogSrc::Mon(target),
+            LogCode::AilmentApplied,
+            Payload::Ailment {
+                ailment: resolved,
+                source: source_name,
+                reason: ReasonStr::Empty,
+            },
+        );
+        let st = AilmentState::new(resolved, count);
+        let enabled = st.disabled.is_empty();
+        self.mon_mut(target).ailment = st;
+        self.register_effect(EffectRef::Ailment(resolved), enabled, Subject::Mon(target));
+
+        self.emit::<ev::OnApplyAilment>(&mut ctx, resolved);
+        true
     }
+
     /// `_can_apply_by_type` (`:146-165`)。ふしょく例外。
+    /// 付与元は `opts.allow_type_immunity_bypass` が偽なら無視する (`apply` の `type_immunity_source`)。
     pub fn can_apply_ailment_by_type(
         &mut self,
         target: MonRef,
         a: Ailment,
         opts: &AilmentOpts,
     ) -> bool {
-        todo!("P2-E: core/ailment_manager.py:146 ({target:?} {a:?} {opts:?})")
+        let source = opts.source.filter(|_| opts.allow_type_immunity_bypass);
+        let t = self.mon(target);
+        match a {
+            Ailment::Poison | Ailment::Toxic => {
+                if let Some(s) = source {
+                    if self.mon(s).ability.name() == Ability::Corrosion {
+                        return true;
+                    }
+                }
+                !(t.has_type(Type::Poison) || t.has_type(Type::Steel))
+            }
+            Ailment::Burn => !t.has_type(Type::Fire),
+            Ailment::Paralysis => !t.has_type(Type::Electric),
+            Ailment::Freeze => !t.has_type(Type::Ice),
+            _ => true,
+        }
     }
+
     /// `remove` (`:167-190`)。
     pub fn remove_ailment(&mut self, target: MonRef) -> bool {
-        todo!("P2-E: core/ailment_manager.py:167 ({target:?})")
+        let cur = &self.mon(target).ailment;
+        let (name, id) = (cur.name(), cur.id);
+        if name == Ailment::None {
+            return false;
+        }
+        if id.data().uncurable {
+            return false;
+        }
+        self.log(
+            LogSrc::Mon(target),
+            LogCode::AilmentRemoved,
+            Payload::Ailment {
+                ailment: name,
+                source: None,
+                reason: ReasonStr::Empty,
+            },
+        );
+        self.unregister_effect(EffectRef::Ailment(id), Subject::Mon(target));
+        self.mon_mut(target).ailment = AilmentState::new(Ailment::None, None);
+        true
     }
+
     /// `tick` (`:192-`)。
     pub fn tick_ailment(&mut self, target: MonRef) {
-        todo!("P2-E: core/ailment_manager.py:192 ({target:?})")
+        if self.mon(target).ailment.name() == Ailment::None {
+            return;
+        }
+        self.mon_mut(target).ailment.tick();
+        if self.mon(target).ailment.count == Some(0) {
+            self.remove_ailment(target);
+        }
     }
+
     /// `Battle.set_ailment(target, name, count, source, overwrite=True)` (`core/battle.py:1519`)。
     pub fn set_ailment(
         &mut self,
@@ -37,6 +163,15 @@ impl Battle {
         source: Option<MonRef>,
         overwrite: bool,
     ) -> bool {
-        todo!("P2-E: core/battle.py:1519 ({target:?} {a:?} {count:?} {source:?} {overwrite})")
+        self.apply_ailment(
+            target,
+            a,
+            AilmentOpts {
+                count,
+                source,
+                overwrite,
+                allow_type_immunity_bypass: true,
+            },
+        )
     }
 }
