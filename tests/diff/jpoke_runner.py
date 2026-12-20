@@ -1,22 +1,8 @@
 """差分テスト用: jpoke (オラクル) 側の対戦実行と正規化状態ダンプ。
 
-jpoke 本体は変更せず、公開 API (`Battle.start/step`, `Player`) だけで動かす。
-fast_jpoke 側の同等ランナーは後続フェーズで追加し、両者の出力を
-`tests.diff.normalize.first_divergence` で比較する。
-
-シナリオ (JSON 化可能な dict):
-    {
-      "seed": 1,
-      "teams": [[MonSpec, ...], [MonSpec, ...]],
-      "commands": [["MOVE_0", ...], ["MOVE_0", ...]],   # 席ごとの決定列
-      "max_turns": 20,          # 省略可
-      "battle_kwargs": {...},   # 省略可 (Battle の追加引数)
-    }
-MonSpec: {"name", "ability"?, "item"?, "moves"?, "nature"?, "level"?,
-          "gender"?, "tera_type"?, "evs"?, "ivs"?}
-
-コマンド列は「その席が方策を問われた順」に消費される (行動選択・瀕死交代・
-とんぼがえり等の割り込み交代のすべて)。列が尽きたら合法手の先頭を選ぶ。
+jpoke 本体は変更せず、公開 API (`Battle.start/step`, `Player`) と `battle.random` の
+差し替え (`jpoke_hooks.RecordingRandom`) だけで動かす。シナリオ形式は `scenario.py`。
+fast_jpoke 側は `fj_runner.run_fast_jpoke`、比較は `normalize.find_divergence`。
 """
 from __future__ import annotations
 
@@ -25,7 +11,9 @@ from typing import Any
 
 from jpoke import Battle, Command, Player, Pokemon
 
+from .jpoke_hooks import install_recording_random, rng_fingerprint
 from .normalize import Snapshot, snapshot_from_jpoke
+from .scenario import normalize_scenario
 
 
 class ScriptedPlayer(Player):
@@ -72,26 +60,44 @@ def build_pokemon(spec: dict[str, Any]) -> Pokemon:
     return mon
 
 
-def build_battle(scenario: dict[str, Any], strict: bool = True) -> Battle:
+def build_battle(scenario: dict[str, Any], strict: bool | None = None) -> Battle:
+    scenario = normalize_scenario(scenario)
+    if strict is None:
+        strict = scenario["strict"]
     players = []
     for i, (team, script) in enumerate(zip(scenario["teams"], scenario["commands"])):
         ply = ScriptedPlayer(f"P{i}", script, strict=strict)
         for spec in team:
             ply.team.append(build_pokemon(spec))
         players.append(ply)
-    return Battle(*players, seed=scenario["seed"], **scenario.get("battle_kwargs", {}))
+    return Battle(*players, seed=scenario["seed"], **scenario["options"])
 
 
-def run_jpoke(scenario: dict[str, Any], strict: bool = True) -> list[Snapshot]:
-    """シナリオを jpoke で実行し、開始直後 (turn 0) と各 step 後の正規化状態を返す。"""
+def run_jpoke(scenario: dict[str, Any], strict: bool | None = None,
+              rng_trace: list | None = None) -> list[Snapshot]:
+    """シナリオを jpoke で実行し、開始直後 (turn 0) と各 step 後の正規化状態を返す。
+
+    各スナップショットに `battle.random` の指紋 ("rng") を付ける。`rng_trace` にリストを渡すと
+    RNG 呼び出しトレース `(snap添字, method, args, result, draws_before)` を追記する。
+    """
+    scenario = normalize_scenario(scenario)
     battle = build_battle(scenario, strict=strict)
+    rr = install_recording_random(battle, trace=rng_trace is not None)
+
+    def flush_trace(i: int) -> None:
+        if rng_trace is not None:
+            rng_trace.extend((i, *t) for t in rr.trace)
+            rr.trace.clear()
+
     battle.start()
-    snaps = [snapshot_from_jpoke(battle, 0)]
+    flush_trace(0)
+    snaps = [snapshot_from_jpoke(battle, 0, rng_fingerprint(rr))]
     seen = len(battle.event_logger.logs)
-    max_turns = scenario.get("max_turns", 50)
+    max_turns = scenario["max_turns"]
     while battle.can_continue(max_turns):
         battle.step()
-        snaps.append(snapshot_from_jpoke(battle, seen))
+        flush_trace(len(snaps))
+        snaps.append(snapshot_from_jpoke(battle, seen, rng_fingerprint(rr)))
         seen = len(battle.event_logger.logs)
     return snaps
 

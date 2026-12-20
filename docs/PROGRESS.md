@@ -168,3 +168,33 @@ bash scripts/check.sh
 - 本体は `emit_core` (dispatch/build_ctx/speed を引数化) に集約 — 単体テストは合成ハンドラと stats.spe を差し込む (`event/emit_tests.rs`, 10 件)。
 - gen_core.py: `has_handlers` 表、`gen_dispatch::PORTED`/`is_ported` (移植済み HandlerKey ビット集合) → `Battle::check_supported` (チーム全員の特性・道具・技)。
 - 未実施: `probe_value_types.py` (任意) は未着手。
+## Phase 2 P2-F: ログ・差分テストハーネス
+
+### 実施内容
+- `log/mod.rs`: `LogCode::name`、`Battle::{log, set_logging, event_logs}` (`LogSink::record` 経由。seq/last_code は常時更新、
+  全文は `entries=Some` のときのみで pokemon 名の解決も有効時のみ)、`EventLog::{to_json, to_j, diff_line}`。
+  `event_logs(None)` は契約 doc どおり全件 (jpoke の None=現ターンとは異なる)。cargo feature `event-log` は未導入 (Cargo.toml は契約外)。
+- `log/payload.rs`: `Payload::to_j` (= `asdict`、dataclass のフィールド順)、`ReasonStr::as_str`、`hp_reason_str`/`stat_reason_str`。
+- `log/json.rs` (新規): 依存なし JSON (出力は Python `json.dumps(ensure_ascii=False[, sort_keys])` と同一文字列、シナリオ用パーサ)。
+- `log/dump.rs` (新規): `Battle::diff_snapshot` (normalize.py と同じ Snapshot)、`RngTracker`/`RngFingerprint`
+  (`{draws, index, crc32}`; draws は影 RNG を 1 語ずつ進めて一致まで数える → `rng.rs` に計数器不要)、`crc32`。
+- `crates/fj-py/src/diff.rs` (新規) + lib.rs に登録: `fast_jpoke._native.run_diff_scenario(json) -> json`。
+  方策は `SwitchPolicy::External` で席ごとの決定列を共有カーソルから「問われた順」に消費 (行動選択と同じ列)。合法手判定は Battle の複製上で行う。
+- tests/diff: `jpoke_hooks.py` (`RecordingRandom` を `battle.random` に差し替えて語数・呼び出しトレース記録)、
+  `scenario.py` (形式・検証・読み込み、`battle_kwargs` は `options` の旧名)、`scenarios/*.json` (固定シナリオ)、
+  `normalize.py` (MonState に `moves`=[[base_name, pp]]、Snapshot 末尾に `rng`、`find_divergence` → ターン・パス・両側 RNG 指紋・RNG 初出 snap)、
+  `fj_runner.py` (`run_fast_jpoke` / `compare` / CLI `python -m tests.diff.fj_runner X.json [--trace]`)、
+  `scenario_gen.py` (seed 固定ランダムシナリオ、`supported.json` の技・特性・道具のみ使用)、
+  `test_harness.py`、`test_diff_fast_jpoke.py` (fast_jpoke 未ビルドで skip、`todo!` パニックは xfail、slow で 200 件ファジング)、`test_determinism.py` (slow)。
+- `supported.json`: 初期値はハンドラ宣言の無い実在技 69 件・特性/道具なし・全種族。**ハンドラを移植したら追記**。
+
+### 決定性の確認
+- jpoke は seed 固定なら PYTHONHASHSEED に依らず決定的: RandomPlayer によるランダム 30 対戦 (全種族・全道具・ランダム特性/技) を
+  PYTHONHASHSEED=0/1/12345 で別プロセス実行し、全ログ + 最終 RNG 状態のハッシュが一致。`test_determinism.py` (slow) でも固定+ファジングシナリオで確認。
+- ただし jpoke の `Pokemon.learnset` 等は frozenset (反復順がハッシュ依存)。シナリオ生成側では必ず sorted する。
+
+### 注意点
+- fj-py の拡張をワークツリーで試すときは共有 `.venv` に `maturin develop` せず、`cargo build -p fj-py --features pyo3/extension-module`
+  → `target/debug/_native.dll` を `python/fast_jpoke/_native.pyd` にコピーし `PYTHONPATH=<worktree>/python` で pytest。
+- Rust 側 Snapshot の実出力は P2-A/D 未実装のため未検証 (現状は全て xfail)。統合後に `test_diff_fast_jpoke.py` を回して形式差を潰すこと。
+- jpoke の `ailment.count` / `volatile.count` は None になりうるので Rust 側も `Option` をそのまま null で出す。

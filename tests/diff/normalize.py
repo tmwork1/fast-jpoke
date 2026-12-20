@@ -1,6 +1,6 @@
 """差分テスト用の正規化状態と比較ヘルパー。
 
-Snapshot (JSON 化可能な dict):
+Snapshot (JSON 化可能な dict, キー順も固定):
     {
       "turn": int,
       "winner": int | None,
@@ -8,17 +8,22 @@ Snapshot (JSON 化可能な dict):
       "field": {"weather": [name, count] | None, "terrain": [name, count] | None,
                 "global": {name: count}},
       "logs": [str, ...],     # 前回スナップショット以降に追加されたイベントログ
+      "rng": {"draws": int, "index": int, "crc32": int},   # battle.random の指紋 (省略可)
     }
 SideState: {"active": int | None, "fields": {name: count}, "team": [MonState, ...]}
 MonState: {"species", "hp", "max_hp", "ailment": [name, count] | None,
            "ranks": {stat: n} (0 は省略), "volatiles": {name: count},
-           "ability", "item", "tera": bool}
+           "ability", "item", "tera": bool, "moves": [[name, pp], ...]}
+ログ行: `idx|LogCode名|pokemon|payload` (payload は `json.dumps(asdict, ensure_ascii=False, sort_keys=True)`)。
 
-fast_jpoke 側も同じ形を出力し、`first_divergence` で比較する。
+fast_jpoke 側は `fj_core::Battle::diff_snapshot` (crates/fj-core/src/log/dump.rs) が同じ形を出力する。
+比較は `find_divergence` / `first_divergence`。"rng" は各スナップショットの末尾キーなので、
+同じスナップショット内では状態・ログの不一致が先に報告される。
 """
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any
 
 Snapshot = dict[str, Any]
@@ -44,6 +49,7 @@ def _mon_state(mon) -> dict[str, Any]:
         "ability": mon.ability.name,
         "item": mon.item.name,
         "tera": mon.is_terastallized,
+        "moves": [[mv.base_name, mv.pp] for mv in mon.moves],
     }
 
 
@@ -55,7 +61,7 @@ def _exclusive(field) -> list[Any] | None:
     return [field.name, field.count] if field.is_active else None
 
 
-def snapshot_from_jpoke(battle, log_start: int = 0) -> Snapshot:
+def snapshot_from_jpoke(battle, log_start: int = 0, rng: dict[str, int] | None = None) -> Snapshot:
     """jpoke の Battle から正規化状態を作る。`log_start` 以降のイベントログを含める。"""
     sides = []
     for i, state in enumerate(battle.states):
@@ -64,7 +70,7 @@ def snapshot_from_jpoke(battle, log_start: int = 0) -> Snapshot:
             "fields": _active_fields(battle.side_managers[i]),
             "team": [_mon_state(m) for m in state.team],
         })
-    return {
+    snap = {
         "turn": battle.turn,
         "winner": battle.winner_index,
         "sides": sides,
@@ -75,6 +81,9 @@ def snapshot_from_jpoke(battle, log_start: int = 0) -> Snapshot:
         },
         "logs": [_log_str(log) for log in battle.event_logger.logs[log_start:]],
     }
+    if rng is not None:
+        snap["rng"] = rng
+    return snap
 
 
 def _diff(a: Any, b: Any, path: str) -> str | None:
@@ -100,15 +109,59 @@ def _diff(a: Any, b: Any, path: str) -> str | None:
     return None
 
 
-def first_divergence(a: list[Snapshot], b: list[Snapshot]) -> str | None:
-    """2 つのスナップショット列の最初の不一致を報告する。一致なら None。
+def _fp(snap: Snapshot | None) -> str:
+    r = (snap or {}).get("rng")
+    if not r:
+        return "-"
+    return f"(draws={r['draws']}, index={r['index']}, crc32={r['crc32']:08x})"
 
-    返り値の例: "snap[3] turn=3: .sides[1].team[0].hp (a=120, b=118)"
-    """
+
+@dataclass
+class Divergence:
+    """最初の不一致。`snap` は列の添字 (0 = start 直後)。"""
+    snap: int
+    turn: Any
+    detail: str               # ".sides[1].team[0].hp (a=120, b=118)" / 長さ不一致の説明
+    rng_a: str                # そのスナップショットの RNG 指紋
+    rng_b: str
+    first_rng_snap: int | None  # RNG 指紋が最初に食い違ったスナップショット (無ければ None)
+
+    def __str__(self) -> str:
+        s = f"snap[{self.snap}] turn={self.turn}: {self.detail} | rng a={self.rng_a} b={self.rng_b}"
+        if self.first_rng_snap is not None:
+            s += f" | RNG は snap[{self.first_rng_snap}] で最初にずれた"
+        return s
+
+
+def _first_rng_divergence(a: list[Snapshot], b: list[Snapshot]) -> int | None:
+    for i, (x, y) in enumerate(zip(a, b)):
+        if "rng" in x and "rng" in y and x["rng"] != y["rng"]:
+            return i
+    return None
+
+
+def find_divergence(a: list[Snapshot], b: list[Snapshot]) -> Divergence | None:
+    """2 つのスナップショット列の最初の不一致 (ターン・フィールド・RNG 指紋)。一致なら None。"""
+    rng_snap = _first_rng_divergence(a, b)
     for i, (x, y) in enumerate(zip(a, b)):
         d = _diff(x, y, "")
         if d:
-            return f"snap[{i}] turn={x.get('turn')}: {d}"
+            return Divergence(i, x.get("turn"), d, _fp(x), _fp(y), rng_snap)
     if len(a) != len(b):
-        return f"スナップショット数が異なる: a={len(a)}, b={len(b)}"
+        i = min(len(a), len(b))
+        last = i - 1
+        return Divergence(
+            i, (a[last] if last >= 0 else {}).get("turn"),
+            f"スナップショット数が異なる: a={len(a)}, b={len(b)}",
+            _fp(a[last] if last >= 0 else None), _fp(b[last] if last >= 0 else None), rng_snap,
+        )
     return None
+
+
+def first_divergence(a: list[Snapshot], b: list[Snapshot]) -> str | None:
+    """`find_divergence` の文字列版。
+
+    例: "snap[3] turn=3: .sides[1].team[0].hp (a=120, b=118) | rng a=(draws=14, ...) b=(...)"
+    """
+    d = find_divergence(a, b)
+    return None if d is None else str(d)
