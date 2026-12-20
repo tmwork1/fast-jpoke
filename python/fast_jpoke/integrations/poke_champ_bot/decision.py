@@ -1,0 +1,276 @@
+"""bot `decision.py` の探索 (`_probe`) を fast_jpoke で行う差し替え。
+
+`probe(state, own_team, builds, *, lead, max_depth, time_limit, growth, risks_out)` は bot `decision._probe`
+(decision.py:364-408、bot d5589d2 / 119e8b3 で同一) と同じ引数・戻り値 (`{Command: score}`、挿入順 = 合法手順)。
+前処理 (想定選出・kwargs・同期値) は bot と同じ規則を fast_jpoke のデータで行い、探索は `fj.Battle.probe`
+(反復深化・入れ子の割り込み交代 = Nested・相手の応手の集約・葉の補正) に任せる。
+
+TUNABLE (SWITCH_OHKO_PENALTY 以外の探索系: DEFAULT_GROWTH, OPP_WORST_WEIGHT, WIN_VALUE, ACTION_MAX_DEPTH, EVAL_*)
+は呼び出しごとに bot の `decision` モジュールの現在値を読む (config/algorithm.json・`apply_params` が効く)。
+bot が import できない環境では bot の既定値を使う。
+
+`choose_action` / `choose_switch` は bot の同名関数 (:468-518) を `probe` で動かす版。後処理
+(`penalize_risky_switches` / `_best` / `_move_values` / `_to_action` / `Action`) は bot のものをそのまま呼ぶ (bot が必要)。
+"""
+from __future__ import annotations
+
+import itertools
+import math
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+import fast_jpoke as fj
+from fast_jpoke.integrations.poke_champ_bot._bot import bot_module, try_bot_module
+from fast_jpoke.integrations.poke_champ_bot.mega import mega_name
+
+__all__ = ["N_SELECTED", "DEFAULTS", "tunables", "search_config", "build_battle", "probe", "probe_result",
+           "choose_action", "choose_switch"]
+
+N_SELECTED = 3
+_MAX_MOVES = 4
+_FALLBACK_MOVE = "たいあたり"
+
+# bot decision.py の TUNABLE のうち探索・後処理が使うものの既定値 (bot が import できないとき用)
+DEFAULTS: dict[str, float] = {
+    "SWITCH_OHKO_PENALTY": 3.0, "MEGA_BONUS": 0.15, "DEFAULT_GROWTH": 100.0, "OPP_WORST_WEIGHT": 1.0,
+    "WIN_VALUE": 100.0, "ACTION_MAX_DEPTH": 2, "EVAL_BOOST_W": 0.0, "EVAL_STATUS_W": 0.0,
+}
+
+
+def tunables() -> dict[str, float]:
+    """bot `decision` の現在値 (無ければ DEFAULTS)。"""
+    dec = try_bot_module("decision")
+    if dec is None:
+        return dict(DEFAULTS)
+    return {k: getattr(dec, k, v) for k, v in DEFAULTS.items()}
+
+
+def _command_cls():
+    """scores のキーの型: bot が import できれば bot が使う jpoke `Command` (dict を bot の後処理へそのまま渡せる)、
+    無ければ `fast_jpoke.compat.Command` (名前・値は同じ)。"""
+    dec = try_bot_module("decision")
+    if dec is not None and hasattr(dec, "Command"):
+        return dec.Command
+    from fast_jpoke.compat import Command
+    return Command
+
+
+def search_config(*, max_depth: int, time_limit: float | None, growth: float | None,
+                  params: Mapping[str, float] | None = None, threads: int | None = None,
+                  interrupt: str = "nested") -> Any:
+    """bot `_ProbePlayer` (decision.py:125-202) の設定に相当する `fj.SearchConfig`。
+    time_limit が None / inf なら締切なし (深さ固定の A/B 用)。"""
+    p = tunables() if params is None else {**DEFAULTS, **params}
+    tl = None if time_limit is None or math.isinf(time_limit) else float(time_limit)
+    return fj.SearchConfig(
+        max_depth=int(max_depth), time_limit=tl,
+        growth=float(p["DEFAULT_GROWTH"] if growth is None else growth),
+        damage_roll="average", accuracy_fix_threshold=1,
+        opp_worst_weight=float(p["OPP_WORST_WEIGHT"]), win_value=float(p["WIN_VALUE"]),
+        eval_boost_w=float(p["EVAL_BOOST_W"]), eval_status_w=float(p["EVAL_STATUS_W"]),
+        interrupt=interrupt, threads=threads)
+
+
+# --------------------------------------------------------------------------- 盤面の再構築 (bot と同じ規則)
+
+def _kwargs(species: str, moves: Sequence[str], item: str, ability: str, nature: str,
+            evs: Mapping[str, int] | None) -> dict:
+    """bot `PokemonBuild.to_kwargs` (battle_state.py) と同じ形。"""
+    kw: dict = dict(name=species, nature=nature, ability=ability, item=item, moves=list(moves))
+    if evs:
+        kw["evs"] = dict(evs)
+    return kw
+
+
+def _own_kwargs(build: Any, st: Any) -> dict:
+    """bot `decision._own_kwargs` (:254-258)。"""
+    kw = build.to_kwargs()
+    if st.megaevolved:
+        kw["name"] = mega_name(build.species, build.item)
+    return kw
+
+
+def _opponent_kwargs(st: Any, build: Any | None) -> dict:
+    """bot `decision._opponent_kwargs` (:261-278)。build が None なら種族だけの型 (技なし → たいあたり)。"""
+    b_moves = list(build.moves) if build is not None else []
+    moves = list(dict.fromkeys(st.known_moves))[:_MAX_MOVES]
+    for m in b_moves:
+        if len(moves) >= _MAX_MOVES:
+            break
+        if m not in moves:
+            moves.append(m)
+    kw = _kwargs(
+        fj.data.resolve_species(st.species), moves or [_FALLBACK_MOVE],
+        st.item if st.item is not None else (build.item if build is not None else ""),
+        st.ability if st.ability is not None else (build.ability if build is not None else ""),
+        build.nature if build is not None else "まじめ",
+        build.evs if build is not None else {},
+    )
+    if st.megaevolved:
+        kw["name"] = mega_name(kw["name"], kw["item"])
+    return kw
+
+
+def _opponent_lineup(state: Any, builds: Mapping[str, Any]) -> list[tuple[Any, bool]]:
+    """bot `decision._opponent_lineup` (:281-300)。補った個体は `OpponentMonState(sp)` (bot の型)。"""
+    seen = list(state.opponent.seen)
+    active = state.opponent.active
+    if not seen:
+        raise ValueError("opponent.seen が空です (場に出ている相手が必要)")
+    order = [seen[active]] + [m for i, m in enumerate(seen) if i != active]
+    lineup = [(m, False) for m in order[:N_SELECTED]]
+    names = {m.species for m, _ in lineup}
+    opp_cls = type(seen[0])
+    for sp in itertools.chain(state.opponent.team_species, builds):
+        if len(lineup) >= N_SELECTED:
+            break
+        if sp not in names and sp in builds:
+            lineup.append((opp_cls(sp), True))
+            names.add(sp)
+    return lineup
+
+
+def _scaled_hp(st: Any, max_hp: int) -> int:
+    """bot `decision._scaled_hp` (:313-318)。"""
+    if st.hp <= 0:
+        return 0
+    if st.max_hp and st.max_hp != max_hp:
+        return max(1, round(st.hp * max_hp / st.max_hp))
+    return st.hp
+
+
+def _sync_mon(battle: Any, seat: int, idx: int, max_hp: int, hp: int, ailment: str,
+              boosts: Mapping[str, int], is_active: bool) -> None:
+    """bot `decision._sync_mon` (:303-310): hp 直接代入 → 状態異常 → (場の個体のみ) ランク。"""
+    hp = max(0, min(max_hp, hp))
+    battle.set_hp(seat, idx, hp)
+    if hp > 0:
+        if ailment:
+            battle.set_ailment(seat, idx, ailment)
+        if is_active and boosts:
+            battle.modify_stats(seat, idx, {k: v for k, v in boosts.items() if v})
+
+
+def _apply_field(battle: Any, state: Any) -> None:
+    """bot `decision._apply_field` (:321-335)。各要素の失敗は握りつぶす (bot は warning ログ)。"""
+    f = state.field
+    steps = []
+    if f.weather:
+        steps.append(lambda: battle.set_weather(f.weather, f.weather_turns))
+    if f.terrain:
+        steps.append(lambda: battle.set_terrain(f.terrain, f.terrain_turns))
+    steps += [(lambda n=n, c=c: battle.activate_side_field(0, n, c)) for n, c in f.own_side.items()]
+    steps += [(lambda n=n, c=c: battle.activate_side_field(1, n, c)) for n, c in f.opponent_side.items()]
+    steps += [(lambda n=n, c=c: battle.activate_global_field(n, c)) for n, c in f.global_fields.items()]
+    for step in steps:
+        try:
+            step()
+        except Exception:   # noqa: BLE001
+            pass
+
+
+def build_battle(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *,
+                 lead: int | None) -> tuple[Any, list[int]]:
+    """bot `_probe` の 1〜3 (:369-400): 同期済みの `fj.Battle` と自分の選出 `sel` (手持ち添字、先頭 = 場)。"""
+    own = state.own
+    lead = own.active if lead is None else lead
+    sel = [lead] + [i for i in own.selected if i != lead]
+
+    lineup = _opponent_lineup(state, builds)
+    n_sel = min(N_SELECTED, len(sel), len(lineup))
+    if len(sel) > n_sel:
+        rest = sorted(sel[1:], key=lambda i: own.mons[i].fainted)
+        sel = [sel[0]] + rest[: n_sel - 1]
+
+    team0 = [_own_kwargs(b, st) for b, st in zip(own_team, own.mons)]
+    team1 = [_opponent_kwargs(st, builds.get(st.species)) for st, _ in lineup[:n_sel]]
+    battle = fj.Battle(team0, team1, seed=0, terastal=False, mega_evolution=True, open_sheet=True,
+                       n_selected=n_sel)
+    battle.start((sel, list(range(n_sel))))
+
+    mons0 = battle.team(0)
+    my_active = battle.active_index(0)
+    for i in sel:
+        m, st = mons0[i], own.mons[i]
+        _sync_mon(battle, 0, i, m["max_hp"], _scaled_hp(st, m["max_hp"]), st.ailment, st.boosts, i == my_active)
+        for slot, (_mv, pp) in enumerate(zip(m["moves"], st.pp)):
+            if pp is not None:
+                battle.set_pp(0, i, slot, pp)
+    mons1 = battle.team(1)
+    opp_active = battle.active_index(1)
+    for j, (m, (st, _)) in enumerate(zip(mons1, lineup[:n_sel])):
+        hp = 0 if st.hp_ratio <= 0 else max(1, round(m["max_hp"] * min(1.0, st.hp_ratio)))
+        _sync_mon(battle, 1, j, m["max_hp"], hp, st.ailment, st.boosts, j == opp_active)
+    _apply_field(battle, state)
+    return battle, sel
+
+
+def probe_result(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *, lead: int | None,
+                 max_depth: int, time_limit: float | None, growth: float | None,
+                 risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
+                 threads: int | None = None, interrupt: str = "nested") -> Any:
+    """`probe` の `fj.ProbeResult` 版 (到達深さ・ノード数・深さごとの秒を見る用)。"""
+    battle, sel = build_battle(state, own_team, builds, lead=lead)
+    if risks_out is not None:
+        risks_out.update(battle.switch_risks(0, sel))
+    cfg = search_config(max_depth=max_depth, time_limit=time_limit, growth=growth, params=params,
+                        threads=threads, interrupt=interrupt)
+    return battle.probe(0, cfg)
+
+
+def probe(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *, lead: int | None,
+          max_depth: int, time_limit: float, growth: float | None,
+          risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
+          threads: int | None = None, interrupt: str = "nested") -> dict:
+    """bot `decision._probe` の差し替え (同じ引数・戻り値)。``threads`` は根の並列数 (None = 逐次。結果は同じ)。"""
+    res = probe_result(state, own_team, builds, lead=lead, max_depth=max_depth, time_limit=time_limit,
+                       growth=growth, risks_out=risks_out, params=params, threads=threads, interrupt=interrupt)
+    cmd = _command_cls()
+    return {cmd[k]: v for k, v in res.scores.items()}
+
+
+# --------------------------------------------------------------------------- 公開 API (bot の choose_* と同じ形)
+
+def choose_action(state: Any, own_team: Sequence[Any], opponent_builds: Mapping[str, Any], *,
+                  max_depth: int | None = None, time_limit: float = 1.0, growth: float | None = None,
+                  threads: int | None = None) -> Any:
+    """bot `decision.choose_action` (:468-491) を `probe` で動かす版 (bot が必要)。"""
+    dec = bot_module("decision")
+    max_depth = int(dec.ACTION_MAX_DEPTH) if max_depth is None else max_depth
+    if state.own.mons[state.own.active].fainted:
+        return choose_switch(state, own_team, opponent_builds, max_depth=max_depth, time_limit=time_limit,
+                             growth=growth, threads=threads)
+    risks: dict[int, float] = {}
+    scores = probe(state, own_team, opponent_builds, lead=None, max_depth=max_depth, time_limit=time_limit,
+                   growth=growth, risks_out=risks, threads=threads)
+    scores = dec.penalize_risky_switches(scores, risks)
+    best = dec._best(scores, ("MOVE", "MEGAEVOL", "SWITCH", "STRUGGLE", "FORCED"), dec._move_values(state, own_team))
+    if best is None:
+        return dec.Action("move", 0)
+    act = dec._to_action(*best)
+    cands = tuple((a.kind, a.index, a.mega, a.score) for a in (dec._to_action(c, sc) for c, sc in scores.items()))
+    return dec.Action(act.kind, act.index, act.mega, act.score, cands)
+
+
+def choose_switch(state: Any, own_team: Sequence[Any], opponent_builds: Mapping[str, Any], *,
+                  max_depth: int = 1, time_limit: float = 1.0, growth: float | None = None,
+                  threads: int | None = None) -> Any:
+    """bot `decision.choose_switch` (:494-518) を `probe` で動かす版 (bot が必要)。"""
+    dec = bot_module("decision")
+    own = state.own
+    cands = [i for i in own.selected if i != own.active and not own.mons[i].fainted]
+    if not cands:
+        raise ValueError("交代できる個体がいない")
+    if len(cands) == 1:
+        return dec.Action("switch", cands[0])
+    best: tuple[int, float] | None = None
+    evals: list[tuple] = []
+    for i in cands:
+        scores = probe(state, own_team, opponent_builds, lead=i, max_depth=max_depth,
+                       time_limit=time_limit / len(cands), growth=growth, threads=threads)
+        finite = list(scores.values())
+        sc = max(finite) if finite else float("-inf")
+        evals.append(("switch", i, False, sc))
+        if best is None or sc > best[1]:
+            best = (i, sc)
+    return dec.Action("switch", best[0], False, best[1], tuple(evals))

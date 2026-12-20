@@ -1,0 +1,164 @@
+"""`fast_jpoke.integrations.poke_champ_bot` の単体テスト (手作り最小データ)。bot との一致は bot がある時だけ。
+
+大規模な A/B は `scripts/ab_engine.py`。
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import fast_jpoke as fj
+from fast_jpoke.integrations.poke_champ_bot import engine_from_config, mega
+from fast_jpoke.integrations.poke_champ_bot.sim_eval import FastSimulator, belief_index
+
+ROOT = Path(__file__).resolve().parents[2]
+INF = float("inf")
+
+
+# --------------------------------------------------------------------------- bot 不要
+
+def test_import_does_not_require_bot(tmp_path):
+    """fast_jpoke と integrations の import・メガ API は bot が無くても動く (bot を import しない)。"""
+    code = (
+        "import sys, fast_jpoke\n"
+        "assert 'fast_jpoke.integrations' not in sys.modules\n"
+        "from fast_jpoke.integrations.poke_champ_bot import mega_name, MEGA_STONES, engine_from_config\n"
+        "assert 'poke_champ_bot' not in sys.modules\n"
+        "assert mega_name('ルカリオ', 'ルカリオナイト') == 'メガルカリオ'\n"
+        "assert 'poke_champ_bot' not in sys.modules\n"
+    )
+    env = {**os.environ, "FJ_POKE_CHAMP_BOT_SRC": str(tmp_path), "PYTHONPATH": str(ROOT / "python")}
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+
+
+def test_mega_stones_and_name():
+    assert {k: dict(v) for k, v in mega.MEGA_STONES.items()} == fj.data.mega_stones()
+    assert "ルカリオナイト" in mega.MEGA_STONES
+    assert mega.mega_name("ルカリオ", "ルカリオナイト") == "メガルカリオ"
+    assert mega.mega_name("ルカリオ", "たべのこし") == "ルカリオ"
+    b = SimpleNamespace(species="ルカリオ", item="ルカリオナイト")
+    assert mega.is_mega(b) and mega.can_mega(b, SimpleNamespace(megaevolved=False))
+    assert not mega.can_mega(b, SimpleNamespace(megaevolved=True))
+
+
+def test_mega_base_of_rules():
+    """bot team_preview.mega_base_of の docstring の例。"""
+    assert mega.mega_base_of("メガルカリオZ") == "ルカリオ"
+    assert mega.mega_base_of("メガメガニウム") == "メガニウム"
+    assert mega.mega_base_of("メガニウム") is None
+    assert mega.mega_base_of("ルカリオ") is None
+    assert mega.mega_base_of("メガシャリタツ") == "シャリタツ"   # スプライト名の粒度に合わせる
+
+
+def test_mega_forms_with_index():
+    idx = mega.build_mega_index(["メガルカリオ", "メガルカリオZ", "ルカリオ", "メガシャリタツ"])
+    assert idx == {"メガルカリオ": "ルカリオ", "メガルカリオZ": "ルカリオ", "メガシャリタツ": "シャリタツ"}
+    assert mega.mega_forms("ルカリオ", idx) == ["メガルカリオ", "メガルカリオZ"]
+    # bot と同じ: index の base がスプライト粒度 (シャリタツ) なので get_mega_forms が空 → [] (bot の現挙動)
+    assert mega.mega_forms("シャリタツ", idx) == []
+    assert mega.mega_forms("ピカチュウ", idx) == []
+    assert "メガシャリタツ" in mega.mega_forms("シャリタツ")               # index なし → loose
+
+
+def test_belief_index_adds_mega_name():
+    def build(species, item):
+        return SimpleNamespace(species=species, item=item,
+                               to_kwargs=lambda: {"name": species, "item": item, "moves": ["たいあたり"]})
+    by = belief_index({"a": build("ルカリオ", "ルカリオナイト"), "b": build("カビゴン", "")})
+    assert list(by) == ["ルカリオ", "メガルカリオ", "カビゴン"]
+    assert by["メガルカリオ"]["name"] == "ルカリオ"
+
+
+def test_engine_from_config(tmp_path, monkeypatch):
+    monkeypatch.delenv("POKE_CHAMP_ENGINE", raising=False)
+    p = tmp_path / "algorithm.json"
+    assert engine_from_config(p) == "jpoke"
+    p.write_text(json.dumps({"engine": "fast_jpoke", "params": {}}), encoding="utf-8")
+    assert engine_from_config(p) == "fast_jpoke"
+    monkeypatch.setenv("POKE_CHAMP_ENGINE", "jpoke")
+    assert engine_from_config(p) == "jpoke"
+    monkeypatch.setenv("POKE_CHAMP_ENGINE", "x")
+    with pytest.raises(ValueError):
+        engine_from_config(p)
+
+
+def test_fast_simulator_rejects_unsupported_policy_and_seed():
+    with pytest.raises(ValueError):
+        FastSimulator(meta=object(), policy="bot-full")
+    with pytest.raises(ValueError):
+        FastSimulator(meta=object()).play_batch([([], [], 0, 1 << 32)])
+
+
+# --------------------------------------------------------------------------- bot と一致 (bot がある時)
+
+def _team(bs):
+    B = bs.PokemonBuild
+    return [B("ガブリアス", ["じしん", "げきりん", "ストーンエッジ", "つるぎのまい"], "ガブリアスナイト", "さめはだ", "ようき",
+              {"atk": 32, "spe": 32}),
+            B("カビゴン", ["のしかかり", "じしん"], "たべのこし", "あついしぼう", "いじっぱり", {"hp": 32}),
+            B("ピカチュウ", ["10まんボルト", "でんこうせっか"], "", "せいでんき")]
+
+
+def _state(bs, *, active_hp=150):
+    own = bs.OwnSideState([bs.OwnMonState(hp=active_hp, pp=[None, 3, None, None], boosts={"atk": 1}),
+                           bs.OwnMonState(hp=100, max_hp=200, ailment="まひ"),
+                           bs.OwnMonState(hp=50)], [0, 1, 2], 0)
+    opp = bs.OpponentSideState([bs.OpponentMonState("ウインディ", 0.6, ["フレアドライブ"], ability="いかく", ailment="やけど"),
+                                bs.OpponentMonState("ミミッキュ", 0.0)], 0, ["ウインディ", "ミミッキュ", "サーフゴー"])
+    field = bs.FieldState(weather="はれ", weather_turns=3, own_side={"リフレクター": 2})
+    return bs.BattleState(own, opp, field, 4)
+
+
+def _builds(bs):
+    B = bs.PokemonBuild
+    return {"ウインディ": B("ウインディ", ["フレアドライブ", "しんそく", "インファイト"], "こだわりハチマキ", "いかく", "いじっぱり"),
+            "サーフゴー": B("サーフゴー", ["ゴールドラッシュ", "シャドーボール"], "", "おうごんのからだ", "ひかえめ")}
+
+
+def test_probe_matches_bot(bot):
+    from fast_jpoke.integrations.poke_champ_bot import decision as fd
+    bs, dec = bot["bs"], bot["decision"]
+    st, team, builds = _state(bs), _team(bs), _builds(bs)
+    rj, rf = {}, {}
+    sj = dec._probe(st, team, builds, lead=None, max_depth=1, time_limit=INF, growth=None, risks_out=rj)
+    sf = fd.probe(st, team, builds, lead=None, max_depth=1, time_limit=INF, growth=None, risks_out=rf)
+    assert [(k.name, v) for k, v in sj.items()] == [(k.name, v) for k, v in sf.items()]
+    assert type(next(iter(sf))) is type(next(iter(sj)))   # bot の Command をそのまま返す
+    assert rj == rf
+    aj = dec.choose_action(st, team, builds, max_depth=1, time_limit=INF)
+    af = fd.choose_action(st, team, builds, max_depth=1, time_limit=INF, threads=2)
+    assert aj == af and aj.cands == af.cands
+
+
+def test_choose_switch_matches_bot(bot):
+    from fast_jpoke.integrations.poke_champ_bot import decision as fd
+    bs, dec = bot["bs"], bot["decision"]
+    st, team, builds = _state(bs, active_hp=0), _team(bs), _builds(bs)
+    aj = dec.choose_action(st, team, builds, max_depth=1, time_limit=INF)
+    af = fd.choose_action(st, team, builds, max_depth=1, time_limit=INF)
+    assert aj.kind == "switch" and aj == af and aj.cands == af.cands
+
+
+class _NoMeta:
+    def estimate_build(self, species):
+        return None
+
+
+def test_sim_play_matches_bot(bot):
+    bs, se = bot["bs"], bot["sim_eval"]
+    team = _team(bs)
+    opp = (bs.PokemonBuild("ウインディ", ["フレアドライブ", "しんそく"], "", "いかく"), "サーフゴー", "カビゴン")
+    js, fs = se.JpokeSimulator(_NoMeta()), FastSimulator(_NoMeta())
+    for seat, seed in ((0, 11), (1, 12)):
+        assert js.play(team, opp, seat, seed) == fs.play(team, opp, seat, seed)
+    assert (js.top_calls, js.blind_calls) == (fs.top_calls, fs.blind_calls)
+    assert fs.unevaluable(team) == [] and js.unevaluable(team) == []
+    assert fs.play_batch([(team, opp, 0, 11), (team, opp, 1, 12)], threads=2) == [
+        FastSimulator(_NoMeta()).play(team, opp, 0, 11), FastSimulator(_NoMeta()).play(team, opp, 1, 12)]
