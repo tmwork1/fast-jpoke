@@ -242,6 +242,11 @@ class GenCore:
         out.append("    pub const fn name(self) -> &'static str {")
         out.append(f"        const NAMES: [&str; {n}] = [" + ", ".join(f'"{x}"' for x, _ in self.events) + "];")
         out.append("        NAMES[self as usize]\n    }")
+        has = {ev for ev, _ in self.key_list}
+        out.append("    /// データ上このイベントに登録されうるハンドラがあるか (emit の静的高速路)。")
+        out.append("    #[inline]\n    pub const fn has_handlers(self) -> bool {")
+        out.append(f"        const HAS: [bool; {n}] = [" + ", ".join(G.rs_bool(x in has) for x, _ in self.events) + "];")
+        out.append("        HAS[self as usize]\n    }")
         out.append("    /// DomainEvent か (emit で並べ替えない)。")
         out.append("    #[inline]\n    pub const fn is_domain(self) -> bool {\n        (self as usize) < Self::N_DOMAIN\n    }")
         out.append("    pub const fn from_kind(k: EventKind) -> EventId {")
@@ -350,6 +355,7 @@ class GenCore:
                "use crate::handlers::unported;",
                "use crate::state::{ActiveMove, Battle, CmdList};\n"]
         n_ported = 0
+        ported_keys: set[int] = set()
         for name, _ in self.events:
             ctx, val = SIG[name]
             out.append(f"pub fn {snake(name)}(key: HandlerKey, b: &mut Battle, c: &mut {CTX_RS[ctx]}, v: {val}) -> HR<{val}> {{")
@@ -363,11 +369,22 @@ class GenCore:
                 if cand is None:
                     continue
                 n_ported += 1
+                ported_keys.add(i)
                 extra = f", Volatile::{g.volatile.variants[g.volatile.index[arg]]}" if arg is not None else ""
                 out.append(f"        {i} => crate::handlers::{rmod}::{cand}(b, c, v{extra}),")
             out.append("        _ => unported(b, key, v),")
             out.append("    }\n}\n")
-        return "\n".join(out), n_ported
+        # 移植済み HandlerKey 表 (Battle::check_supported 用, DESIGN §8.3)。bit i = HandlerKey(i)。
+        nk = len(self.key_list)
+        words = [0] * ((nk + 63) // 64)
+        for i in ported_keys:
+            words[i // 64] |= 1 << (i % 64)
+        out.append("/// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。")
+        out.append(f"pub static PORTED: [u64; {len(words)}] = [" + ", ".join(f"0x{w:016x}" for w in words) + "];\n")
+        out.append("/// `key` の関数が移植済みか。")
+        out.append("#[inline]\npub fn is_ported(key: HandlerKey) -> bool {")
+        out.append("    PORTED[key.0 as usize / 64] >> (key.0 % 64) & 1 != 0\n}")
+        return "\n".join(out) + "\n", n_ported
 
     def run(self) -> dict[str, str]:
         disp, n = self.gen_dispatch()
