@@ -60,3 +60,38 @@ pub fn ロックカット_boost_attacker_spe(
 ) -> HR<PyVal> {
     modify_attacker_stats(b, c, v, &[(Stat::Spe, 2)], 1.0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn recycle_restores_last_lost_item() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Recycle);
+        let me = c.attacker;
+        assert_eq!(リサイクル_can_apply(&mut b, &mut c, true), HR::stop(false));
+        b.mon_mut(me).mem_battle.last_lost_item = Item::SitrusBerry;
+        assert_eq!(リサイクル_can_apply(&mut b, &mut c, true), HR::cont(true));
+        リサイクル_restore_item(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(me).item.id, Item::SitrusBerry);
+    }
+
+    #[test]
+    fn reflect_once_and_lock_on_count() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Reflect);
+        assert!(
+            リフレクター_set_side_field(&mut b, &mut c, PyVal::Bool(true))
+                .value
+                .truthy()
+        );
+        assert_eq!(b.field_count(Field::Reflect, Some(0)), 5);
+        let r = リフレクター_set_side_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::stop(PyVal::Bool(false)));
+        ロックオン_apply(&mut b, &mut c, PyVal::Bool(true));
+        let st = b.mon(c.attacker).get_volatile(Volatile::LockOn).unwrap();
+        assert_eq!(st.count, Some(2));
+    }
+}

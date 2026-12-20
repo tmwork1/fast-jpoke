@@ -375,3 +375,190 @@ pub fn のろい_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<boo
     }
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+    use crate::state::{Command, PokemonBuild};
+
+    fn damage(b: &mut Battle, m: MonRef, n: u16) {
+        b.mon_mut(m).hp -= n;
+    }
+
+    #[test]
+    fn slack_off_fails_at_full_and_heals_half() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::SlackOff);
+        let r = なまける_heal_self(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::stop(PyVal::Bool(false)));
+        let me = c.attacker;
+        let max = b.mon(me).max_hp();
+        damage(&mut b, me, max - 1);
+        let r = なまける_heal_self(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::cont(PyVal::Bool(true)));
+        assert_eq!(b.mon(me).hp, 1 + max / 2);
+    }
+
+    #[test]
+    fn rest_check_and_apply() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Rest);
+        assert_eq!(ねむる_check(&mut b, &mut c, true), HR::stop(false));
+        assert_eq!(log_codes(&b).last(), Some(&LogCode::MoveFailed));
+        let me = c.attacker;
+        damage(&mut b, me, 50);
+        assert_eq!(ねむる_check(&mut b, &mut c, true), HR::cont(true));
+        let r = ねむる_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::cont(PyVal::Bool(true)));
+        let m = b.mon(me);
+        assert_eq!((m.ailment.id, m.ailment.count), (Ailment::Sleep, Some(3)));
+        assert_eq!(m.hp, m.max_hp());
+        // すでにねむり → 失敗
+        damage(&mut b, me, 10);
+        assert_eq!(ねむる_check(&mut b, &mut c, true), HR::stop(false));
+    }
+
+    #[test]
+    fn swallow_heals_by_count_and_resets() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Swallow);
+        let me = c.attacker;
+        assert_eq!(
+            のみこむ_check_can_use(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let init = VolatileInit {
+            count: Some(2),
+            ..Default::default()
+        };
+        b.apply_volatile(me, Volatile::Stockpile, init);
+        b.mon_mut(me).boosts[Stat::Def as usize] = 2;
+        b.mon_mut(me).boosts[Stat::Spd as usize] = 2;
+        let max = b.mon(me).max_hp();
+        damage(&mut b, me, max - 1);
+        assert_eq!(のみこむ_check_can_use(&mut b, &mut c, true), HR::cont(true));
+        のみこむ_apply(&mut b, &mut c, PyVal::Bool(true));
+        let m = b.mon(me);
+        assert_eq!(m.hp, 1 + max / 2);
+        assert_eq!(m.boosts[Stat::Def as usize], 0);
+        assert_eq!(m.boosts[Stat::Spd as usize], 0);
+        assert!(!m.has_volatile(Volatile::Stockpile));
+    }
+
+    #[test]
+    fn curse_ghost_and_non_ghost() {
+        let mut b = battle1(Species::Gengar, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::Curse);
+        let me = c.attacker;
+        let max = b.mon(me).max_hp();
+        assert_eq!(のろい_can_apply(&mut b, &mut c, true), HR::cont(true));
+        let r = のろい_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r.value, PyVal::Bool(true));
+        assert_eq!(b.mon(me).hp, max - max / 2);
+        assert!(b.mon(foe_of(&b, 0)).has_volatile(Volatile::Curse));
+        assert_eq!(のろい_can_apply(&mut b, &mut c, true), HR::stop(false));
+
+        let mut c = attack_ctx(&b, 1, Move::Curse);
+        assert_eq!(のろい_can_apply(&mut b, &mut c, true), HR::cont(true));
+        let r = のろい_apply(&mut b, &mut c, PyVal::Bool(true));
+        let want = stats(&[(Stat::Atk, 1), (Stat::Def, 1), (Stat::Spe, -1)]);
+        assert_eq!(r.value, PyVal::Stats(want));
+    }
+
+    #[test]
+    fn wish_sets_heal_and_blocks_second() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Wish);
+        assert_eq!(ねがいごと_can_apply(&mut b, &mut c, true), HR::cont(true));
+        ねがいごと_set_side_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.field_count(Field::Wish, Some(0)), 2);
+        let half = b.mon(c.attacker).max_hp() / 2;
+        assert_eq!(b.sides[0].slots[SideField::Wish as usize].heal, half);
+        assert_eq!(ねがいごと_can_apply(&mut b, &mut c, true), HR::stop(false));
+    }
+
+    #[test]
+    fn worry_seed_and_entrainment() {
+        let mut p = PokemonBuild::new(Species::Slaking);
+        p.ability = Ability::Truant;
+        let mut b = battle_with(PokemonBuild::new(Species::Snorlax), p);
+        let mut c = attack_ctx(&b, 0, Move::WorrySeed);
+        assert_eq!(
+            なやみのタネ_can_apply(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let mut c = attack_ctx(&b, 1, Move::WorrySeed);
+        assert_eq!(なやみのタネ_can_apply(&mut b, &mut c, true), HR::cont(true));
+        なやみのタネ_change_ability(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(active(&b, 0)).ability.id, Ability::Insomnia);
+        // なかまづくり: 相手が なまけ → 失敗
+        let mut c = attack_ctx(&b, 0, Move::Entrainment);
+        assert_eq!(
+            なかまづくり_can_apply(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        // なりきり: 自分を相手の特性に
+        let mut c = attack_ctx(&b, 0, Move::RolePlay);
+        assert_eq!(なりきり_can_apply(&mut b, &mut c, true), HR::cont(true));
+        なりきり_change_ability(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(active(&b, 0)).ability.id, Ability::Truant);
+    }
+
+    #[test]
+    fn sleep_talk_runs_other_move_without_pp_and_restores_handlers() {
+        let mut p = mon(Species::Snorlax, Move::SleepTalk);
+        p.moves.push(Move::Growl);
+        let mut b = battle_with(p, PokemonBuild::new(Species::Magikarp));
+        let me = active(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::SleepTalk);
+        assert_eq!(ねごと_check_sleep(&mut b, &mut c, true), HR::stop(false));
+        b.register_effect(EffectRef::Move(Move::SleepTalk), true, Subject::Mon(me));
+        let before = b.reg.entries.clone();
+        let pp = b.mon(me).moves[1].pp;
+        let r = ねごと_select_and_execute(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::cont(PyVal::Bool(true)));
+        assert_eq!(b.mon(foe_of(&b, 0)).boosts[Stat::Atk as usize], -1);
+        assert_eq!(b.mon(me).moves[1].pp, pp);
+        assert!(!b.mon(me).mem_turn.sleep_talk_active);
+        let mut want: Vec<_> = before.iter().copied().collect();
+        let mut got: Vec<_> = b.reg.entries.iter().copied().collect();
+        want.sort_by_key(|e| (e.ev as u8, e.key.0));
+        got.sort_by_key(|e| (e.ev as u8, e.key.0));
+        assert_eq!(want, got);
+    }
+
+    #[test]
+    fn sleep_talk_without_candidates_fails() {
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::SleepTalk),
+            PokemonBuild::new(Species::Magikarp),
+        );
+        let mut c = attack_ctx(&b, 0, Move::SleepTalk);
+        let r = ねごと_select_and_execute(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::stop(PyVal::Bool(false)));
+    }
+
+    #[test]
+    fn growl_turn_lowers_atk() {
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::Growl),
+            mon(Species::Magikarp, Move::Growl),
+        );
+        b.step([Command::Move(0), Command::Move(0)]);
+        assert_eq!(b.mon(active(&b, 0)).boosts[Stat::Atk as usize], -1);
+        assert_eq!(b.mon(active(&b, 1)).boosts[Stat::Atk as usize], -1);
+        assert!(!b.unsupported);
+    }
+
+    #[test]
+    fn sticky_web_once() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::StickyWeb);
+        let r = ねばねばネット_set_side_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::cont(PyVal::Bool(true)));
+        assert_eq!(b.field_count(Field::StickyWeb, Some(1)), 1);
+        let r = ねばねばネット_set_side_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::stop(PyVal::Bool(false)));
+    }
+}

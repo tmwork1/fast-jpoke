@@ -470,3 +470,183 @@ pub fn ぼうぎょしれい_boost_attacker_def_spd(
 ) -> HR<PyVal> {
     modify_attacker_stats(b, c, v, &[(Stat::Def, 1), (Stat::Spd, 1)], 1.0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+    use crate::state::PokemonBuild;
+
+    #[test]
+    fn belly_drum_maxes_atk_and_costs_half() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::BellyDrum);
+        let me = c.attacker;
+        let max = b.mon(me).max_hp();
+        assert_eq!(はらだいこ_can_apply(&mut b, &mut c, true), HR::cont(true));
+        はらだいこ_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(me).boosts[Stat::Atk as usize], 6);
+        assert_eq!(b.mon(me).hp, max - max / 2);
+        assert_eq!(はらだいこ_can_apply(&mut b, &mut c, true), HR::stop(false));
+    }
+
+    #[test]
+    fn no_retreat_boosts_and_traps_once() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::NoRetreat);
+        let me = c.attacker;
+        assert_eq!(
+            はいすいのじん_can_apply(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        let r = はいすいのじん_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r.value, PyVal::Bool(true));
+        assert!(Stat::ALL[1..6]
+            .iter()
+            .all(|s| b.mon(me).boosts[*s as usize] == 1));
+        let st = b.mon(me).get_volatile(Volatile::Trapped).unwrap();
+        assert_eq!(st.move_name, Some(Move::NoRetreat));
+        assert_eq!(
+            はいすいのじん_can_apply(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        // 全能力 +6 → 値 False (stop しない)
+        b.mon_mut(me).boosts = [0, 6, 6, 6, 6, 6, 0, 0];
+        let r = はいすいのじん_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::cont(PyVal::Bool(false)));
+    }
+
+    #[test]
+    fn roost_removes_flying_only_when_flying() {
+        let mut b = battle1(Species::Pidgeot, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Roost);
+        let me = c.attacker;
+        let r = はねやすめ_heal_and_remove_flying(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::stop(PyVal::Bool(false)));
+        b.mon_mut(me).hp = 1;
+        はねやすめ_heal_and_remove_flying(&mut b, &mut c, PyVal::Bool(true));
+        assert!(b.mon(me).has_volatile(Volatile::Roost));
+        assert_eq!(b.mon(me).hp, 1 + b.mon(me).max_hp() / 2);
+    }
+
+    #[test]
+    fn heart_swap_and_topsy_turvy_log_changes() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::TopsyTurvy);
+        let (a, d) = (c.attacker, c.defender.unwrap());
+        let r = ひっくりかえす_invert_ranks(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r, HR::stop(PyVal::Bool(false)));
+        b.mon_mut(d).boosts[Stat::Atk as usize] = 2;
+        b.mon_mut(d).boosts[Stat::Spe as usize] = -1;
+        ひっくりかえす_invert_ranks(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(d).boosts[Stat::Atk as usize], -2);
+        assert_eq!(b.mon(d).boosts[Stat::Spe as usize], 1);
+        let last = b.event_logs(None).last().unwrap().code;
+        assert_eq!(last, LogCode::StatChanged);
+        ハートスワップ_swap_ranks(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(a).boosts[Stat::Atk as usize], -2);
+        assert_eq!(b.mon(d).boosts[Stat::Atk as usize], 0);
+    }
+
+    #[test]
+    fn power_moves_swap_values() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::PowerTrick);
+        let (a, d) = (c.attacker, c.defender.unwrap());
+        let (atk, df) = (b.mon(a).get_raw_stat(1), b.mon(a).get_raw_stat(2));
+        パワートリック_swap_stats(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(
+            (b.mon(a).get_raw_stat(1), b.mon(a).get_raw_stat(2)),
+            (df, atk)
+        );
+        let s = (b.mon(a).get_raw_stat(3) + b.mon(d).get_raw_stat(3)) / 2;
+        パワーシェア_equalize_stats(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(a).get_raw_stat(3), s);
+        assert_eq!(b.mon(d).get_raw_stat(3), s);
+        b.mon_mut(a).boosts[Stat::Spa as usize] = 3;
+        パワースワップ_swap_ranks(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(d).boosts[Stat::Spa as usize], 3);
+        assert_eq!(b.mon(a).boosts[Stat::Spa as usize], 0);
+    }
+
+    #[test]
+    fn baton_pass_saves_boosts_and_volatiles() {
+        let mut b = battle3(&[Species::Snorlax, Species::Eevee], &[Species::Magikarp]);
+        let mut c = attack_ctx(&b, 0, Move::BatonPass);
+        let me = c.attacker;
+        assert_eq!(バトンタッチ_check(&mut b, &mut c, true), HR::cont(true));
+        b.mon_mut(me).boosts[Stat::Atk as usize] = 2;
+        let init = VolatileInit {
+            hp: 30,
+            ..Default::default()
+        };
+        b.apply_volatile(me, Volatile::Substitute, init);
+        b.apply_volatile(me, Volatile::Roost, VolatileInit::default());
+        バトンタッチ_apply(&mut b, &mut c, PyVal::Bool(true));
+        let st = b.state(0);
+        assert_eq!(st.interrupt, Interrupt::Pivot);
+        let data = st.baton_pass.as_ref().unwrap();
+        assert_eq!(data.boosts.unwrap()[Stat::Atk as usize], 2);
+        assert_eq!(data.volatiles.len(), 1);
+        assert_eq!(data.volatiles[0].0, Volatile::Substitute);
+        assert_eq!(data.volatiles[0].1.hp, 30);
+        // 控えが倒れていれば失敗
+        b.states[0].team[1].hp = 0;
+        assert_eq!(バトンタッチ_check(&mut b, &mut c, true), HR::stop(false));
+    }
+
+    #[test]
+    fn perish_song_blocked_by_soundproof_foe() {
+        let mut p = PokemonBuild::new(Species::Magikarp);
+        p.ability = Ability::Soundproof;
+        let mut b = battle_with(PokemonBuild::new(Species::Snorlax), p);
+        let mut c = attack_ctx(&b, 0, Move::PerishSong);
+        assert_eq!(ほろびのうた_can_apply(&mut b, &mut c, true), HR::cont(true));
+        let r = ほろびのうた_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r.value, PyVal::Bool(true));
+        let me = c.attacker;
+        assert_eq!(
+            b.mon(me).get_volatile(Volatile::PerishSong).unwrap().count,
+            Some(3)
+        );
+        assert!(!b.mon(foe_of(&b, 0)).has_volatile(Volatile::PerishSong));
+    }
+
+    #[test]
+    fn floral_healing_rounds_up() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::FloralHealing);
+        let d = c.defender.unwrap();
+        b.mon_mut(d).hp = 1;
+        フラワーヒール_heal_defender(&mut b, &mut c, PyVal::Bool(true));
+        let max = b.mon(d).max_hp();
+        assert_eq!(b.mon(d).hp, (1 + max.div_ceil(2)).min(max));
+    }
+
+    #[test]
+    fn stuff_cheeks_checks() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::StuffCheeks);
+        assert_eq!(
+            ほおばる_check_has_berry(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        b.mon_mut(c.attacker).boosts[Stat::Def as usize] = 6;
+        assert_eq!(
+            ほおばる_check_defense_max(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn transform_fails_on_substitute() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Transform);
+        let d = c.defender.unwrap();
+        assert_eq!(へんしん_can_apply(&mut b, &mut c, true), HR::cont(true));
+        へんしん_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert!(b.mon(c.attacker).has_volatile(Volatile::Transform));
+        assert_eq!(へんしん_can_apply(&mut b, &mut c, true), HR::stop(false));
+        let _ = d;
+    }
+}

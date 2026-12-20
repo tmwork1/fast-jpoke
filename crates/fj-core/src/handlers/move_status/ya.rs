@@ -120,3 +120,49 @@ pub fn ゆめくい_check_sleep(b: &mut Battle, c: &mut AttackCtx, v: bool) -> H
     }
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn leech_seed_fails_on_grass() {
+        let mut b = battle1(Species::Snorlax, Species::Bulbasaur);
+        let mut c = attack_ctx(&b, 0, Move::LeechSeed);
+        assert_eq!(
+            やどりぎのタネ_can_apply(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let mut c = attack_ctx(&b, 1, Move::LeechSeed);
+        assert_eq!(
+            やどりぎのタネ_can_apply(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+    }
+
+    #[test]
+    fn dream_eater_needs_sleeping_target() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::DreamEater);
+        assert_eq!(ゆめくい_check_sleep(&mut b, &mut c, true), HR::stop(false));
+        b.apply_ailment(c.defender.unwrap(), Ailment::Sleep, AilmentOpts::default());
+        assert_eq!(ゆめくい_check_sleep(&mut b, &mut c, true), HR::cont(true));
+    }
+
+    #[test]
+    fn metronome_candidates_exclude_listed_and_protect() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Metronome);
+        let n = Move::ALL
+            .iter()
+            .filter(|m| {
+                !_METRONOME_EXCLUDED_MOVES.contains(&m.name())
+                    && !m.data().has_flag(MoveFlag::Protect)
+            })
+            .count();
+        assert!(n > 600 && n < Move::ALL.len());
+        ゆびをふる_select_and_execute(&mut b, &mut c, PyVal::Bool(true));
+        assert!(!b.mon(c.attacker).mem_turn.metronome_active);
+    }
+}

@@ -369,3 +369,172 @@ pub fn もりののろい_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) 
     }
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+    use crate::state::{Command, LastMove, PokemonBuild};
+
+    #[test]
+    fn substitute_costs_quarter_and_blocks_reuse() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Substitute);
+        let me = c.attacker;
+        let max = b.mon(me).max_hp();
+        assert_eq!(みがわり_check(&mut b, &mut c, true), HR::cont(true));
+        みがわり_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(me).hp, max - max / 4);
+        assert_eq!(b.mon(me).sub_hp(), max / 4);
+        assert_eq!(みがわり_check(&mut b, &mut c, true), HR::stop(false));
+    }
+
+    #[test]
+    fn protect_consecutive_fails_unless_previous_failed() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Protect);
+        let me = c.attacker;
+        assert_eq!(
+            まもる系_連続使用失敗チェック(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        b.mon_mut(me).last_move = Some(LastMove {
+            id: Move::Protect,
+            slot: None,
+        });
+        assert_eq!(
+            まもる系_連続使用失敗チェック(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        b.mon_mut(me).mem_switch.failed_or_immobile = true;
+        assert_eq!(
+            まもる系_連続使用失敗チェック(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+    }
+
+    #[test]
+    fn destiny_bond_consecutive() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::DestinyBond);
+        b.mon_mut(c.attacker).last_move = Some(LastMove {
+            id: Move::DestinyBond,
+            slot: None,
+        });
+        assert_eq!(
+            みちづれ_連続使用失敗チェック(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn soak_and_magic_powder_fail_on_same_single_type() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Soak);
+        assert_eq!(みずびたし_can_apply(&mut b, &mut c, true), HR::stop(false));
+        let mut c = attack_ctx(&b, 1, Move::Soak);
+        assert_eq!(みずびたし_can_apply(&mut b, &mut c, true), HR::cont(true));
+        let mut c = attack_ctx(&b, 0, Move::MagicPowder);
+        assert_eq!(まほうのこな_can_apply(&mut b, &mut c, true), HR::cont(true));
+    }
+
+    #[test]
+    fn reflect_type_copies_and_detects_same() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::ReflectType);
+        assert_eq!(ミラータイプ_can_apply(&mut b, &mut c, true), HR::cont(true));
+        ミラータイプ_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(c.attacker).types().as_slice(), &[Type::Water]);
+        assert_eq!(
+            ミラータイプ_can_apply(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn attract_gender_check() {
+        let mut p0 = PokemonBuild::new(Species::Snorlax);
+        p0.gender = Gender::Male;
+        let mut p1 = PokemonBuild::new(Species::Magikarp);
+        p1.gender = Gender::Male;
+        let mut b = battle_with(p0, p1);
+        let mut c = attack_ctx(&b, 0, Move::Attract);
+        assert_eq!(メロメロ_check_gender(&mut b, &mut c, true), HR::stop(false));
+        b.mon_mut(c.defender.unwrap()).gender = Gender::Female;
+        assert_eq!(メロメロ_check_gender(&mut b, &mut c, true), HR::cont(true));
+    }
+
+    #[test]
+    fn magic_room_toggles() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::MagicRoom);
+        マジックルーム_activate_global_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.field_count(Field::MagicRoom, None), 5);
+        let r = マジックルーム_activate_global_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r.value, PyVal::Bool(true));
+        assert_eq!(b.field_count(Field::MagicRoom, None), 0);
+    }
+
+    #[test]
+    fn lunar_dance_needs_bench_and_faints() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::LunarDance);
+        assert_eq!(
+            みかづきのまい_can_apply(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let mut b = battle3(&[Species::Snorlax, Species::Eevee], &[Species::Magikarp]);
+        let mut c = attack_ctx(&b, 0, Move::LunarDance);
+        assert_eq!(
+            みかづきのまい_can_apply(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        みかづきのまい_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert!(b.mon(c.attacker).fainted());
+        assert_eq!(b.field_count(Field::LunarDance, Some(0)), 1);
+    }
+
+    #[test]
+    fn shed_tail_like_clangorous_soul_costs_only_on_change() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::FilletAway);
+        let me = c.attacker;
+        let max = b.mon(me).max_hp();
+        みをけずる_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(me).hp, max - max / 2);
+        b.mon_mut(me).boosts = [0, 6, 0, 6, 0, 6, 0, 0];
+        let hp = b.mon(me).hp;
+        let r = みをけずる_apply(&mut b, &mut c, PyVal::Bool(true));
+        assert!(!r.value.truthy());
+        assert_eq!(b.mon(me).hp, hp);
+    }
+
+    #[test]
+    fn copycat_uses_last_move_and_restores() {
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::Copycat),
+            mon(Species::Magikarp, Move::Growl),
+        );
+        let mut c = attack_ctx(&b, 0, Move::Copycat);
+        assert_eq!(まねっこ_can_use(&mut b, &mut c, true), HR::stop(false));
+        b.last_used_move = Some(Move::Protect);
+        assert_eq!(まねっこ_can_use(&mut b, &mut c, true), HR::stop(false));
+        b.last_used_move = Some(Move::Growl);
+        assert_eq!(まねっこ_can_use(&mut b, &mut c, true), HR::cont(true));
+        まねっこ_execute(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(foe_of(&b, 0)).boosts[Stat::Atk as usize], -1);
+        assert!(!b.mon(c.attacker).mem_turn.copycat_active);
+    }
+
+    #[test]
+    fn calm_mind_turn() {
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::CalmMind),
+            mon(Species::Magikarp, Move::Splash),
+        );
+        b.step([Command::Move(0), Command::Move(0)]);
+        let me = active(&b, 0);
+        assert_eq!(b.mon(me).boosts[Stat::Spa as usize], 1);
+        assert_eq!(b.mon(me).boosts[Stat::Spd as usize], 1);
+    }
+}

@@ -37,3 +37,21 @@ pub fn ワンダールーム_activate_global_field(
     }
     HR::cont(PyVal::Bool(b.activate_global(GlobalField::WonderRoom, 5)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn wonder_room_toggles_and_cotton_spore() {
+        let mut b = battle1(Species::Snorlax, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::WonderRoom);
+        ワンダールーム_activate_global_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.field_count(Field::WonderRoom, None), 5);
+        ワンダールーム_activate_global_field(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.field_count(Field::WonderRoom, None), 0);
+        let r = わたほうし_lower_defender_spe(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(r.value, PyVal::Stats(stats(&[(Stat::Spe, -2)])));
+    }
+}
