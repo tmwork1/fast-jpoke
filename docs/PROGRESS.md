@@ -278,3 +278,29 @@ bash scripts/check.sh
 ### 注意
 - `maturin develop` はリポジトリ直下で実行すること (crates/fj-py で実行すると別名パッケージ fj-py が入り、古い `_native` が残る)。
 - 移植済み関数: 1 → 18 (lead 13 + 見本 4 + わるあがき)。
+
+## Phase 3 H-ma1: move_attack {a,ka,sa,ta} (ブランチ実装済み・統合待ち)
+
+### 実施内容
+- `handlers/move_attack/{a,ka,sa,ta}.rs` に担当 **252/252 件** (champions 到達可能 177 件 + その他 75 件) を移植。
+  単純ラッパ 127 件 (modify_*_stats / apply_* / `_recoil` / `_drain_hp`) は jpoke ソースから一時スクリプトで機械生成、残り 125 件は手書き。
+- 単体テスト 41 件 (反動/吸収・交代技・溜め技・天候命中・威力計算・失敗判定・壁/設置物解除・強制交代・トライアタックの乱数消費 等)。
+- `tests/diff/supported/H-ma1.json`: 技 89 件 (効果の全ハンドラ + 付与する揮発状態/状態異常/場のハンドラが移植済みのもの)。
+  `panic-unported` 付き release ビルドで `FJ_FUZZ_N=3000 pytest tests/diff -k "not many"` 6051 件全一致 (xfail 0)。
+- ひるみ・状態異常・こんらん・にげられない・バインド等を付与する技 66 件は H-vf / H-it の移植待ちで supported 未追加
+  (`cands` 判定: 技ハンドラ中の揮発状態/状態異常/場の名前リテラルを辿って全ハンドラ移植済みか)。
+
+### 共通化候補 (a.rs に `pub(super)` で仮置き、ka/sa/ta から `use super::a::...`)
+- `pyval_i32` (ON_HIT 値の int 読み)、`fail_move` (MOVE_FAILED/MOVE_IMMUNED + FailureLogPayload + stop(False))、`thaw_attacker`、
+  `hp_low_to_power` / `weight_to_power`、`ranked_stat` (`ranked_stats[s]`)、`terrain_is_active`、`break_screens` (レイジングブル H-ma2 も)、
+  `clear_spin_effects`、`crash_damage`、`force_switch_random`、`sucker_punch_can_apply` (ふいうち H-ma2 と共用)、
+  `charge_volatile` (メテオビーム H-ma2)、`is_rainy`/`is_sunny` (Weather のメソッドにすべき)、`positive_rank_sum`、
+  `remove_protect` + `_FAINT_REMOVE_VOLATILES` (フェイント H-ma2)、`thrash_tick` (= volatile.py `あばれる_tick` の複製, H-vf 所有)。
+
+### jpoke の疑義 (挙動はそのまま再現)
+- いじげんホール/いじげんラッシュ (フェイントも同様): `volatile_manager.remove` 自身が VOLATILE_REMOVED を出した後に
+  ハンドラが同じログをもう一度出す (二重)。`_FAINT_REMOVE_VOLATILES` の "みきり" は揮発状態データに無く常に偽。
+- トライアタック: `resolve_secondary_chance` の結果に関わらず `random()` を必ず 1 回引く (ちからずく等で chance=0 でも消費)。
+  他の追加効果ヘルパ (chance<1 のときだけ引く) と RNG 消費が異なる。
+- アイアンローラーは `value <= 0`、アイススピナーは `value == 0 and not attacker.fainted` で ON_HIT 側の解除条件が不揃い。
+- デカハンマー_apply_reuse_block は ON_TRY_MOVE_1 で apply 結果を値にするため、揮発状態の付与に失敗すると技自体が失敗する。
