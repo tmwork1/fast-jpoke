@@ -1,6 +1,47 @@
-"""fast-jpoke: jpoke の Rust + PyO3 移植。"""
+"""fast-jpoke: jpoke の Rust + PyO3 移植。
+
+主要 API (PHASE4_5 §3.2): `Battle`, `PreparedTeam`, `check_team`, `SearchConfig`, `ProbeResult`, `BotParams`,
+`BotPolicy`, `SimOutcome`, `sim_eval_many`, 例外 (`FastJpokeError` ほか)、`get_mega_base` / `get_mega_forms`、
+データ問い合わせ `fast_jpoke.data`。jpoke 互換層は `fast_jpoke.compat`。
+"""
+from fast_jpoke import _native
 from fast_jpoke._native import version
+
+_NATIVE_NAMES = (
+    "FastJpokeError", "UnknownNameError", "InvalidCommandError", "EngineError",
+    "check_team", "PreparedTeam", "Battle",
+    "SearchConfig", "ProbeResult", "BotParams", "BotPolicy",
+    "SimOutcome", "sim_eval_many",
+)
+
+try:
+    from fast_jpoke._native import (  # noqa: F401
+        Battle,
+        BotParams,
+        BotPolicy,
+        EngineError,
+        FastJpokeError,
+        InvalidCommandError,
+        PreparedTeam,
+        ProbeResult,
+        SearchConfig,
+        SimOutcome,
+        UnknownNameError,
+        check_team,
+        sim_eval_many,
+    )
+except ImportError:  # 古いネイティブビルド (S5-PY 未マージ等): あるものだけ公開する
+    for _name in _NATIVE_NAMES:
+        if hasattr(_native, _name):
+            globals()[_name] = getattr(_native, _name)
+    del _name
+
+from fast_jpoke import data  # noqa: E402
+from fast_jpoke.compat.mega import get_mega_base, get_mega_forms  # noqa: E402  (ネイティブ優先)
 
 __version__ = version()
 
-__all__ = ["version", "__version__"]
+__all__ = [
+    "version", "__version__", "data", "get_mega_base", "get_mega_forms",
+    *(n for n in _NATIVE_NAMES if n in globals()),
+]
