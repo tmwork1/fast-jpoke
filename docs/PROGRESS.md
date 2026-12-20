@@ -408,3 +408,30 @@ bash scripts/check.sh
 - `いやしのねがい_apply` / `さむいギャグ` / `しっぽきり_check` は `can_switch_at` (とらわれ判定込み) を使うため、
   とらわれ状態だと失敗/交代しない。いやしのねがい・さむいギャグはとらわれでも交代できるはず (テレポート・すてゼリフは
   控え生存のみで判定しており不統一)。
+## Phase 3 H-vf: volatile.rs (ブランチ worktree-agent-ac7e9bed5777184bd)
+
+### 実施内容
+- `handlers/volatile.rs`: jpoke `handlers/volatile.py` の 132 関数中 **131 を移植** (champions 116/117)。jpoke のモジュール内ヘルパ
+  (`tick_volatile` / `remove_volatile` / `can_hit_hidden_target` / `restrict_commands` / `_run_protect` / `HIDDEN_MOVE_ALLOWED_MOVES`)
+  は非公開関数。`くちばしキャノン_end_heating` は `__ON_TRY_ACTION` / `__ON_TURN_END` の 2 本。gen_dispatch 再生成。
+- 単体テスト 19 件 (jpoke tests/volatiles の要点を直接呼び出しで最小化): こんらん (自傷/解除時は乱数非消費)、メロメロ/ひるみ/リチャージ、
+  まもる系 (変化技・自分対象の素通し、接触反撃、ファストガードの実効優先度)、みがわり (肩代わり・消滅・音技貫通)、こらえる、潜伏回避、
+  コマンド制限 (ちょうはつ/かいふくふうじ/アンコール/かなしばり + アンコールの差し替え)、やどりぎ、バインド、ほろびのうた (交代中は非瀕死)、
+  ねむけ→ねむり、さわぐ (起床・ねむり防止・さわがしい連動解除)、タイプ変更系、おんねん、ころがる/まるくなる。
+- 差分: `supported/H-vf.json` に あなをほる/ダイビング/シャドーダイブ/ゴーストダイブ/じしん/なみのり (技側の全ハンドラ=ため技共通部が移植済みで、
+  付与する揮発状態も揃ったもの)。固定シナリオ `scenarios/H-vf_hidden.json` (一致)、`scenarios/H-vf_status.json` (まもる/みがわり/ちょうはつ/
+  やどりぎ/アンコール/あやしいひかり。技側ハンドラ未移植のため現状 xfail、move_status 統合後に一致確認する)。
+  ファジング基本・拡張 各 500 件 一致 (xfail 0、生成シナリオの約 6 割が上記技を含む)。
+
+### 保留・依頼
+- `あめまみれ_turn_end` 未移植: `modify_stats(..., reason="あめまみれ")` の `StatReason` に該当 variant が無い (契約 state/enums.rs)。
+  jpoke では他に `ぎゃくじょう` / `ムラっけ` も同様 (ability.py)。**StatReason への追加を依頼** (ログ display_reason と ctx.stat_change_reason に出る)。
+- 共通化候補: `Battle::set_active_move_pp` の公開 (おんねん で pp=0 書き込みに自前 `set_move_pp` を使用)、
+  `is_blocked_by_protect` / `is_blocked_by_wide_guard` / `is_reflectable` (jpoke `Move` プロパティ、ActiveMove のメソッドにすると他ストリーム
+  (マジックミラー等) も使える)、ターン終了 1/16 回復 (`self_heal_sixteenth`)。
+
+### 判断・注意点
+- `さわぐ_start` は jpoke で値を `True` に置き換えるが、同じ ON_VOLATILE_START チェーンの他ハンドラ (ふくつのこころ・メンタルハーブ・キーのみ・
+  ラムのみ・あかいいと) はいずれも「さわぐ」でも True でも不一致なので、Rust は値を素通し (Val=Volatile)。
+- `HIDDEN_MOVE_ALLOWED_MOVES` の マグニチュード、`まるくなる_boost_power` の アイスボールは fj-data に無い (jpoke MOVES 未実装) ので省略。
+- display_reason は `ReasonStr::Volatile(..)` (文字列は揮発状態名と同一)。
