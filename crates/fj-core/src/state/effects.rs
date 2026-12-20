@@ -197,10 +197,10 @@ impl AilmentState {
             elapsed_turns: 0,
         }
     }
-    /// `is_active` (`model/ailment.py:46`)。
+    /// `is_active` (`model/ailment.py:46`): jpoke どおり `name != ""` (無効化中は false)。
     #[inline]
     pub fn is_active(&self) -> bool {
-        self.id != Ailment::None
+        self.name() != Ailment::None
     }
     /// 無効なら None (GameEffect.name)。
     #[inline]

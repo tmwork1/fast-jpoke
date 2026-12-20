@@ -249,7 +249,7 @@ fn run(scenario: &J) -> PyResult<J> {
     take_err(&script)?;
     let mut snaps = vec![b.diff_snapshot(0, Some(tracker.update(&b.rng)))];
     let mut seen = b.log.entries().len();
-    while b.can_continue(max_turns) {
+    while b.can_continue_mut(max_turns) {
         let c0 = script.lock().unwrap().next(&b, 0);
         let c1 = script.lock().unwrap().next(&b, 1);
         take_err(&script)?;

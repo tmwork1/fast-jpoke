@@ -32,7 +32,8 @@ pub struct SwitchMem {
     pub move_override_types: Option<ArrayVec<Type, 2>>,
     pub added_types: ArrayVec<Type, 3>,
     pub removed_types: ArrayVec<Type, 3>,
-    pub transform_types: Option<ArrayVec<Type, 2>>,
+    /// jpoke `list(target.types)` (追加タイプ込み。base 2 + added 3 で最大 5)。
+    pub transform_types: Option<ArrayVec<Type, 6>>,
     pub transform_weight: Option<f64>,
     pub pre_transform_moves: Option<ArrayVec<MoveSlot, 4>>,
     pub pre_transform_gender: Option<Gender>,

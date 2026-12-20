@@ -200,8 +200,8 @@ impl Battle {
                 s
             })
             .collect();
-        // jpoke は list(target.types) (追加タイプ込み)。契約型が 2 要素のため先頭 2 つ (DESIGN 要確認)。
-        let types: arrayvec::ArrayVec<_, 2> = t.types().into_iter().take(2).collect();
+        // jpoke は list(target.types) (追加タイプ込み)。
+        let types = t.types();
         let weight = t.weight();
         let gender = t.gender;
         let raw: [u16; 6] = std::array::from_fn(|i| t.get_raw_stat(i));

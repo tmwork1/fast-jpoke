@@ -51,7 +51,7 @@ impl Battle {
     /// 行動・交代とも `self.policies` に従う。
     pub fn play_out(&mut self, max_turns: i32) {
         assert!(self.turn >= 0, "play_out: start() を先に呼ぶこと");
-        while !self.finished() && self.turn < max_turns {
+        while self.can_continue_mut(max_turns) {
             self.step_auto();
         }
     }
@@ -80,9 +80,17 @@ impl Battle {
     pub fn can_continue(&self, max_turns: i32) -> bool {
         !self.finished() && self.turn < max_turns
     }
-    /// `finished` (`core/battle.py:2084`)。
-    /// jpoke は `judge_winner()` を呼ぶ (TOD 決着なら winner と保留ログを設定する) が、ここは `&self` のため
-    /// 判定のみ。HP 変化は modify_hp 内で judge_winner 済みなので通常は同値。
+    /// jpoke `can_continue` と同じ副作用 (`finished` → `judge_winner`) 付き。play_out / 差分ランナー用。
+    pub fn can_continue_mut(&mut self, max_turns: i32) -> bool {
+        !self.finished_mut() && self.turn < max_turns
+    }
+    /// jpoke `finished` と同じ副作用付き: `judge_winner()` を呼び、TOD 決着なら winner と保留ログを設定する。
+    pub fn finished_mut(&mut self) -> bool {
+        self.judge_winner().is_some()
+    }
+    /// `finished` (`core/battle.py:2084`) の判定のみ版 (`&self`)。
+    /// jpoke は `judge_winner()` を呼ぶ (TOD 決着なら winner と保留ログを設定する)。副作用が要る経路は `finished_mut`。
+    /// HP 変化は modify_hp 内で judge_winner 済みなので通常は同値。
     pub fn finished(&self) -> bool {
         self.winner.is_some() || (0..2).any(|s| self.seat_wiped_out(s))
     }
