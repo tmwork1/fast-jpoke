@@ -181,10 +181,13 @@ PYTHONPATH=$(pwd)/python ../poke-champ-bot/.venv/Scripts/python.exe scripts/ab_e
   = 時間の無駄)。判断は変わるので、切替・A/B 確認の後に別途評価 (offline_eval の自己対戦) すること。
 - **depth 3 到達率** (max_depth=3, time_limit=1.5 s, growth=100): 逐次 38%、並列 8 で 65% (上の結果)。根の手数が多い局面
   (交代 + メガ) で depth 2 が重く、growth=100 の見積もりで depth 3 を諦める局面が多い。並列 (`FJ_THREADS`) で上がる。
-- **depth 3 で探索 sim 内の技スロット範囲外** (`resolve_move_at`、fj-core `command.rs:120` の panic → `EngineError`): 到達率計測の
-  並列版で 9/181 局面。jpoke にも同じ箇所 (`resolve_move_at`) の IndexError があり、
-  core parity 生成で 2 局面が落ちている (PROGRESS S4-SRCH)。この 9 局面を jpoke の depth 3 で突合はしていない (遅すぎる)。例外は `choose_action` から出て agent の `_think` が軽量判断 (heuristic) に落とす (jpoke と同じ)。
-  深く読むほど当たりやすい。Rust の panic メッセージが stderr に出る (無害だが bot のログに混ざる)。
+- **depth 3 で探索 sim 内の技スロット範囲外** (`fast_jpoke.MoveIndexError` = `EngineError` かつ `IndexError`): jpoke のバグを
+  そのまま再現したもの。F1 の入れ子探索で割り込み交代待ちの盤面から sim が step すると、予約済みの `SWITCH_i` が交代フェーズで
+  消費されず、行動順決定で技スロット i として解決される (i ≥ 技数で例外、i < 技数は無言でスロット i の技)。
+  max_depth=3・締切なしで 193 局面中 23 局面 (記録 10 / 生成 13) が該当し、うち 4 局面を jpoke の depth 3 で突合して同じく
+  `IndexError` (`resolve_move_at`) を確認。例外は `choose_action` から出て agent の `_think` が軽量判断に落とす (jpoke と同じ)。
+  `except IndexError` でも `except fast_jpoke.EngineError` でも捕まる。Rust の panic メッセージは stderr に出さない
+  (fj-py の panic フック。調査時は `FAST_JPOKE_PANIC_TRACE=1`)。`interrupt="fallback"` (F1 の修正) では入れ子探索が無く、該当 23 局面とも正常終了する。
 - **控えのなげつける**: `fj.Battle.calc_damages` で攻撃側が控えのとき、jpoke は持ち物なしのなげつけるで `[0]` を返すが
   fast_jpoke は ValueError (他の技は jpoke も ValueError)。bot の `_switch_risks` は攻撃側 = 相手の場の個体なので影響しない。
 - **sim_eval**:

@@ -1,5 +1,84 @@
 # 進捗
 
+## サマリ (2026-12-21 最終統合時点)
+
+### フェーズ
+| フェーズ | 状態 | 内容 |
+|---|---|---|
+| 0 足場 | 完了 | workspace / maturin (abi3, windows-gnu) / CPython 互換 MT / 差分ハーネス |
+| 1 データ codegen | 完了 | `tools/codegen/gen.py` → fj-data。実数値・相性・性格を jpoke と全件突合 |
+| 2 コア | 完了 | 状態・ターン進行・イベント・ダメージ・命中・交代。素の技で差分一致 |
+| 3 ハンドラ | 完了 | **1,586/1,586** 移植 (champions 技 512 / 特性 213 / 道具 173 = 100%)、観測ベースの合法手 |
+| 4 観測・探索 | 完了 | build_observation、fj-search (minimax/blend、反復深化、Nested/Fallback、rayon)、bot 方策 sim_eval |
+| 5 PyO3・互換層・bot | 完了 | `fast_jpoke` API、`compat`、`integrations.poke_champ_bot`、A/B 不一致 0 |
+| 6 致死率 | 完了 | LethalFn **93/93**、`calc_lethal` |
+
+### パリティ (jpoke をオラクル。状態 + イベントログ + RNG 指紋を毎ターン比較)
+- 最終統合での実行 (全て不一致 0、xfail 0。詳細は末尾「最終統合」節):
+  - `bash scripts/check.sh` 緑: cargo test 458 (fj-core 424 / fj-data 6 / fj-search 27 + core_parity 1)、pytest 233 passed。
+  - `pytest -m slow` 1,405 passed (fuzz 基本/拡張 各 200、lethal 900、observe 100、bot parity 300 戦、core parity 1,000 局面、決定性ほか)。
+  - 大量ファジング: tests/diff の fuzz 基本 / 拡張 / champions を seed 10000〜27999 で各 18,000 (計 54,000 シナリオ)、
+    lethal 3 種 × 4,000 seed (12,000 シナリオ)、observe 3 種 × 4,000 seed (12,000 シナリオ)。
+- これまでの累計: 差分ファジング数十万シナリオ、lethal 41,636 クエリ、観測レコード約 7.8 万、探索 scores ビット一致 998/998 局面、
+  bot parity 910 戦、bot A/B (decision 648 局面 + sim_eval 500 戦 + mega 1,294 名) 不一致 0。
+
+### 性能 (release、8 スレッド機)
+| 項目 | jpoke | fast-jpoke |
+|---|---|---|
+| 1 ステップ (champions 3v3、SharedRandom) | 約 930 µs | 2.08 µs |
+| Battle clone / branch | — | 320 / 261 ns |
+| probe depth 1 中央値 (200 局面) | 16 ms | 91 µs |
+| depth 2 完走 (≤1.5 s) | 中央値 1.59 s / max 29.6 s | 100% (逐次 中央値 8.9 ms、8 並列 2.5 ms) |
+| bot `choose_action` depth 1 / 2 中央値 | 16 ms / 0.5〜1.1 s | 0.29 ms / 3〜5 ms (x56 / x160〜200) |
+| sim_eval 1 戦 (Python 込み) | 253 ms | 2.5 ms (Rust 内 1.5 ms) |
+| sim_eval 18,200 戦 (8 スレッド) | 約 1.5 h (1 プロセス換算) | 5.4 s (+ ジョブ構築 1.8 s) |
+| calc_lethal 1 クエリ | 0.82 ms | 0.015 ms (x53) |
+| depth 3 到達率 (time_limit 1.5 s, growth 100) | — | 逐次 38% / 8 並列 65% |
+
+### jpoke の疑わしい挙動 (全て fj で再現済み。上流での修正検討用)
+1. **探索 sim の技スロット範囲外 (`resolve_move_at` IndexError)**: 割り込み交代待ちの盤面 (とんぼがえり等の入れ子探索 = bot F1) から
+   sim が `step` すると、交代フェーズは `is_new_turn()==False` で予約済みの `SWITCH_i` を消費せず、同じ step 内で割り込みが解消した後の
+   行動順決定 (`speed_calculator.resolve_action_order` → `resolve_move_at`) が `SWITCH_i` を技スロット i として解決する。
+   i ≥ 技数で IndexError (bot の depth 3 で 23/193 局面)、**i < 技数では無言でスロット i の技として扱う** (評価が誤る)。
+   fj は同じ局面で `MoveIndexError` (EngineError + IndexError)。jpoke の depth 3 で 4 局面を突合し同じく IndexError を確認。
+2. Literal 外の reason: ムラっけ/ぎゃくじょう/あめまみれ の `modify_stats(reason=...)`、ゆうばく/うのミサイル の `modify_hp(reason="ability")`。
+3. VOLATILE_REMOVED の二重ログ: フェイント・いじげんホール・いじげんラッシュ。`_FAINT_REMOVE_VOLATILES` の "みきり" は存在しない揮発状態。
+4. トライアタックは `resolve_secondary_chance` の結果に関わらず `random()` を必ず 1 回引く (他の追加効果は chance<1 のときだけ)。
+5. 追加効果ヘルパ (`apply_ailment_to_defender` 等) が ON_HIT/ON_DAMAGE_HIT の値 (実ダメージ) を bool に置き換える。
+6. アイアンローラー (`value <= 0`) とアイススピナー (`value == 0 and not attacker.fainted`) の解除条件が不揃い。
+7. デカハンマー_apply_reuse_block: 揮発状態付与に失敗すると技自体が失敗する。
+8. はきだす_check_can_use: `count == 0` 判定のため count=None のたくわえるで失敗しない (calc_power は 0 扱い)。
+9. フライングプレス: 静的相性表 × `defender.types` で補正 (ON_CALC_DEF_TYPE_MODIFIER の他の特例を通らない)。
+10. みをけずる の HP 消費が `reason="self_cost"` 無し・source 無し (はらだいこ・みがわりは self_cost)。
+11. まほうのこな/みずびたし の失敗判定が `name in ("アルセウス", "シルヴァディ")` の完全一致 (別フォルム対象外)。
+12. いやしのねがい / さむいギャグ / しっぽきり が `can_switch_at` (とらわれ込み) を使い、とらわれ中は交代しない (テレポート・すてゼリフと不統一)。
+13. マルチタイプ_block_item_change / ARシステム が防がない場合も値を True に置き換える。
+14. さわぐ_start が ON_VOLATILE_START の値を True に置き換える。
+15. 観測ベースの合法手: 未公開のありじごく/じりょく/かげふみ下で方策が交代を選ぶと、本体は再検査せず交代を実行する (とらわれを無視できる)。
+16. MOVES 未収録の技名 (アイスボール・しぜんのめぐみ・マルチアタック・マグニチュード・おんがえし等) を含む集合定数 (比較は常に偽)。
+17. 観測: 既定 `copy_logs=True`。`_mask_command` は active 無しの非 selection フェーズで `OBSERVED_MOVE_INDEXES[None]` の KeyError。
+18. `Battle.step` はコマンドの型しか検証せず、存在しない技スロット・team 外の交代先は IndexError / 盤面破損 (fj は `InvalidCommandError`)。
+19. 致死率: メテオビームの lethal ハンドラが `boosts["spa"] += 1` で ±6 にクランプしない。状態異常・揮発状態の付与が直接代入でイベント非発火。
+    いのちがけで攻撃側が倒れた分岐があるとそのラウンドの残りを打ち切る。
+
+### bot の現挙動 F1〜F3 (A/B 一致を優先してそのまま再現。PHASE4_5 §1.6 / BOT_INTEGRATION §4)
+- F1: 探索 sim 内の自分の割り込み交代は入れ子の完全探索 (`interrupt="nested"`)。コスト増・上記 1 の IndexError の温床。
+  → 推奨 (速度・例外の面): `probe(..., interrupt="fallback")` (jpoke 既定) に変える。判断は変わる。
+- F2: decision の探索は観測マスクで相手の性格/努力値が まじめ/0 (推定型の性格・努力値は `_switch_risks` にしか効かない)。
+  → 改善候補: 推定型の性格・努力値を探索側の相手にも反映する。
+- F3: 観測が相手の未登場個体を選出から外すため、公開済みの相手が全員倒れると TOD 勝ち (+inf) と評価。
+  → 改善候補: 未登場の相手を推定型で選出に残す (交代候補として評価する)。
+- いずれも修正すると jpoke との A/B は一致しなくなる。切替・A/B 確認の後に offline_eval の自己対戦で評価すること。
+  depth 3 を常用するなら growth を `probe_result(...).depth_seconds` の depth3/depth2 比 p90 で再調整。
+
+### 残課題
+- 上記 1 (depth 3 の IndexError) は jpoke 側のバグ。fj は意味論を合わせて `MoveIndexError` を送出し (bot は heuristic に落ちる)、
+  Rust の panic メッセージは stderr に出さない (fj-py の panic フック。`FAST_JPOKE_PANIC_TRACE=1` で表示)。上流で直したら追従する。
+- jpoke との API 差: 控えのなげつける (持ち物なし) の `calc_damages` は jpoke [0] / fj ValueError。
+  `FastSimulator` は未移植効果・対戦中 unsupported/panic を SimError (jpoke より厳格)、seed は u32、bot-full/bot-shadow 方策は非対応。
+- bot の growth 未調整・depth 3 到達率 (逐次 38%)。Python 3.12 以上では `sum` の補償加算で blend の最終ビットが変わりうる (F5)。
+- `bench_search sample` は Windows 専用。
+
 ## Phase 0: 足場 (完了)
 
 ### 実施内容
@@ -916,3 +995,42 @@ jpoke `core/lethal.py` (計算エンジン) と `handlers/lethal.py` の LethalF
 - メテオビームの lethal ハンドラは `boosts["spa"] += 1` でランクを ±6 にクランプしない。
 - 状態異常・揮発状態の付与はレジストリを通さない直接代入で、登録イベントは発火しない。
 - 攻撃側が倒れた分岐 (いのちがけ) があると、そのラウンドの残りを打ち切る。
+
+## 最終統合 (master 22fd38c 以降)
+
+### depth 3 の「技スロット範囲外」(S5-BOT 申し送り)
+- 再現: `scripts/ab_engine.py` の到達率と同じ 200 局面 (記録 100 + 生成 100、瀕死除外 193) で max_depth=3・締切なし → 23 局面が
+  `EngineError: index out of bounds: the len is 4 but the index is 4|5` (逐次・並列とも決定的)。backtrace は
+  `run_interrupt_switch → 方策 (Nested の入れ子探索) → try_step → resolve_action_order → resolve_move_at`。
+- 原因 (jpoke も同じ): 割り込み交代待ちの盤面から入れ子 sim が `step` すると、交代フェーズは `is_new_turn()==false` で予約済みの
+  `Switch(i)` を消費せず、同じ step 内で割り込みが解消した後の行動順決定が `Switch(i)` を技スロット i として解決する。
+  i ≥ 技数で範囲外、i < 技数では無言でスロット i の技になる (両エンジン同じ。評価は誤るが一致はしている)。
+- jpoke 突合: 4 局面 (rec T4 / rec T2 / gen:7:2 / gen:7:28) を bot の jpoke `decision._probe` depth 3 で実行し、全て
+  `IndexError: list index out of range` (`command_manager.resolve_move_at` ← `speed_calculator.resolve_action_order`)。jpoke 側のバグ。
+- 対応 (意味論を jpoke に合わせる): `Battle::resolve_move_at` は範囲外で `panic_any(MoveSlotOutOfRange)` (型付きペイロード)。
+  fj-search `probe` は `SearchError::MoveSlot`、fj-py は新例外 `fast_jpoke.MoveIndexError(EngineError, IndexError)` に変換
+  (`except IndexError` も `except EngineError` も捕まる)。`fj_core::panic_message` に共通化 (sim_eval の Panic メッセージも同じ)。
+- stderr: fj-py の import 時に panic フックを入れ、fj-* クレート内の panic (全て catch_unwind で例外 / SimStatus になる) の
+  既定メッセージ出力を抑止。`FAST_JPOKE_PANIC_TRACE=1` で従来どおり表示。他ライブラリの panic は元のフックに委ねる。
+  slow テスト `test_depth3_move_slot_error_is_index_error_without_panic_spam` (gen:7:2、逐次と 4 並列、stderr に "panicked" が無い)。
+- `interrupt="fallback"` では入れ子探索が無く、該当 23 局面とも正常終了する。
+
+### 差分で見つかった fj のバグ (修正済み)
+- **へんしん後のうらみ** (champions fuzz seed 10997): jpoke `Pokemon.find_move` は現在の技に無ければ `pre_transform_moves` を探す
+  (2026-12-06 の jpoke 修正) が、fj は `get_move` 相当だった。メタモンが へんしん (PP 消費) → うらみ で fj だけ MOVE_FAILED。
+  `Pokemon::find_move_slot` / `move_slot(_mut)` を追加し、jpoke の `find_move(pp_consumed_move_name)` 6 箇所 (うらみ ×2、さいはい ×2、
+  ぶきみなじゅもん、ヒメリのみ選択) を置換。`ActiveMove::from_slot` はへんしん前のスロットでも `active_slot` が元のスロットへ解決する。
+  固定シナリオ `scenarios/transform_spite.json` (修正前のビルドで不一致を確認)。
+
+### テスト結果 (全て不一致 0・xfail 0)
+- `bash scripts/check.sh`: 緑 (cargo test 458、pytest 233)。`pytest -m slow`: 1,405 passed。
+- `FJ_FUZZ_START=10000..25000 (3,000 刻み) FJ_FUZZ_N=3000 -k "test_fuzz or fixed or p2d"`: 6 × 9,029 passed (fuzz 54,000)。
+  修正前に回した seed 10000〜15999 × 3 種 (18,000) で上記 1 件の不一致を検出。
+- `FJ_FUZZ_START=30000/32000 FJ_FUZZ_N=2000` lethal + observe: 2 × 12,016 passed。lethal 単独 seed 20000〜21999: 2 × 3,000 passed。
+
+### その他
+- `calc_lethal` / `LethalHitResult` を `fast_jpoke` 直下に公開 (`_native.pyi` に型)。
+- release wheel (`maturin build --release` → `target/wheels/fast_jpoke-0.1.0-cp311-abi3-win_amd64.whl`、1.1 MB) をクリーンな
+  uv venv (CPython 3.11.15 / 3.13.11) に入れ、README の使用例が全て動くことを確認。
+- README を全面改訂 (概要・ビルド・使用例・速度・一致保証)。冒頭にサマリ節を追加。
+
