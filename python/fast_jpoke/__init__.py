@@ -8,7 +8,7 @@ from fast_jpoke import _native
 from fast_jpoke._native import version
 
 _NATIVE_NAMES = (
-    "FastJpokeError", "UnknownNameError", "InvalidCommandError", "EngineError",
+    "FastJpokeError", "UnknownNameError", "InvalidCommandError", "EngineError", "MoveIndexError",
     "check_team", "PreparedTeam", "Battle",
     "SearchConfig", "ProbeResult", "BotParams", "BotPolicy",
     "SimOutcome", "sim_eval_many",
@@ -22,6 +22,7 @@ try:
         EngineError,
         FastJpokeError,
         InvalidCommandError,
+        MoveIndexError,
         PreparedTeam,
         ProbeResult,
         SearchConfig,

@@ -51,6 +51,8 @@ pub enum SearchError {
     Config(String),
     /// エンジン内部エラー (panic を捕捉した場合のメッセージ等)。
     Engine(String),
+    /// 探索 sim 内の技スロット範囲外 (jpoke `resolve_move_at` の IndexError 相当)。
+    MoveSlot(fj_core::MoveSlotOutOfRange),
 }
 
 impl From<InvalidCommand> for SearchError {
@@ -585,13 +587,9 @@ pub fn probe(b: &mut Battle, me: u8, cfg: &SearchConfig) -> Result<ProbeResult, 
         b.phase = old;
         r
     }))
-    .unwrap_or_else(|e| {
-        let msg = e
-            .downcast_ref::<String>()
-            .cloned()
-            .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
-            .unwrap_or_else(|| "panic".into());
-        Err(SearchError::Engine(msg))
+    .unwrap_or_else(|e| match e.downcast_ref::<fj_core::MoveSlotOutOfRange>() {
+        Some(m) => Err(SearchError::MoveSlot(*m)),
+        None => Err(SearchError::Engine(fj_core::panic_message(&*e))),
     })
 }
 

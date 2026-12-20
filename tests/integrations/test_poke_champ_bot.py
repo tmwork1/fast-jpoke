@@ -162,3 +162,25 @@ def test_sim_play_matches_bot(bot):
     assert fs.unevaluable(team) == [] and js.unevaluable(team) == []
     assert fs.play_batch([(team, opp, 0, 11), (team, opp, 1, 12)], threads=2) == [
         FastSimulator(_NoMeta()).play(team, opp, 0, 11), FastSimulator(_NoMeta()).play(team, opp, 1, 12)]
+
+
+@pytest.mark.slow
+def test_depth3_move_slot_error_is_index_error_without_panic_spam(bot, capfd):
+    """depth 3 の探索 sim で技スロット範囲外 (jpoke も同局面で resolve_move_at の IndexError)。
+    MoveIndexError (EngineError + IndexError) になり、Rust の panic メッセージが stderr に出ないこと。"""
+    from fast_jpoke.integrations.poke_champ_bot import decision as fd
+    from poke_champ_bot.meta import Meta
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import ab_engine as ab
+    finally:
+        sys.path.remove(str(ROOT / "scripts"))
+    pos = ab.generated_positions(3, 7, Meta.load(), bot["bs"])[2]   # gen:7:2 (S5-BOT の到達率計測で落ちた局面)
+    assert pos["id"] == "gen:7:2"
+    for th in (None, 4):
+        with pytest.raises(fj.MoveIndexError) as ei:
+            fd.probe(pos["state"], pos["team"], pos["builds"], lead=None, max_depth=3, time_limit=INF,
+                     growth=None, threads=th)
+        assert isinstance(ei.value, IndexError) and isinstance(ei.value, fj.EngineError)
+        assert "move slot out of range" in str(ei.value)
+    assert "panicked" not in capfd.readouterr().err

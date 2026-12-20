@@ -117,7 +117,16 @@ impl Battle {
                 None => ActiveMove::temp(Move::Struggle, false),
             },
             Command::Move(i) | Command::Terastal(i) | Command::Megaevol(i) | Command::Switch(i) => {
-                ActiveMove::from_slot(att, i, &self.mon(att).moves[i as usize])
+                let moves = &self.mon(att).moves;
+                match moves.get(i as usize) {
+                    Some(m) => ActiveMove::from_slot(att, i, m),
+                    // jpoke: `attacker.moves[command.index]` の IndexError
+                    None => std::panic::panic_any(super::MoveSlotOutOfRange {
+                        seat,
+                        cmd,
+                        len: moves.len() as u8,
+                    }),
+                }
             }
         }
     }
@@ -261,6 +270,19 @@ mod tests {
     }
 
     /// 範囲外の技スロット・交代先は try_step が実行前に弾く (盤面不変)。チーム内なら選出外でも可。
+    #[test]
+    fn resolve_move_at_out_of_range_panics_with_typed_payload() {
+        let mut b = test_battle(vec![mon(100), mon(100)], vec![mon(100)]);
+        let n = b.mon(b.active(0).unwrap()).moves.len() as u8;
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            b.resolve_move_at(0, Command::Switch(n));
+        }));
+        let p = r.unwrap_err();
+        let e = p.downcast_ref::<crate::MoveSlotOutOfRange>().unwrap();
+        assert_eq!((e.seat, e.cmd, e.len), (0, Command::Switch(n), n));
+        assert!(crate::panic_message(&*p).starts_with("move slot out of range"));
+    }
+
     #[test]
     fn try_step_rejects_out_of_range_before_mutating() {
         let mut b = test_battle(vec![mon(100), mon(100)], vec![mon(100)]);

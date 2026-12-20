@@ -11,6 +11,7 @@ def test_hierarchy():
     assert issubclass(n.InvalidCommandError, n.FastJpokeError) and issubclass(n.InvalidCommandError, ValueError)
     assert issubclass(n.EngineError, n.FastJpokeError) and issubclass(n.EngineError, RuntimeError)
     assert not issubclass(n.EngineError, ValueError)
+    assert issubclass(n.MoveIndexError, n.EngineError) and issubclass(n.MoveIndexError, IndexError)
     assert n.FastJpokeError.__module__ == "fast_jpoke"
 
 

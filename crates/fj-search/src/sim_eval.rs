@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use arrayvec::ArrayVec;
-use fj_core::{Battle, BattleOption, Pokemon, PokemonBuild};
+use fj_core::{panic_message, Battle, BattleOption, Pokemon, PokemonBuild};
 use rayon::prelude::*;
 
 use crate::policy::{BotPolicy, DecisionTrace, PolicySink};
@@ -78,16 +78,6 @@ fn sim_option() -> BattleOption {
         terastal: false,
         mega_evolution: true,
         ..BattleOption::default()
-    }
-}
-
-fn panic_message(p: &(dyn std::any::Any + Send)) -> String {
-    if let Some(s) = p.downcast_ref::<&str>() {
-        (*s).to_string()
-    } else if let Some(s) = p.downcast_ref::<String>() {
-        s.clone()
-    } else {
-        "panic".to_string()
     }
 }
 

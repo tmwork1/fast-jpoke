@@ -27,6 +27,7 @@ pub fn search_err(e: SearchError) -> PyErr {
         }
         SearchError::Config(m) => bad(m),
         SearchError::Engine(m) => errors::engine(m),
+        SearchError::MoveSlot(e) => errors::move_index(e),
     }
 }
 
