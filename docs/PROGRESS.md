@@ -101,3 +101,27 @@ bash scripts/check.sh
 - 方策は `Battle.policies` (Clone enum + `External(Arc<dyn Fn>)`)。ハンドラ (レッドカード等) → run_switch_at → だっしゅつパック → 方策 の経路があるため引数渡し不可。
 - 依存追加: `arrayvec`。fj-data に `Default (=None)` impl を追加。
 - `#![allow(unused_variables, dead_code, …)]` は契約段階用 (Phase 2 統合時に外す)。
+
+## Phase 2 P2-C: ダメージ・素早さ (完了, 統合待ち)
+
+### 実施内容
+- `engine/damage.rs`: `calc_damages` / `roll_damage` / `calc_{atk,def}_type_modifier` / `calc_final_{power,attack,defense}` /
+  テラ威力底上げ / 監視値 `dmg` / 外部問い合わせ `query_*` (`_prepare_move_for_query` 相当の `with_query_move`)。全 ON_CALC_* を jpoke と同順で emit。
+  整数演算は非公開純関数 (`stab_base` `type_chart_modifier` `final_power_arith` `final_stat_arith` `max_damage` `apply_rolls`
+  `tera_floor_applies` `attack_stat_source` `crit_rank`) に分離。
+- `engine/speed.rs`: `calc_effective_speed` (computing_speed ビットで再入ガード) / `calc_speed_order_key` / `calc_move_priority` /
+  `resolve_speed_order` (全員同値時のみ shuffle) / `resolve_action_order` (降順安定ソート + 同 key グループ毎に shuffle、長さ 1 は RNG 非消費)。
+- `py.rs` は変更なし。
+
+### 検証
+- `tools/gen_damage_golden.py` (jpoke venv): 特性・持ち物なし、ハンドラを持たない攻撃技 105 種 (イカサマ/ボディプレス/physical_damage 技を 10% 混ぜる)、
+  種族・レベル・性格・個体値・努力値・ランク・テラ (ステラ消費済み含む)・急所をランダムに 1200 ケース。`battle.events.handlers` が空のケースのみ。
+  出力 `engine/damage_golden.txt` (214KB、ダメージ列は先頭値+差分桁)。
+- `golden_pure` (常時, 0.01s): 純関数を Battle メソッドと同順に組み、実数値は fj_data::stats で再計算して全件一致。
+- `golden_battle` (`#[ignore]`): Battle 構築 → `query_calc_damages` で全件突合。**P2-A (PokemonBuild/Pokemon::new/Battle::new/types 等)・
+  P2-B (emit/register_effect)・P2-D (is_floating/deals_physical_damage/resolve_base_power) 統合後に ignore を外すこと**。
+
+### 判断・注意点
+- `calc_final_power(.., critical)`: jpoke 公開版は critical 引数なし (ctx.critical=False)。契約署名に合わせ ctx.critical に入れる。`query_move_power` は false。
+- 問い合わせの素通し判定は `mv.data().handlers.is_empty()` と `reg.has_any(ON_MODIFY_MOVE_TYPE/CATEGORY/BASE_POWER, ON_SETUP_MOVE)` (jpoke は空リストを del するので同値)。
+- 天候補正はハンドラ (ON_CALC_DAMAGE_MODIFIER) 経由なのでゴールデン対象外 (Phase 3 の差分テストで扱う)。
