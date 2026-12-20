@@ -278,3 +278,41 @@ bash scripts/check.sh
 ### 注意
 - `maturin develop` はリポジトリ直下で実行すること (crates/fj-py で実行すると別名パッケージ fj-py が入り、古い `_native` が残る)。
 - 移植済み関数: 1 → 18 (lead 13 + 見本 4 + わるあがき)。
+
+## Phase 3 H-ms1: move_status {a,ka,sa,ta} (ブランチ実装済み・統合待ち)
+
+### 実施内容
+- `handlers/move_status/{a,ka,sa,ta}.rs` に担当 157 関数を全て移植 (champions 130 / 非 champions 27)。英字始まりの
+  `on_blow_apply` / `on_blow_check_switch_target` / `blow` は a.rs (PHASE3 の担当表どおり)。gen_dispatch 再生成。
+- 単体テスト 41 件 (ハンドラ直接呼び出し、最小データ)。
+- 差分: `supported/H-ms1.json` に依存の揃った 64 技 (能力変化・回復・いたみわけ・ガードシェア/スワップ・スピードスワップ・
+  くろいきり・さいはい・ほえる/ふきとばし・すてゼリフ・テレポート・おきみやげ・コートチェンジ・うつしえ/スキルスワップ・
+  テクスチャー/テクスチャー２・つぼをつく・ちからをすいとる・うらみ・さいきのいのり 等)。固定シナリオ
+  `scenarios/H-ms1_status_moves.json`。
+- 依存判定は「技のハンドラ全移植 + ハンドラ本体が文字列で参照する揮発状態/場/状態異常のハンドラ全移植」で機械判定し、
+  `apply_confusion` (こんらん) 経由のあやしいひかり/ちょうおんぱ/てんしのキッス と たんじゅん (H-ab2) 依存の
+  シンプルビームを手で除外。残り (状態異常・揮発状態・天候/地形/場の技) は H-it / H-vf のマージ後に追記できる。
+
+### 差分結果
+- `FJ_FUZZ_N=500 pytest tests/diff -k fuzz`: 1000 件一致 (xfail 0)。
+- H-ms1 の技 + 攻撃技 4 種だけで組んだ重点ファジング (基本 + 拡張、max_turns=20) 4,600 件一致 (xfail 0)。
+
+### 判断・注意点
+- `テクスチャー2` の `last_move.type`: スロットの技はスロットの ty、一時技 (slot=None) はデータ値で近似
+  (jpoke は Move オブジェクトの type)。非 champions。
+- `_INSTRUCT_BLOCKED_MOVES` / テクスチャー2 の判定タイプ上書きは技データに無い名前を含むので名前文字列で比較。
+- `さいはい_instruct`: `effect_handlers(Move)` から ON_BEFORE_APPLY_MOVE / ON_STATUS_HIT を `reg.off` → run_move →
+  `reg.on` (jpoke の events.off/on と同順。再登録は末尾追加)。
+- しっぽきり: `BatonData { boosts: None, volatiles: [(みがわり, hp)] }` (jpoke の `"boosts": {}`)。
+
+### 共通化候補 (指揮者へ)
+- MOVE_FAILED ログ + `HR::stop(false)` (`fail`)、`def(c)` (defender unwrap) — a/ka/sa/ta で重複、他の move_* でも必要。
+- `pp_consumed_slot` (最後に PP を消費した技のスロット添字; うらみ/さいはい、ms2 側のねごと等でも要りそう)。
+- `cure_team_ailment` (いやしのすず/アロマセラピー)、`heal_ratio` (HP 満タン失敗 + 割合回復)、`bench(seat)` の MonRef 反復。
+- engine 側 API があると良いもの: `Pokemon::ranked_stat(Stat)` (jpoke `ranked_stats`)、`LastMove` の type 解決
+  (`last_move.type`)、サイド場の `is_active(seat, SideField)` (現状 `b.sides[s].slots[f as usize]` 直参照)。
+
+### jpoke 疑義 (再現済み・未修正)
+- `いやしのねがい_apply` / `さむいギャグ` / `しっぽきり_check` は `can_switch_at` (とらわれ判定込み) を使うため、
+  とらわれ状態だと失敗/交代しない。いやしのねがい・さむいギャグはとらわれでも交代できるはず (テレポート・すてゼリフは
+  控え生存のみで判定しており不統一)。
