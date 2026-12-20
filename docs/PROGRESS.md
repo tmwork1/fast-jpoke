@@ -834,3 +834,34 @@ bash scripts/check.sh
 - jpoke との既知の差: 控えのなげつける (持ち物なし) の calc_damages。jpoke は [0]、fj は ValueError。
 - depth 3 到達率は締切 1.5 s で 30〜50%。根の手数が多い局面 (交代 + テラ/メガ) で depth 2 が重い。
 - `bench_search sample` は Windows 専用。backtrace クレートは windows-gnu では dlltool が無くビルドできないため、object の COFF シンボル表で代替している。
+
+## S5-BOT: poke-champ-bot 用バックエンドと A/B (fast-jpoke 側のみ。bot は読み取り専用)
+
+### 実施内容
+- `python/fast_jpoke/integrations/poke_champ_bot/` (`fast_jpoke` 本体の import では読み込まない。bot の import は各関数の呼び出し時):
+  - `decision.py`: `probe` = bot `decision._probe` の差し替え (同じ引数・戻り値。キーは bot の jpoke `Command`)。前処理
+    (`_opponent_lineup`/kwargs/同期) は bot と同じ規則を fj データで実装 (bot 行番号を doc に)、探索は `fj.Battle.probe`。
+    TUNABLE は呼び出しごとに bot `decision` の現在値。`probe_result` (深さ・秒)、`choose_action`/`choose_switch` (後処理は bot)。
+  - `sim_eval.py`: `FastSimulator` (`JpokeSimulator` 互換。policy bot/minimax)、`play_batch` (並列)、`prefetch_into`
+    (pipeline `CachedSim.prefetch` の置き換え)、`belief_index`、`bot_params`。
+  - `mega.py`: `MEGA_STONES` (遅延 Mapping)、`mega_name`/`can_mega`/`is_mega`、`mega_base_of`/`mega_forms`/`build_mega_index` (team_preview 同値)。
+  - `_bot.py`: bot の読み取り専用 import (`FJ_POKE_CHAMP_BOT_SRC` > 親ディレクトリの `poke-champ-bot/src`)。`engine_from_config`。
+- `scripts/ab_engine.py`: bot の jpoke 経路と fj 経路を同じ入力で比較 (decision: 記録局面 408 + 生成局面、深さ固定・締切なし、
+  scores ビット一致・リスク・Action、fj は逐次/並列。sim_eval: 結果・判断回数・play_batch。mega。`--reach`)。bot の
+  `decision._probe` / fj `probe` は実行時だけ包んで scores を取る (ファイルは変更しない、`sys.dont_write_bytecode`)。
+- `docs/BOT_INTEGRATION.md`: 切替手順 (wheel、bot に当てる diff、config `"engine"`、A/B、既知の差)。
+- テスト `tests/integrations/` (10 件 0.8 s。bot が無ければ 3 件 skip)。
+
+### 結果 (詳細は BOT_INTEGRATION.md §3)
+- **不一致 0**: decision depth 1 記録 408 / 生成 200、depth 2 記録 20 / 生成 20 (逐次・並列とも)、sim_eval 500 戦 (+ play_batch = 逐次)、
+  mega 1294 名 + team_preview 380 スプライト (bot venv = MS Store 3.11.9 + abi3 wheel の .pyd で実行)。
+- 速度 (choose_action 中央値): depth 1 16 ms → 0.3 ms (x56)、depth 2 0.5〜1.1 s → 3〜5 ms (x160〜200、並列 8 で 1.7 ms)。
+  sim_eval 1 戦 253 ms → 2.5 ms (Python 込み)、play_batch 976 戦/s。depth 3 到達率 (1.5 s, growth=100) 逐次 38% / 並列 8 65%。
+
+### 判断・注意
+- bot の型 (PokemonBuild/BattleState/Command/SimError) は bot を import して使う。bot の private 関数のうち前処理は fj 側に複製
+  (jpoke データに依存させないため)、後処理 (`_best` 等) は bot のものを呼ぶ (二重実装を避ける)。
+- `FastSimulator` は check_team の未移植効果・対戦中の unsupported/panic を SimError にする (jpoke より厳格)。seed は u32 のみ。
+- depth 3 で `resolve_move_at` の技スロット範囲外 (jpoke と同種の IndexError) が並列計測で 9/181 局面 → EngineError。
+  jpoke の depth 3 とは未突合。Rust の panic メッセージが stderr に出る。
+- `team_preview.mega_forms("シャリタツ")` は bot の現挙動で [] (loose=True で改善可。bot 側判断)。
