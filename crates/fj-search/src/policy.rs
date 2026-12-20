@@ -76,7 +76,7 @@ pub struct BotParams {
 }
 
 impl Default for BotParams {
-    /// bot `d5589d2` の既定値 (`decision.py:51-52`, `_ABILITY_IMMUNE` `decision.py:540-542`)。
+    /// bot `d5589d2` の既定値 (`decision.py:51-52`, `_ABILITY_IMMUNE` `decision.py:541-543`)。
     fn default() -> Self {
         use Ability as A;
         use Type as T;
@@ -194,8 +194,8 @@ impl BotPolicy {
                 PolicyKind::Bot => self.choose_bot(obs, seat, stats, &ctl),
                 PolicyKind::PlainMinimax => self.choose_minimax(obs, seat, &ctl),
             };
-            let unsupported = obs.unsupported
-                || ctl.unsupported.load(std::sync::atomic::Ordering::Relaxed);
+            let unsupported =
+                obs.unsupported || ctl.unsupported.load(std::sync::atomic::Ordering::Relaxed);
             (r.map(|(c, s)| (obs.turn, c, s)), unsupported)
         });
         if unsupported {
@@ -231,8 +231,9 @@ impl BotPolicy {
     ) -> Result<(Command, Scores), SearchError> {
         self.wire_fallback(obs, seat);
         let belief = self.belief.as_deref();
-        let mut scores = evaluate_commands(obs, seat, self.search.max_depth, &self.search, belief, ctl)
-            .map_err(abort_err)?;
+        let mut scores =
+            evaluate_commands(obs, seat, self.search.max_depth, &self.search, belief, ctl)
+                .map_err(abort_err)?;
         if scores.0.is_empty() {
             stats.blind_calls += 1;
             let cmds = obs.available_commands(seat);
@@ -298,11 +299,7 @@ impl BotPolicy {
     /// 以降の判断は探索せず合法手の先頭)。
     pub fn into_switch_policy(self: Arc<Self>, sink: Arc<PolicySink>) -> SwitchPolicy {
         SwitchPolicy::External(Arc::new(move |b: &mut Battle, seat: u8| {
-            let first = *b
-                .state(seat)
-                .last_available
-                .first()
-                .expect("合法手が無い");
+            let first = *b.state(seat).last_available.first().expect("合法手が無い");
             if sink.error.lock().unwrap().is_some() {
                 return first;
             }
@@ -444,10 +441,7 @@ pub fn switch_risks(b: &mut Battle, me: u8, sel: &[u8]) -> ArrayVec<(u8, f64), 6
 pub fn penalize(scores: &mut Scores, risks: &[(u8, f64)], penalty: f64) {
     for (c, sc) in scores.0.iter_mut() {
         if let Command::Switch(i) = *c {
-            let r = risks
-                .iter()
-                .find(|(k, _)| *k == i)
-                .map_or(0.0, |(_, r)| *r);
+            let r = risks.iter().find(|(k, _)| *k == i).map_or(0.0, |(_, r)| *r);
             if r >= 1.0 && sc.is_finite_or_nan() {
                 *sc -= penalty;
             }
@@ -505,8 +499,11 @@ pub fn best(
         .copied()
         .filter(|&(c, _)| bot_kind(c).is_some_and(|k| kinds.contains(k)))
         .collect();
-    let ok: ArrayVec<(Command, f64), 24> =
-        cands.iter().copied().filter(|&(c, _)| !invalid(c)).collect();
+    let ok: ArrayVec<(Command, f64), 24> = cands
+        .iter()
+        .copied()
+        .filter(|&(c, _)| !invalid(c))
+        .collect();
     let mut pool = if ok.is_empty() { cands } else { ok };
     if !pool.is_empty() && pool.iter().all(|&(_, s)| s == f64::NEG_INFINITY) {
         // heur_of("MOVE", idx) > 0.05 (kind を MOVE 固定で引く)
@@ -619,7 +616,8 @@ mod tests {
 
     /// 先頭を繰り出し、残りは控え (seed=1)。
     pub(crate) fn battle_teams(t0: &[PokemonBuild], t1: &[PokemonBuild]) -> Battle {
-        let team = |t: &[PokemonBuild]| t.iter().map(Pokemon::new).collect::<ArrayVec<Pokemon, 6>>();
+        let team =
+            |t: &[PokemonBuild]| t.iter().map(Pokemon::new).collect::<ArrayVec<Pokemon, 6>>();
         let mut b = Battle::new([team(t0), team(t1)], 1, 3, BattleOption::default());
         let s0: Vec<u8> = (0..t0.len() as u8).collect();
         let s1: Vec<u8> = (0..t1.len() as u8).collect();
@@ -641,14 +639,26 @@ mod tests {
 
     #[test]
     fn move_value_cases() {
-        let p = build(S::Pikachu, &[M::Thunderbolt, M::Thunder, M::ThunderWave, M::Tackle]);
+        let p = build(
+            S::Pikachu,
+            &[M::Thunderbolt, M::Thunder, M::ThunderWave, M::Tackle],
+        );
         let water = [Type::Water];
-        assert_eq!(move_value(&p, 0, &water, 10, None, IMM), 90.0 * 1.5 * 2.0 * 1.0 / 90.0);
-        assert_eq!(move_value(&p, 1, &water, 10, None, IMM), 110.0 * 1.5 * 2.0 * 0.7 / 90.0);
+        assert_eq!(
+            move_value(&p, 0, &water, 10, None, IMM),
+            90.0 * 1.5 * 2.0 * 1.0 / 90.0
+        );
+        assert_eq!(
+            move_value(&p, 1, &water, 10, None, IMM),
+            110.0 * 1.5 * 2.0 * 0.7 / 90.0
+        );
         assert_eq!(move_value(&p, 2, &water, 10, None, IMM), 0.01);
         assert_eq!(move_value(&p, 3, &[], 10, None, IMM), 40.0 / 90.0);
         assert_eq!(move_value(&p, 0, &[Type::Ground], 10, None, IMM), 0.0);
-        assert_eq!(move_value(&p, 0, &water, 10, Some(Ability::VoltAbsorb), IMM), 0.0);
+        assert_eq!(
+            move_value(&p, 0, &water, 10, Some(Ability::VoltAbsorb), IMM),
+            0.0
+        );
         assert_eq!(move_value(&p, 0, &water, 0, None, IMM), -1.0);
         assert_eq!(move_value(&p, 4, &water, 10, None, IMM), -1.0);
         // 変化技は PP 切れなら -1 (PP 判定が先)
@@ -679,10 +689,17 @@ mod tests {
     fn best_basic_and_ties() {
         let k = CmdKindMask::BOT;
         // 最大値、同点は先勝ち
-        let s = sc(&[(Command::Move(0), 1.0), (Command::Move(1), 1.0), (Command::Switch(1), 0.5)]);
+        let s = sc(&[
+            (Command::Move(0), 1.0),
+            (Command::Move(1), 1.0),
+            (Command::Switch(1), 0.5),
+        ]);
         assert_eq!(best(&s, k, &[], 0.15), Some(Command::Move(0)));
         // 同点は tiebreak (heur) が大きい方
-        assert_eq!(best(&s, k, &[(0, 0.5), (1, 0.7)], 0.15), Some(Command::Move(1)));
+        assert_eq!(
+            best(&s, k, &[(0, 0.5), (1, 0.7)], 0.15),
+            Some(Command::Move(1))
+        );
         // メガは +bonus
         let s = sc(&[(Command::Move(0), 1.0), (Command::Megaevol(0), 0.9)]);
         assert_eq!(best(&s, k, &[], 0.15), Some(Command::Megaevol(0)));
@@ -692,7 +709,10 @@ mod tests {
         // TERASTAL は kinds 外
         let s = sc(&[(Command::Terastal(0), 9.0), (Command::Move(0), 0.0)]);
         assert_eq!(best(&s, k, &[], 0.15), Some(Command::Move(0)));
-        assert_eq!(best(&sc(&[(Command::Terastal(0), 1.0)]), k, &[], 0.15), None);
+        assert_eq!(
+            best(&sc(&[(Command::Terastal(0), 1.0)]), k, &[], 0.15),
+            None
+        );
         assert_eq!(best(&Scores::default(), k, &[], 0.15), None);
     }
 
@@ -701,9 +721,15 @@ mod tests {
         let k = CmdKindMask::BOT;
         let s = sc(&[(Command::Move(0), 2.0), (Command::Move(1), 1.0)]);
         // 無効技 (0.0) は評価値が高くても選ばない
-        assert_eq!(best(&s, k, &[(0, 0.0), (1, 1.0)], 0.15), Some(Command::Move(1)));
+        assert_eq!(
+            best(&s, k, &[(0, 0.0), (1, 1.0)], 0.15),
+            Some(Command::Move(1))
+        );
         // 全部無効なら cands のまま
-        assert_eq!(best(&s, k, &[(0, 0.0), (1, 0.0)], 0.15), Some(Command::Move(0)));
+        assert_eq!(
+            best(&s, k, &[(0, 0.0), (1, 0.0)], 0.15),
+            Some(Command::Move(0))
+        );
         // tiebreak に無い技は対象外
         assert_eq!(best(&s, k, &[(1, 0.0)], 0.15), Some(Command::Move(0)));
     }
@@ -719,9 +745,15 @@ mod tests {
             (Command::Move(2), ni),
         ]);
         // 変化技 (0.01) は攻撃技扱いしない。heur 最大の攻撃技
-        assert_eq!(best(&s, k, &[(0, 0.01), (1, 0.3), (2, 1.2)], 0.15), Some(Command::Move(2)));
+        assert_eq!(
+            best(&s, k, &[(0, 0.01), (1, 0.3), (2, 1.2)], 0.15),
+            Some(Command::Move(2))
+        );
         // 攻撃技が無ければ従来どおり (heur: SWITCH=-1, MOVE=0.01 → MOVE_0)
-        assert_eq!(best(&s, k, &[(0, 0.01), (1, 0.01), (2, 0.01)], 0.15), Some(Command::Move(0)));
+        assert_eq!(
+            best(&s, k, &[(0, 0.01), (1, 0.01), (2, 0.01)], 0.15),
+            Some(Command::Move(0))
+        );
         // NaN: Python のタプル比較 (NaN は != なので > で比較され偽)
         let s = sc(&[(Command::Move(0), f64::NAN), (Command::Move(1), 5.0)]);
         assert_eq!(best(&s, k, &[], 0.15), Some(Command::Move(0)));
@@ -809,7 +841,10 @@ mod tests {
             let m = b.mon(o);
             format!(
                 "{:?} {:?} {:?} {:?} {:?} {:?} {} {:?}",
-                m.moves.iter().map(|s| (s.id, s.revealed)).collect::<Vec<_>>(),
+                m.moves
+                    .iter()
+                    .map(|s| (s.id, s.revealed))
+                    .collect::<Vec<_>>(),
                 m.item,
                 m.ability,
                 m.base_ability,
@@ -821,8 +856,16 @@ mod tests {
         };
         let m = obs.mon(o);
         assert_eq!(
-            m.moves.iter().map(|s| (s.id, s.revealed)).collect::<Vec<_>>(),
-            vec![(M::Earthquake, false), (M::Surf, false), (M::Tackle, false), (M::DoubleEdge, false)]
+            m.moves
+                .iter()
+                .map(|s| (s.id, s.revealed))
+                .collect::<Vec<_>>(),
+            vec![
+                (M::Earthquake, false),
+                (M::Surf, false),
+                (M::Tackle, false),
+                (M::DoubleEdge, false)
+            ]
         );
         assert_eq!((m.item.id, m.item.revealed), (Item::FocusSash, false));
         // 公開済みの特性は上書きしない
@@ -839,7 +882,10 @@ mod tests {
 
     #[test]
     fn fallback_shared_advances_decision_rng() {
-        let mut b = battle_teams(&[mon(S::Pikachu, M::Tackle)], &[mon(S::Magikarp, M::Tackle)]);
+        let mut b = battle_teams(
+            &[mon(S::Pikachu, M::Tackle)],
+            &[mon(S::Magikarp, M::Tackle)],
+        );
         let cmds = [Command::Move(0), Command::Move(1), Command::Move(2)];
         let mut r = b.decision_rng().clone();
         let want = cmds[r.choice_index(3)];
