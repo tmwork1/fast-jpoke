@@ -620,3 +620,33 @@ bash scripts/check.sh
   型・署名スケルトン (本体 `todo!`)。担当表は docs/CONTRACT4.md。
 - 差分: `FJ_FUZZ_N=300 -k "fuzz or fixed"` 1315 件一致、`scripts/check.sh` 緑。bench_playout: 1.44 µs/step、clone 605 ns / branch 752 ns (Battle 11,168 B)。
 
+
+## S5-COMPAT (Python 互換層)
+
+### 実施内容
+- `fast_jpoke.compat`:
+  - `Command` (生成物 `compat/command.py`): jpoke `Command` と同じ名前・値・順序。**62 メンバー** (STRUGGLE/FORCED + 6 種 × 0〜9。
+    設計書の「72 名」は誤り)。メソッドは `_command_base.py` (jpoke と同挙動、STRUGGLE/FORCED が `is_move` になる点も同じ、
+    identity hash)。`Command.of(str|Command|jpoke Command)`、`commands_to_enum(scores)`。
+  - TeamSpec ヘルパ (`team.py`): `mon_spec` (add_pokemon kwargs 形に正規化、None→既定、evs 0..32 の Mapping=部分/6 列=全置換、
+    能力値キー別名 H/A/B/C/D/S 等、`megaevolved`/`resolve`)、`from_build` (bot `PokemonBuild`/`meta.Build`/Mapping/属性オブジェクト)、
+    `team_spec`、`validate_spec` (名前の既知判定のみ。最終判定は `fj.check_team`)、`mega_name`。
+  - `compat.data`: jpoke.data 互換の読み取り Mapping (POKEDEX/MOVES/ITEMS/ABILITIES/TYPES/TYPE_MODIFIER/NATURES/NATURE_MODIFIER/
+    MEGA_STONES/MEGA_POKEMONS/LEARNSETS、`get_type_effectiveness`)。値は凍結 dataclass (静的フィールドのみ、リストは tuple)。
+    データは生成物 `_data_gen.py` (zlib+base85 の JSON 145 KB、初回アクセスで展開 ~0.15 s) でネイティブ非依存。
+  - `compat.mega`: `get_mega_base`/`get_mega_forms` はネイティブ優先、無ければ Python 実装 (`py_*`, jpoke と同じ構築・後勝ち)。
+    loose=True は「完全一致が空 かつ 括弧なし名」のときだけ `strip_form(base)==name` の和 (括弧付き未登録名は {})。
+- `fast_jpoke/__init__.py`: ネイティブの公開名を再輸出 (古いビルドではあるものだけ)。`fast_jpoke.data`: `_native.data` の型付きラッパ。
+  `_native.pyi` (CONTRACT4 署名)、`py.typed`。
+- 生成器 `tools/codegen/gen_compat.py` (`--check` あり。jpoke 更新時に再実行)。鮮度は pytest `test_generated_up_to_date` でも検査。
+
+### テスト (`tests/compat`, 0.5 s)
+- 24 passed: Command/compat.data/mega(Python 実装) の jpoke 全件突合 (全種族・全技・全 learnset・相性表)、TeamSpec 正規化と
+  jpoke `add_pokemon(**spec)` の受理。
+- 10 xfail (`needs_native`, ネイティブに属性が無いと run=False): ネイティブ mega API の jpoke 全種族一致・loose の Python 実装一致、
+  `data.species/move/is_known/type_effectiveness/resolve_species/mega_stones` の一致、`check_team`/`PreparedTeam` の受理。
+  S5-PY マージ後は自動で実行される (属性があれば通常テスト)。
+
+### 申し送り
+- 例外を Python 側で多重継承定義する場合 (errors.rs のコメント) は `python/fast_jpoke/` に置くことになる → 統合時に調整。
+- `scripts/check.sh` に `gen_compat.py --check` を足すとよい (指揮者所有のため未変更。pytest 側で検査済み)。
