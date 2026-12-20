@@ -16,6 +16,7 @@ use super::pokemon::Pokemon;
 use super::refs::MonRef;
 use crate::event::registry::Registry;
 use crate::log::LogSink;
+use crate::pyhash::{decision_seed, reseed};
 use crate::rng::Random;
 
 /// 初回使用まで MT 初期化を遅延する Random (DESIGN §9.4)。
@@ -179,21 +180,87 @@ impl Battle {
         n_selected: u8,
         opt: BattleOption,
     ) -> Battle {
-        todo!(
-            "P2-A: core/battle.py:150 ({seed} {n_selected} {opt:?} {})",
-            teams.len()
-        )
+        let [t0, t1] = teams;
+        let mut states = [PlayerState::new(t0), PlayerState::new(t1)];
+        if opt.open_sheet {
+            for s in states.iter_mut() {
+                s.reveal_sheet();
+            }
+        }
+        Battle {
+            seed,
+            reseed_count: 0,
+            rng: LazyRandom::Seeded(seed),
+            decision_rng: LazyRandom::Seeded(decision_seed(seed)),
+            turn: -1,
+            phase: Phase::None,
+            winner: None,
+            n_selected,
+            states,
+            weather: WeatherField::new(Weather::None),
+            terrain: TerrainField::new(Terrain::None),
+            global: GlobalFields::default(),
+            sides: [SideFields::default(), SideFields::default()],
+            reg: Registry::default(),
+            opt,
+            test: TestOption::default(),
+            policies: [SwitchPolicy::default(), SwitchPolicy::default()],
+            late_field_activation: false,
+            last_used_move: None,
+            round_used_turn: None,
+            echoed_voice_power: 40,
+            echoed_voice_last_turn: None,
+            fusion_bolt_used_turn: None,
+            fusion_flare_used_turn: None,
+            tc: TurnCtl::default(),
+            mx: MoveExecMon::default(),
+            dmg: DamageMon::default(),
+            switching_out: None,
+            computing_speed: 0,
+            observer: None,
+            from_observation: false,
+            use_command_snapshot: false,
+            log: LogSink::default(),
+            unsupported: false,
+        }
     }
 
     /// `copy(reseed)` (`core/battle.py:597-630`)。reseed=false は RNG 状態ごと複製。
     pub fn copy(&mut self, reseed: bool) -> Battle {
-        todo!("P2-A: core/battle.py:597 ({reseed})")
+        let mut new = self.clone();
+        if reseed {
+            self.reseed_into(&mut new);
+        }
+        // 処理区間中の一時フラグは複製先に引き継がない (`core/battle.py:483-493`)。
+        new.late_field_activation = false;
+        new
     }
 
     /// 探索用分岐 (`_init_clone_runtime` `core/battle.py:503-545`, DESIGN §9.2)。
     /// `parent.reseed_count += 1` してから `child.seed = reseed(parent.seed, parent.reseed_count)`。ログ空。
     pub fn branch(&mut self) -> Battle {
-        todo!("P2-A: core/battle.py:503")
+        // = `copy(reseed=True, copy_logs=False)` (`players/tree_search_player.py:319-342`)。
+        // ログ (全文ログを除く盤面) を複製してから空ログに差し替える。
+        let log = std::mem::take(&mut self.log);
+        let mut new = self.clone();
+        new.log = LogSink {
+            seq: 0,
+            last_code: None,
+            entries: log.entries.as_ref().map(|_| Vec::new()),
+        };
+        self.log = log;
+        self.reseed_into(&mut new);
+        new.late_field_activation = false;
+        new
+    }
+
+    /// `_init_clone_runtime` の reseed=True 部 (`core/battle.py:529-535`)。
+    fn reseed_into(&mut self, new: &mut Battle) {
+        new.reseed_count = self.reseed_count;
+        self.reseed_count += 1;
+        new.seed = reseed(self.seed, self.reseed_count);
+        new.rng = LazyRandom::Seeded(new.seed);
+        new.decision_rng = LazyRandom::Seeded(decision_seed(new.seed));
     }
 
     // ---- 参照 (core/battle.py:753-960) ----------------------------------

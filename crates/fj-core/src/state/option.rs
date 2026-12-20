@@ -18,7 +18,16 @@ pub struct BattleOption {
 impl Default for BattleOption {
     /// jpoke の既定値 (`core/battle.py:81-112` を確認して合わせること)。
     fn default() -> Self {
-        todo!("P2-A: core/battle.py:81-112 の既定値")
+        BattleOption {
+            mega_evolution: true,
+            terastal: true,
+            critical_mode: CriticalMode::Normal,
+            damage_roll: DamageRoll::Normal,
+            accuracy_fix_threshold: None,
+            effect_chance_threshold: None,
+            double_battle: false,
+            open_sheet: false,
+        }
     }
 }
 

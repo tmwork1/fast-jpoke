@@ -67,7 +67,22 @@ pub struct AbilityState {
 impl AbilityState {
     /// `Ability(name)` (`model/ability.py:23`)。
     pub fn new(id: Ability) -> Self {
-        todo!("P2-A: model/ability.py:23-57 ({id:?})")
+        AbilityState {
+            id,
+            revealed: true,
+            disabled: Disabled::default(),
+            count: 0,
+            state: AbilityStateKind::None,
+            is_hangry: false,
+            activated_since_switch_in: false,
+            mold_breaker_active: false,
+            cud_chew_item: Item::None,
+            cud_chew_turns: 0,
+            saved_weather: fj_data::Weather::None,
+            saved_weather_count: 0,
+            weather_override_depth: 0,
+            saved_weather_version: 0,
+        }
     }
     #[inline]
     pub fn enabled(&self) -> bool {
@@ -84,11 +99,25 @@ impl AbilityState {
     }
     /// `model/ability.py:58-73`。per_battle_once + consumed の維持に注意。
     pub fn reset_on_switch_out(&mut self) {
-        todo!("P2-A: model/ability.py:58")
+        self.count = 0;
+        self.state = AbilityStateKind::None;
+        self.activated_since_switch_in = false;
+        self.cud_chew_item = Item::None;
+        self.cud_chew_turns = 0;
+        self.saved_weather = fj_data::Weather::None;
+        self.saved_weather_count = 0;
+        self.weather_override_depth = 0;
+        self.saved_weather_version = 0;
+        self.reset_enable_state();
     }
     /// `model/ability.py:74-85`。
     pub fn reset_enable_state(&mut self) {
-        todo!("P2-A: model/ability.py:74")
+        let keep = self.has_flag(fj_data::AbilityFlag::PerBattleOnce)
+            && self.disabled.contains(DisableReason::Consumed);
+        self.disabled = Disabled::default();
+        if keep {
+            self.disabled.insert(DisableReason::Consumed);
+        }
     }
     /// `model/ability.py:86`。
     pub fn has_flag(&self, f: fj_data::AbilityFlag) -> bool {
@@ -109,7 +138,13 @@ pub struct ItemState {
 impl ItemState {
     /// `Item(name)` (`model/item.py:17`)。
     pub fn new(id: Item) -> Self {
-        todo!("P2-A: model/item.py:17 ({id:?})")
+        ItemState {
+            id,
+            revealed: true,
+            disabled: Disabled::default(),
+            count: 0,
+            move_name: None,
+        }
     }
     #[inline]
     pub fn enabled(&self) -> bool {
@@ -125,15 +160,21 @@ impl ItemState {
     }
     /// `model/item.py:29-37`。
     pub fn reset_on_switch_out(&mut self) {
-        todo!("P2-A: model/item.py:29")
+        self.reset_enable_state();
+        self.count = 0;
+        self.move_name = None;
     }
     /// `model/item.py:38`。
     pub fn reset_enable_state(&mut self) {
-        todo!("P2-A: model/item.py:38")
+        let keep = self.disabled.contains(DisableReason::Consumed);
+        self.disabled = Disabled::default();
+        if keep {
+            self.disabled.insert(DisableReason::Consumed);
+        }
     }
-    /// `model/item.py:45` (名前が「のみ」で終わる)。
+    /// `model/item.py:45` (名前が「のみ」で終わる)。jpoke は `self.name` (無効時 "") を見るので無効なら false。
     pub fn is_berry(&self) -> bool {
-        todo!("P2-A: model/item.py:45")
+        self.name().name().ends_with("のみ")
     }
 }
 
@@ -149,7 +190,12 @@ pub struct AilmentState {
 impl AilmentState {
     /// `Ailment(name, count)` (`model/ailment.py:27`)。
     pub fn new(id: Ailment, count: Option<i8>) -> Self {
-        todo!("P2-A: model/ailment.py:27 ({id:?} {count:?})")
+        AilmentState {
+            id,
+            disabled: Disabled::default(),
+            count,
+            elapsed_turns: 0,
+        }
     }
     /// `is_active` (`model/ailment.py:46`)。
     #[inline]
@@ -167,11 +213,14 @@ impl AilmentState {
     }
     /// `model/ailment.py:39`。
     pub fn reset_on_switch_out(&mut self) {
-        todo!("P2-A: model/ailment.py:39")
+        self.elapsed_turns = 0;
     }
     /// `model/ailment.py:60` (elapsed+1 と count 減算)。
     pub fn tick(&mut self) {
-        todo!("P2-A: model/ailment.py:60")
+        self.elapsed_turns = self.elapsed_turns.saturating_add(1);
+        if let Some(c) = self.count {
+            self.count = Some((c - 1).max(0));
+        }
     }
 }
 
@@ -191,11 +240,21 @@ pub struct VolatileState {
 impl VolatileState {
     /// `Volatile(name, count, move_name, hp, bind_damage_ratio)` (`model/volatile.py:30`)。
     pub fn new(id: Volatile, init: &VolatileInit) -> Self {
-        todo!("P2-A: model/volatile.py:30 ({id:?} {init:?})")
+        VolatileState {
+            id,
+            revealed: true,
+            disabled: Disabled::default(),
+            count: init.count,
+            move_name: init.move_name,
+            hp: init.hp,
+            bind_damage_ratio: init.bind_damage_ratio,
+        }
     }
     /// `count = max(0, count-1)` (`model/volatile.py:49`)。
     pub fn tick(&mut self) {
-        todo!("P2-A: model/volatile.py:49")
+        if let Some(c) = self.count {
+            self.count = Some((c - 1).max(0));
+        }
     }
 }
 
@@ -236,11 +295,26 @@ pub struct MoveSlot {
 impl MoveSlot {
     /// `Move(name)` (`model/move.py:24`)。pp はデータ値 (わるあがき等 99999 はスロットに置かない)。
     pub fn new(id: Move) -> Self {
-        todo!("P2-A: model/move.py:24 ({id:?})")
+        let d = id.data();
+        MoveSlot {
+            id,
+            pp: d.pp.min(u8::MAX as u32) as u8,
+            revealed: true,
+            disabled: Disabled::default(),
+            ty: d.type_,
+            category: d.category,
+            base_power: d.power.map(i32::from),
+        }
     }
     /// `reset(reset_pp)` (`model/move.py:43`)。
     pub fn reset(&mut self, reset_pp: bool) {
-        todo!("P2-A: model/move.py:43 ({reset_pp})")
+        let d = self.id.data();
+        self.ty = d.type_;
+        self.base_power = d.power.map(i32::from);
+        self.category = d.category;
+        if reset_pp {
+            self.pp = d.pp.min(u8::MAX as u32) as u8;
+        }
     }
 }
 
@@ -263,11 +337,28 @@ pub struct ActiveMove {
 impl ActiveMove {
     /// 一時技 `Move(name, is_forced_continuation)` (`model/move.py:24`)。
     pub fn temp(id: Move, is_forced_continuation: bool) -> Self {
-        todo!("P2-A: model/move.py:24 ({id:?} {is_forced_continuation})")
+        let d = id.data();
+        ActiveMove {
+            id,
+            ty: d.type_,
+            category: d.category,
+            base_power: d.power.map(i32::from),
+            is_forced_continuation,
+            slot: None,
+            temp_pp: d.pp,
+        }
     }
     /// スロットの技 (`core/command_manager.py:171` はスロットの Move そのものを返す)。
     pub fn from_slot(owner: MonRef, slot_idx: u8, slot: &MoveSlot) -> Self {
-        todo!("P2-A: ({owner:?} {slot_idx} {slot:?})")
+        ActiveMove {
+            id: slot.id,
+            ty: slot.ty,
+            category: slot.category,
+            base_power: slot.base_power,
+            is_forced_continuation: false,
+            slot: Some((owner, slot_idx)),
+            temp_pp: slot.pp as u32,
+        }
     }
     /// `Move.has_flag` (`model/move.py:59`)。
     pub fn has_flag(&self, f: fj_data::MoveFlag) -> bool {
@@ -275,7 +366,7 @@ impl ActiveMove {
     }
     /// `is_attack` (`model/move.py:121`)。
     pub fn is_attack(&self) -> bool {
-        todo!("P2-A: model/move.py:121")
+        self.category != MoveCategory::Status
     }
 }
 
