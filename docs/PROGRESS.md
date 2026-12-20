@@ -278,3 +278,24 @@ bash scripts/check.sh
 ### 注意
 - `maturin develop` はリポジトリ直下で実行すること (crates/fj-py で実行すると別名パッケージ fj-py が入り、古い `_native` が残る)。
 - 移植済み関数: 1 → 18 (lead 13 + 見本 4 + わるあがき)。
+
+## Phase 3 H-it (item / field / ailment)
+
+### 実施内容
+- 移植: champions 174/174、全体 274/275 (`handlers/ailment.rs` 9、`handlers/field.rs` 63、`handlers/item/*`)。
+  未移植は `ブーストエナジー_refresh_paradox_charge` のみ (H-ab1 の `ability_paradox.refresh_paradox_charge_state` 待ち、非 champions)。
+- 単体テスト: ailment 7、field 11、item 約 25 (各行ファイル + common)。
+- `supported/H-it.json`: ハンドラが全て揃った道具 275 件。差分シナリオ `scenarios/H-it_orbs_berries.json` / `H-it_type_items.json`。
+- 差分 (`panic-unported` ビルド): 固定 + fuzz 基本/拡張 各 2000 件で不一致 0。xfail 139 件は全て H-vf の揮発状態
+  ハンドラ (こだわり・きゅうしょアップ 等) への到達。
+
+### 共通化候補 (各ファイルに private 実装)
+- `can_bypass_screen` / `can_bypass_status_guard` (field.rs): ON_CHECK_BYPASS_* の emit。
+- `_reset_negative_ranks`、`is_ripen` / `berry_heal_amount`、`add_hits_taken` (item/common.rs)。
+- `himeri_pp_restore_cap` / `himeri_select_move_to_restore` (ヒメリのみ)。
+- `set_active_move_pp`: engine の同名関数が private のため複製。engine 側を `pub(crate)` にすれば不要。
+
+### 注意
+- 同一関数が値型の異なるイベントに登録されているものは `__EVENT` 変種 (例: `こだわり_lock_move__ON_PP_CONSUMED`、
+  `キーのみ_cure_confusion__ON_VOLATILE_START`、`マジックルーム_apply__ON_SWITCH_IN`)。
+- field の tick 系はマクロ展開せず明示的な `pub fn` (gen_core の検出対象にするため)。
