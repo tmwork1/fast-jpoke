@@ -60,7 +60,7 @@ bash scripts/check.sh
   `--check` で差分検出 (CRLF は無視)、`scripts/check.sh` に組込み。並びは jpoke の dict 順で決定的。
 - 生成物 (件数): ID enum `#[repr(u16)]` — Type 20 / Nature 25 / Ability 322 (うち実装 314、末尾 8 は図鑑にのみ現れる未実装特性) /
   Item 277 / Move 717 / Species 1294 / Volatile 76 / Ailment 8 / Field 32 (+ Weather 8 / Terrain 5 / GlobalField 5 / SideField 15、`.field()` で統合 id) /
-  DisableReason 10 / Event 94 / DomainEvent 4 / LethalEvent 6 / HandlerFn 1482 / LethalFn 93 (宣言数は Handler 1,980 / LethalHandler 107)。MoveFlag / AbilityFlag / Regulation はビットフラグ enum。
+  DisableReason 10 / Event 94 / DomainEvent 4 / LethalEvent 6 / HandlerFn 1482 / LethalFn 93 (宣言数は Handler 1,873 / LethalHandler 107)。MoveFlag / AbilityFlag / Regulation はビットフラグ enum。
   - variant 名: 種族・技は showdown_name、他は langmap の英名を sanitize。英名が無いものは `{Prefix}{index}` (doc に jpoke キー)。
   - `name()` → jpoke キー、`from_name()` → ソート済み配列の二分探索、`ALL` / `COUNT` / `from_index()`。
 - テーブル: `SPECIES_DATA` (種族値/タイプ/特性/体重/高さ/進化/性別比/requiredItem/レギュレーション/禁止技/メガ関係/learnset 範囲)、
