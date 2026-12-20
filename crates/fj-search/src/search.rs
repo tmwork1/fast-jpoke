@@ -627,7 +627,11 @@ mod tests {
     fn run(b: &Battle, depth: u8, c: &SearchConfig) -> (Scores, u32, u64) {
         let mut obs = b.clone();
         let ctl = SearchCtl::new(None);
-        let s = evaluate_commands(&mut obs, 0, depth, c, None, &ctl).unwrap();
+        // 反復深化と同じく depth 1.. を同じ obs で順に
+        let mut s = Scores::default();
+        for d in 1..=depth {
+            s = evaluate_commands(&mut obs, 0, d, c, None, &ctl).unwrap();
+        }
         (s, obs.reseed_count, ctl.nodes.load(Ordering::Relaxed))
     }
 

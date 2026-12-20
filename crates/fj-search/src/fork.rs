@@ -1,6 +1,7 @@
 //! 並列トップ探索 (PHASE4_5 §2.5)。所有: S4-SRCH。
 //!
-//! 子盤面は `Battle::branch_nth(base + k)` (fj-core `state/battle.rs`, `branch` と一致テスト済み)、
+//! 子盤面は `Battle::branch_nth(k)` (k は開始時の `reseed_count` からの相対。fj-core `state/battle.rs`,
+//! `branch` と一致テスト済み)、
 //! 終了後に `obs.advance_reseed(|my|*|opp|)`。各 i の集約は j 昇順で逐次 fold → 逐次とビット一致。
 
 use std::sync::{Arc, Mutex, OnceLock};
@@ -61,7 +62,6 @@ where
         crate::config::Threads::Sequential => 1,
     };
     let n_opp = opp.len();
-    let base = obs.reseed_count;
     let parent: &Battle = obs;
     let n = my.len() * n_opp;
     // 分岐 (i,j) 単位で並列評価 (逐次も全 j を評価するので結果は同じ)。
@@ -70,7 +70,8 @@ where
             .into_par_iter()
             .map(|k| {
                 ctl.check_deadline()?;
-                let child = parent.branch_nth(base + k as u32);
+                // branch_nth は親の reseed_count からの相対 (= 逐次で k 回 branch した後の branch)。
+                let child = parent.branch_nth(k as u32);
                 eval_child(child, k / n_opp, k % n_opp)
             })
             .collect()
