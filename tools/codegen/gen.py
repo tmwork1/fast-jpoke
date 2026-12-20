@@ -639,7 +639,8 @@ def main() -> int:
     stale = []
     for name, content in files.items():
         path = OUT_DIR / name
-        old = path.read_bytes().decode("utf-8") if path.exists() else None
+        # git の autocrlf で CRLF になっていても差分扱いしない
+        old = path.read_bytes().decode("utf-8").replace("\r\n", "\n") if path.exists() else None
         if old != content:
             stale.append(name)
             if not args.check:

@@ -52,3 +52,37 @@ bash scripts/check.sh
   - `uniform` / `gauss` / `choices` は jpoke 未使用 (uniform は念のため実装)。`gauss_next` は扱わない。
 - **差分ランナー**: ScriptedPlayer はその席が方策を問われた順 (行動・瀕死交代・割り込み交代) に決定列を消費。
   `strict=True` で非合法手は例外。イベントログは `idx|LogCode名|pokemon|payload(JSON, sort_keys)` 形式。
+
+## Phase 1: データ codegen (完了)
+
+### 実施内容
+- `tools/codegen/gen.py` (`.venv` の python で実行) が `jpoke.data` を import し `crates/fj-data/src/generated/*.rs` を生成 (コミット対象)。
+  `--check` で差分検出 (CRLF は無視)、`scripts/check.sh` に組込み。並びは jpoke の dict 順で決定的。
+- 生成物 (件数): ID enum `#[repr(u16)]` — Type 20 / Nature 25 / Ability 322 (うち実装 314、末尾 8 は図鑑にのみ現れる未実装特性) /
+  Item 277 / Move 717 / Species 1294 / Volatile 76 / Ailment 8 / Field 32 (+ Weather 8 / Terrain 5 / GlobalField 5 / SideField 15、`.field()` で統合 id) /
+  DisableReason 10 / Event 94 / DomainEvent 4 / LethalEvent 6 / HandlerFn 1482 / LethalFn 93 (宣言数は Handler 1,980 / LethalHandler 107)。MoveFlag / AbilityFlag / Regulation はビットフラグ enum。
+  - variant 名: 種族・技は showdown_name、他は langmap の英名を sanitize。英名が無いものは `{Prefix}{index}` (doc に jpoke キー)。
+  - `name()` → jpoke キー、`from_name()` → ソート済み配列の二分探索、`ALL` / `COUNT` / `from_index()`。
+- テーブル: `SPECIES_DATA` (種族値/タイプ/特性/体重/高さ/進化/性別比/requiredItem/レギュレーション/禁止技/メガ関係/learnset 範囲)、
+  `MOVE_DATA` (type/category/pp/power/accuracy(None=必中)/priority/crit_ratio/target/multi_hit/flags/exist)、`ABILITY_DATA`、`ITEM_DATA`
+  (removable/fling_power/no_fling/タイプ別補正/mega_evolve/regulations)、`FIELD_DATA` / `AILMENT_DATA` / `VOLATILE_DATA`、
+  `TYPE_CHART` (f64、jpoke の float をそのまま。欠損は 1.0)、`NATURE_MODIFIER` (f64)、`MEGA_STONES`、`PLATE_TO_TYPE` / `MEMORY_TO_TYPE`、`WEATHER_PRIORITY`。
+- ハンドラ宣言: 各データ行に `handlers: &[HandlerDecl]` (event / func / arg / source / role / side / priority / once /
+  skip_subject_check / allow_fainted_subject / ignored_disable_reasons) と `lethal_handlers: &[LethalHandlerDecl]`。jpoke の dict 順・リスト順を保持。
+  jpoke の lambda 22 件 (`lambda b,c,v: h.charge_into_volatile(b,c,v,"そらをとぶ")` 等) はソース解析で中身の関数 + `HandlerArg::Volatile(..)` に解決。
+- learnset: `LEARNSET_DATA: [u16; 73k]` に連結、種族は (start,len)。jpoke `MOVES` に無い技は除外。`learnset()` は `no_effect_in_singles` も除外 (jpoke `Pokemon.learnset` 相当)。
+- 手書き: `model.rs` (行型)、`stats.rs` (calc_hp / calc_stat / chmp_to_legacy_effort)、`mega.rs` (`mega_base` / `mega_forms` / `stone_forms` / `is_mega`)、
+  `type_effectiveness`、`Nature::modifier`、`Weather::priority` 等。
+
+### 検証
+- Rust 単体テスト (`crates/fj-data/src/tests.rs`): 全 ID の名前往復・相性/種族/技/メガ/ハンドラのサンプル・実数値式。
+- `tests/test_fj_data.py`: `cargo run -p fj-data --example dump` の JSON を jpoke と**全件**比較 (タイプ相性表・性格・
+  種族全フィールド・learnset・メガ API・技全フィールド・特性/道具/場/状態異常/揮発状態の全フィールドとハンドラ宣言・Event 列・
+  実数値式グリッド 13,770 件)。
+
+### 判断・注意点
+- 生成ファイルは `#[rustfmt::skip]` + `#[allow(clippy::all)]` (lib.rs の `mod generated`)。
+- 追加効果の確率などはハンドラ関数内のロジックで、データ宣言ではないため生成対象外 (Phase 3 で手移植)。
+- `requiredItem` は jpoke ITEMS に無い道具 (べにいろのたま等) を含むため文字列のまま。
+- イベント別のハンドラ所有 ID ビットセット (PLAN のディスパッチ最適化) は未生成。Phase 2 でディスパッチ形が決まってから gen.py に追加する。
+- jpoke 側でデータを更新したら `gen.py` を再実行してコミット (check.sh の `--check` が検知)。
