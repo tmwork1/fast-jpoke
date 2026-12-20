@@ -20,7 +20,11 @@ pub fn かいりきバサミ_block_A_drop(
 }
 
 /// `かがくへんかガス_disable_foe_ability` (`:952`)。
-pub fn かがくへんかガス_disable_foe_ability(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+pub fn かがくへんかガス_disable_foe_ability(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
     let mon = c.source.expect("source が無い");
     let foe = b.foe(mon);
     _announce_ability_triggered(b, mon);
@@ -138,8 +142,7 @@ pub fn かたいツメ_modify_power(b: &mut Battle, c: &mut AttackCtx, v: i32) -
 /// `かたやぶり_disable_foe_ability` (`:1069`, ON_SETUP_MOVE)。
 pub fn かたやぶり_disable_foe_ability(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     let mon = c.defender.expect("defender が無い");
-    if b
-        .mon(mon)
+    if b.mon(mon)
         .ability
         .has_flag(AbilityFlag::MoldBreakerIgnorable)
     {
@@ -264,7 +267,11 @@ pub fn かんそうはだ_change_hp_by_weather(b: &mut Battle, c: &mut EventCtx,
 }
 
 /// `かんそうはだ_modify_fire_damage` (`:1231`)。
-pub fn かんそうはだ_modify_fire_damage(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn かんそうはだ_modify_fire_damage(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     let mut v = v;
     if c.mv.ty == Type::Fire {
         v = apply_fixed_modifier(v as i64, 5120) as i32;
@@ -400,12 +407,7 @@ pub fn きけんよち_warn_threat(b: &mut Battle, c: &mut EventCtx, v: ()) -> H
 /// `きずなへんげ_boost_on_ko` (`:1357`, ON_MOVE_KO)。
 pub fn きずなへんげ_boost_on_ko(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     b.add_ability_disabled_reason(c.attacker, DisableReason::Consumed);
-    _boost_on_move_ko(
-        b,
-        c,
-        v,
-        &[(Stat::Atk, 1), (Stat::Spa, 1), (Stat::Spe, 1)],
-    )
+    _boost_on_move_ko(b, c, v, &[(Stat::Atk, 1), (Stat::Spa, 1), (Stat::Spe, 1)])
 }
 
 /// `きもったま_block_intimidate` (`:1367`)。
@@ -433,12 +435,20 @@ pub fn きゅうばん_block_blow(b: &mut Battle, c: &mut AttackCtx, _v: bool) -
 }
 
 /// `きょううん_modify_critical_rank` (`:1394`)。
-pub fn きょううん_modify_critical_rank(_b: &mut Battle, _c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn きょううん_modify_critical_rank(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     HR::cont(v + 1)
 }
 
 /// `きよめのしお_prevent_ailment` (`:1415`)。
-pub fn きよめのしお_prevent_ailment(b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
+pub fn きよめのしお_prevent_ailment(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Ailment,
+) -> HR<Ailment> {
     _prevent_ailment(b, c, v, None)
 }
 
@@ -470,7 +480,11 @@ pub fn きれあじ_modify_power(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> 
 }
 
 /// `きんしのちから_delay_status_move` (`:1437`)。
-pub fn きんしのちから_delay_status_move(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn きんしのちから_delay_status_move(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     if c.mv.is_attack() {
         return HR::cont(v);
     }
@@ -478,7 +492,11 @@ pub fn きんしのちから_delay_status_move(_b: &mut Battle, c: &mut AttackCt
 }
 
 /// `きんしのちから_disable_foe_ability` (`:1444`)。
-pub fn きんしのちから_disable_foe_ability(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
+pub fn きんしのちから_disable_foe_ability(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: (),
+) -> HR<()> {
     if c.mv.is_attack() {
         return HR::cont(v);
     }
@@ -486,7 +504,11 @@ pub fn きんしのちから_disable_foe_ability(b: &mut Battle, c: &mut AttackC
 }
 
 /// `きんしのちから_restore_foe_ability` (`:1454`)。
-pub fn きんしのちから_restore_foe_ability(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
+pub fn きんしのちから_restore_foe_ability(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: (),
+) -> HR<()> {
     if c.mv.is_attack() {
         return HR::cont(v);
     }
@@ -494,7 +516,11 @@ pub fn きんしのちから_restore_foe_ability(b: &mut Battle, c: &mut AttackC
 }
 
 /// `きんちょうかん_check_nervous` (`:1462`)。
-pub fn きんちょうかん_check_nervous(_b: &mut Battle, _c: &mut EventCtx, _v: bool) -> HR<bool> {
+pub fn きんちょうかん_check_nervous(
+    _b: &mut Battle,
+    _c: &mut EventCtx,
+    _v: bool,
+) -> HR<bool> {
     HR::cont(true)
 }
 
@@ -563,7 +589,11 @@ pub fn ぎょぐん_update_form(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<(
 }
 
 /// `クイックドロウ_maybe_fast_attack` (`:1556`): [R] 攻撃技のときだけ `random()`。
-pub fn クイックドロウ_maybe_fast_attack(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn クイックドロウ_maybe_fast_attack(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     if !c.mv.is_attack() || b.rng().random() >= 0.3 {
         return HR::cont(v);
     }
@@ -587,7 +617,11 @@ pub fn くさのけがわ_boost_B(b: &mut Battle, c: &mut AttackCtx, v: i32) -> 
 }
 
 /// `くだけるよろい_drop_B_boost_S` (`:1587`)。
-pub fn くだけるよろい_drop_B_boost_S(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn くだけるよろい_drop_B_boost_S(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if c.mv.category != MoveCategory::Physical {
         return HR::cont(v);
     }
@@ -635,7 +669,11 @@ pub fn こおりのりんぷん_reduce_special_damage(
 }
 
 /// `こぼれダネ_set_grassy_terrain` (`:1634`, ON_HIT)。
-pub fn こぼれダネ_set_grassy_terrain(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn こぼれダネ_set_grassy_terrain(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if c.substitute_damage != 0 {
         return HR::cont(v);
     }
@@ -652,7 +690,11 @@ pub fn こんがりボディ_absorb_fire(b: &mut Battle, c: &mut AttackCtx, v: b
 }
 
 /// `こんじょう_ignore_burn_penalty` (`:1652`)。
-pub fn こんじょう_ignore_burn_penalty(_b: &mut Battle, _c: &mut AttackCtx, _v: i32) -> HR<i32> {
+pub fn こんじょう_ignore_burn_penalty(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    _v: i32,
+) -> HR<i32> {
     HR::cont(4096)
 }
 
@@ -685,7 +727,11 @@ fn ごりむちゅう_lock_move_impl(b: &mut Battle, c: &AttackCtx) {
 }
 
 /// `ごりむちゅう_lock_move` (ON_MOVE_END)。
-pub fn ごりむちゅう_lock_move__ON_MOVE_END(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
+pub fn ごりむちゅう_lock_move__ON_MOVE_END(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: (),
+) -> HR<()> {
     ごりむちゅう_lock_move_impl(b, c);
     HR::cont(v)
 }
@@ -724,9 +770,127 @@ pub fn ごりむちゅう_restrict_commands(
     let new: CmdList = v
         .into_iter()
         .filter(|cmd| {
-            cmd.is_switch()
-                || (cmd.is_move() && Some(m.moves[cmd.index() as usize].id) == fixed)
+            cmd.is_switch() || (cmd.is_move() && Some(m.moves[cmd.index() as usize].id) == fixed)
         })
         .collect();
     HR::cont(new)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+    use crate::state::AbilityStateKind;
+
+    fn with_ability(sp: Species, a: Ability) -> crate::state::PokemonBuild {
+        let mut p = mon(sp, Move::Tackle);
+        p.ability = a;
+        p
+    }
+
+    /// jpoke test_ability_ka: かちき は相手由来の低下 1 つにつき とくこう +2。自分由来では発動しない。
+    #[test]
+    fn competitive_per_lowered_stat() {
+        let mut b = battle_with(
+            with_ability(Species::Milotic, Ability::Competitive),
+            mon(Species::Magikarp, Move::Tackle),
+        );
+        let me = active(&b, 0);
+        let foe = foe_of(&b, 0);
+        b.modify_stats(
+            me,
+            &[(Stat::Atk, -1), (Stat::Def, -1)],
+            Some(foe),
+            StatReason::None,
+        );
+        assert_eq!(b.mon(me).boosts[Stat::Spa.idx()], 4);
+        b.modify_stats(me, &[(Stat::Spe, -1)], Some(me), StatReason::None);
+        assert_eq!(b.mon(me).boosts[Stat::Spa.idx()], 4);
+    }
+
+    #[test]
+    fn sturdy_survives_from_full_hp() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let def = foe_of(&b, 0);
+        let max = b.mon(def).max_hp() as i32;
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::がんじょう_survive_lethal(&mut b, &mut c, 999).value,
+            max - 1
+        );
+        b.mon_mut(def).hp -= 1;
+        assert_eq!(
+            super::がんじょう_survive_lethal(&mut b, &mut c, 999).value,
+            999
+        );
+    }
+
+    #[test]
+    fn clear_body_blocks_foe_drop() {
+        let mut b = battle_with(
+            with_ability(Species::Metagross, Ability::ClearBody),
+            with_ability(Species::Gyarados, Ability::Intimidate),
+        );
+        assert_eq!(b.mon(active(&b, 0)).boosts[Stat::Atk.idx()], 0);
+        let me = active(&b, 0);
+        b.modify_stats(me, &[(Stat::Atk, -1)], Some(me), StatReason::None);
+        assert_eq!(b.mon(me).boosts[Stat::Atk.idx()], -1);
+    }
+
+    #[test]
+    fn unburden_state_machine() {
+        let mut p = with_ability(Species::Hawlucha, Ability::Unburden);
+        p.item = Item::Leftovers;
+        let mut b = battle_with(p, mon(Species::Magikarp, Move::Tackle));
+        let me = active(&b, 0);
+        assert_eq!(b.mon(me).ability.state, AbilityStateKind::Idle);
+        let mut c = EventCtx::source(me);
+        assert_eq!(super::かるわざ_modify_speed(&mut b, &mut c, 100).value, 100);
+        b.remove_item(me, Some(me), true);
+        assert_eq!(b.mon(me).ability.state, AbilityStateKind::Active);
+        assert_eq!(super::かるわざ_modify_speed(&mut b, &mut c, 100).value, 200);
+    }
+
+    #[test]
+    fn mimicry_follows_terrain() {
+        let mut b = battle_with(
+            with_ability(Species::Stunfisk, Ability::Mimicry),
+            mon(Species::Magikarp, Move::Tackle),
+        );
+        let me = active(&b, 0);
+        b.set_terrain(Terrain::ElectricTerrain, 5);
+        assert_eq!(b.mon(me).types().as_slice(), &[Type::Electric]);
+        b.remove_terrain();
+        assert_eq!(b.mon(me).types(), b.mon(me).base_types());
+    }
+
+    #[test]
+    fn anticipation_announces_super_effective() {
+        let b = battle_with(
+            with_ability(Species::Pikachu, Ability::Anticipation),
+            mon(Species::Diglett, Move::Earthquake),
+        );
+        assert!(log_codes(&b).contains(&LogCode::AbilityTriggered));
+        let b = battle_with(
+            with_ability(Species::Pikachu, Ability::Anticipation),
+            mon(Species::Diglett, Move::Tackle),
+        );
+        assert!(!log_codes(&b).contains(&LogCode::AbilityTriggered));
+    }
+
+    #[test]
+    fn gorilla_tactics_restricts_to_locked_move() {
+        let mut p = with_ability(Species::Darmanitan, Ability::GorillaTactics);
+        p.moves = [Move::Tackle, Move::Flamethrower].into_iter().collect();
+        let mut b = battle_with(p, mon(Species::Magikarp, Move::Tackle));
+        let me = active(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::Flamethrower);
+        super::ごりむちゅう_lock_move__ON_PP_CONSUMED(&mut b, &mut c, 1);
+        let opts: CmdList = [Command::Move(0), Command::Move(1), Command::Switch(1)]
+            .into_iter()
+            .collect();
+        let r =
+            super::ごりむちゅう_restrict_commands(&mut b, &mut EventCtx::source(me), opts);
+        assert_eq!(r.value.as_slice(), &[Command::Move(1), Command::Switch(1)]);
+    }
 }

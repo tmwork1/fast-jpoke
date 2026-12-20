@@ -21,7 +21,11 @@ pub fn やるき_prevent_volatile(b: &mut Battle, c: &mut EventCtx, v: Volatile)
 
 /// `ゆきかき_boost_speed` (`:4639`)。
 pub fn ゆきかき_boost_speed(b: &mut Battle, _c: &mut EventCtx, v: i32) -> HR<i32> {
-    HR::cont(if b.weather() == Weather::Snow { v * 2 } else { v })
+    HR::cont(if b.weather() == Weather::Snow {
+        v * 2
+    } else {
+        v
+    })
 }
 
 /// `ゆきがくれ_reduce_accuracy` (`:4646`)。
@@ -127,4 +131,43 @@ pub fn よわき_modify_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32
         v = apply_fixed_modifier(v as i64, 2048) as i32;
     }
     HR::cont(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    /// よちむ: 最高威力の技を公開。候補 1 つでも choice で乱数を消費する。
+    #[test]
+    fn forewarn_reveals_strongest() {
+        let mut foe = mon(Species::Magikarp, Move::Tackle);
+        foe.moves = [Move::Tackle, Move::Counter, Move::Growl]
+            .into_iter()
+            .collect();
+        let mut b = battle_with(mon(Species::Pikachu, Move::Tackle), foe);
+        let me = active(&b, 0);
+        let f = foe_of(&b, 0);
+        for s in b.mon_mut(f).moves.iter_mut() {
+            s.revealed = false;
+        }
+        let mut r = b.clone();
+        r.rng().choice_index(1);
+        super::よちむ_reveal_strongest_move(&mut b, &mut EventCtx::source(me), ());
+        assert!(b.mon(f).moves[1].revealed && !b.mon(f).moves[0].revealed);
+        assert_eq!(b.rng().random(), r.rng().random());
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::MoveRevealed);
+    }
+
+    #[test]
+    fn storm_drain_absorbs_water() {
+        let mut b = battle1(Species::Pikachu, Species::Lumineon);
+        let def = foe_of(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::WaterGun);
+        assert_eq!(
+            super::よびみず_absorb_water(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert_eq!(b.mon(def).boosts[Stat::Spa.idx()], 1);
+    }
 }

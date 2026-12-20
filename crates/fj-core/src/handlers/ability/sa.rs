@@ -52,7 +52,11 @@ pub fn さまようたましい_swap_ability_on_contact(
 }
 
 /// `さめはだ_chip_contact_attacker` (`:1768`)。
-pub fn さめはだ_chip_contact_attacker(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn さめはだ_chip_contact_attacker(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     _apply_contact_counter_chip(b, c, v, 1.0 / 8.0)
 }
 
@@ -232,7 +236,11 @@ pub fn じきゅうりょく_boost_B_on_damage_hit(
 }
 
 /// `じきゅうりょく_boost_B_on_hit` (`:1981`, ON_HIT): 実 HP ダメージ 0 以下のときのみ。
-pub fn じきゅうりょく_boost_B_on_hit(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn じきゅうりょく_boost_B_on_hit(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if v.as_int().unwrap_or(0) > 0 || c.substitute_damage != 0 {
         return HR::cont(v);
     }
@@ -241,12 +249,20 @@ pub fn じきゅうりょく_boost_B_on_hit(b: &mut Battle, c: &mut AttackCtx, v
 }
 
 /// `じゅうなん_cure_paralysis_on_enable` (`:1995`)。
-pub fn じゅうなん_cure_paralysis_on_enable(b: &mut Battle, c: &mut EventCtx, _v: ()) -> HR<()> {
+pub fn じゅうなん_cure_paralysis_on_enable(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    _v: (),
+) -> HR<()> {
     _cure_ailment_on_enable(b, c, &[Ailment::Paralysis])
 }
 
 /// `じょうききかん_max_boost_speed` (`:2003`)。
-pub fn じょうききかん_max_boost_speed(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn じょうききかん_max_boost_speed(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if !matches!(c.mv.ty, Type::Water | Type::Fire) {
         return HR::cont(v);
     }
@@ -261,7 +277,11 @@ pub fn じょうききかん_max_boost_speed(b: &mut Battle, c: &mut AttackCtx, 
 }
 
 /// `じょおうのいげん_block_priority` (`:2017`)。
-pub fn じょおうのいげん_block_priority(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn じょおうのいげん_block_priority(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     if !targets_foe(&c.mv) {
         return HR::cont(v);
     }
@@ -359,7 +379,11 @@ pub fn スキルリンク_modify_hit_count(_b: &mut Battle, c: &mut AttackCtx, v
 }
 
 /// `すじがねいり_bypass_substitute` (`:2159`)。
-pub fn すじがねいり_bypass_substitute(_b: &mut Battle, _c: &mut AttackCtx, _v: bool) -> HR<bool> {
+pub fn すじがねいり_bypass_substitute(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    _v: bool,
+) -> HR<bool> {
     HR::stop(false)
 }
 
@@ -401,7 +425,11 @@ pub fn すなかき_modify_speed(b: &mut Battle, _c: &mut EventCtx, v: i32) -> H
 }
 
 /// `すながくれ_ignore_sandstorm_damage` (`:2204`)。
-pub fn すながくれ_ignore_sandstorm_damage(_b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
+pub fn すながくれ_ignore_sandstorm_damage(
+    _b: &mut Battle,
+    c: &mut EventCtx,
+    v: i32,
+) -> HR<i32> {
     _ignore_sandstorm_damage(c, v)
 }
 
@@ -679,7 +707,11 @@ pub fn ソウルハート_boost_spa_on_faint(b: &mut Battle, c: &mut EventCtx, v
 }
 
 /// `ソウルハート_boost_spa_on_ko` (`:2450`, ON_MOVE_KO)。
-pub fn ソウルハート_boost_spa_on_ko(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn ソウルハート_boost_spa_on_ko(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     let mon = c.attacker;
     if !b.is_active(mon) {
         return HR::cont(v);
@@ -691,4 +723,125 @@ pub fn ソウルハート_boost_spa_on_ko(b: &mut Battle, c: &mut AttackCtx, v: 
         _announce_ability_triggered(b, mon);
     }
     HR::cont(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    fn with_ability(sp: Species, a: Ability) -> crate::state::PokemonBuild {
+        let mut p = mon(sp, Move::Tackle);
+        p.ability = a;
+        p
+    }
+
+    /// しんりょく系: HP 1/3 以下で対応タイプ 1.5 倍。
+    #[test]
+    fn pinch_boost_at_third_hp() {
+        let mut b = battle_with(
+            with_ability(Species::Charmander, Ability::Blaze),
+            mon(Species::Magikarp, Move::Tackle),
+        );
+        let me = active(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::Flamethrower);
+        let f = super::しんりょくもうかげきりゅうむしのしらせ_modify_atk;
+        assert_eq!(f(&mut b, &mut c, 4096).value, 4096);
+        let max = b.mon(me).max_hp();
+        b.mon_mut(me).hp = max / 3;
+        assert_eq!(f(&mut b, &mut c, 4096).value, 6144);
+        let mut t = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(f(&mut b, &mut t, 4096).value, 4096);
+    }
+
+    #[test]
+    fn skill_link_max_hits() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::BulletSeed);
+        assert_eq!(
+            super::スキルリンク_modify_hit_count(&mut b, &mut c, 2).value,
+            5
+        );
+        let mut t = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::スキルリンク_modify_hit_count(&mut b, &mut t, 1).value,
+            1
+        );
+    }
+
+    #[test]
+    fn sand_rush_doubles_in_sandstorm() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = EventCtx::source(active(&b, 0));
+        assert_eq!(super::すなかき_modify_speed(&mut b, &mut c, 50).value, 50);
+        b.set_weather(Weather::Sandstorm, 5);
+        assert_eq!(super::すなかき_modify_speed(&mut b, &mut c, 50).value, 100);
+        let mut e = EventCtx {
+            hp_reason: HpReason::Sandstorm,
+            ..Default::default()
+        };
+        assert_eq!(
+            super::すなかき_ignore_sandstorm_damage(&mut b, &mut e, -5),
+            HR::stop(0)
+        );
+    }
+
+    #[test]
+    fn slow_start_ends_after_five_ticks() {
+        let mut b = battle_with(
+            with_ability(Species::Regigigas, Ability::SlowStart),
+            mon(Species::Magikarp, Move::Tackle),
+        );
+        let me = active(&b, 0);
+        let mut c = EventCtx::source(me);
+        assert_eq!(
+            super::スロースタート_modify_speed(&mut b, &mut c, 100).value,
+            50
+        );
+        for _ in 0..5 {
+            super::スロースタート_tick(&mut b, &mut c, ());
+        }
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::AbilityEffectEnded);
+        assert_eq!(
+            super::スロースタート_modify_speed(&mut b, &mut c, 100).value,
+            100
+        );
+    }
+
+    #[test]
+    fn synchronize_returns_status() {
+        let mut b = battle_with(
+            with_ability(Species::Espeon, Ability::Synchronize),
+            mon(Species::Magikarp, Move::Tackle),
+        );
+        let me = active(&b, 0);
+        let foe = foe_of(&b, 0);
+        let opts = AilmentOpts {
+            source: Some(foe),
+            ..Default::default()
+        };
+        assert!(b.apply_ailment(me, Ailment::Burn, opts));
+        assert_eq!(b.mon(foe).ailment.id, Ailment::Burn);
+    }
+
+    #[test]
+    fn inner_focus_blocks_intimidate() {
+        let b = battle_with(
+            with_ability(Species::Lucario, Ability::InnerFocus),
+            with_ability(Species::Gyarados, Ability::Intimidate),
+        );
+        assert_eq!(b.mon(active(&b, 0)).boosts[Stat::Atk.idx()], 0);
+    }
+
+    #[test]
+    fn supreme_overlord_power() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        b.mon_mut(me).ability.count = 2;
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::そうだいしょう_modify_power(&mut b, &mut c, 100).value,
+            119
+        );
+    }
 }

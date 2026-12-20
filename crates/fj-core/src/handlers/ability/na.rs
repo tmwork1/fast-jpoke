@@ -58,13 +58,16 @@ pub fn ぬめぬめ_lower_spd_on_contact(b: &mut Battle, c: &mut AttackCtx, v: P
 }
 
 /// `ねつこうかん_boost_atk_on_fire` (`:3092`)。
-pub fn ねつこうかん_boost_atk_on_fire(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn ねつこうかん_boost_atk_on_fire(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if c.mv.ty != Type::Fire {
         return HR::cont(v);
     }
     let def = c.defender.expect("defender が無い");
-    if b
-        .modify_stats(def, &[(Stat::Atk, 1)], Some(c.attacker), StatReason::None)
+    if b.modify_stats(def, &[(Stat::Atk, 1)], Some(c.attacker), StatReason::None)
         .is_empty()
     {
         return HR::cont(v);
@@ -81,8 +84,7 @@ pub fn ねつこうかん_cure_burn_on_enable(b: &mut Battle, c: &mut EventCtx, 
 /// `ねつぼうそう_modify_power` (`:3117`)。
 pub fn ねつぼうそう_modify_power(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     let mut v = v;
-    if b.mon(c.attacker).has_ailment(&[Ailment::Burn]) && c.mv.category == MoveCategory::Special
-    {
+    if b.mon(c.attacker).has_ailment(&[Ailment::Burn]) && c.mv.category == MoveCategory::Special {
         v = apply_fixed_modifier(v as i64, 6144) as i32;
     }
     HR::cont(v)
@@ -150,9 +152,75 @@ pub fn ノーマルスキン_boost_power(_b: &mut Battle, c: &mut AttackCtx, v: 
 }
 
 /// `ノーマルスキン_modify_move_type` (`:3184`)。
-pub fn ノーマルスキン_modify_move_type(_b: &mut Battle, _c: &mut AttackCtx, v: Type) -> HR<Type> {
+pub fn ノーマルスキン_modify_move_type(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    v: Type,
+) -> HR<Type> {
     if !matches!(v, Type::None | Type::Normal | Type::Stellar) {
         return HR::cont(Type::Normal);
     }
     HR::cont(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn truant_alternates() {
+        let mut b = battle1(Species::Slaking, Species::Magikarp);
+        let me = active(&b, 0);
+        super::なまけ_init(&mut b, &mut EventCtx::source(me), ());
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::なまけ_try_action(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(
+            super::なまけ_try_action(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::ActionBlocked);
+        assert_eq!(
+            super::なまけ_try_action(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+    }
+
+    #[test]
+    fn no_guard_makes_sure_hit() {
+        let mut p = mon(Species::Machamp, Move::Tackle);
+        p.ability = Ability::NoGuard;
+        let mut b = battle_with(p, mon(Species::Magikarp, Move::Tackle));
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::ノーガード_guarantee_hit(&mut b, &mut c, Some(100)),
+            HR::stop(None)
+        );
+        assert_eq!(
+            super::ノーガード_guarantee_hit(&mut b, &mut c, None),
+            HR::cont(None)
+        );
+    }
+
+    #[test]
+    fn normalize_type_and_power() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Flamethrower);
+        assert_eq!(
+            super::ノーマルスキン_modify_move_type(&mut b, &mut c, Type::Fire).value,
+            Type::Normal
+        );
+        assert_eq!(
+            super::ノーマルスキン_boost_power(&mut b, &mut c, 4096).value,
+            4915
+        );
+        let mut t = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::ノーマルスキン_boost_power(&mut b, &mut t, 4096).value,
+            4096
+        );
+    }
 }

@@ -144,11 +144,38 @@ pub fn apply_def_modifier(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> 
         Stat::Spd
     };
     if b.global.slots[GlobalField::WonderRoom as usize].is_active() {
-        stat = if stat == Stat::Def { Stat::Spd } else { Stat::Def };
+        stat = if stat == Stat::Def {
+            Stat::Spd
+        } else {
+            Stat::Def
+        };
     }
     let mut v = v;
     if b.mon(def).mem_switch.paradox_boost_stat == Some(stat) {
         v = apply_fixed_modifier(v as i64, 5325) as i32;
     }
     HR::cont(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    /// こだいかっせい: はれで最も高い能力 (同値は A>B>C>D>S) を強化、天候終了で解除 + 終了ログ。
+    #[test]
+    fn protosynthesis_field_boost() {
+        let mut p = mon(Species::GreatTusk, Move::Tackle);
+        p.ability = Ability::Protosynthesis;
+        let mut b = battle_with(p, mon(Species::Magikarp, Move::Tackle));
+        let me = active(&b, 0);
+        assert_eq!(b.mon(me).mem_switch.paradox_boost_stat, None);
+        b.set_weather(Weather::Sun, 5);
+        assert_eq!(b.mon(me).mem_switch.paradox_boost_stat, Some(Stat::Atk));
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(super::apply_atk_modifier(&mut b, &mut c, 4096).value, 5325);
+        b.remove_weather();
+        assert_eq!(b.mon(me).mem_switch.paradox_boost_stat, None);
+        assert!(log_codes(&b).contains(&LogCode::AbilityEffectEnded));
+    }
 }

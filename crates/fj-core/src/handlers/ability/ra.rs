@@ -10,7 +10,11 @@ use super::common::{
 };
 
 /// `リミットシールド_enter_meteor_form` (`handlers/ability.py:4779`)。
-pub fn リミットシールド_enter_meteor_form(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+pub fn リミットシールド_enter_meteor_form(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
     let mon = c.source.expect("source が無い");
     let m = b.mon(mon);
     if m.name() != Species::Minior {
@@ -95,11 +99,56 @@ pub fn りんぷん_block_secondary_chance(_b: &mut Battle, c: &mut AttackCtx, v
 }
 
 /// `リーフガード_prevent_ailment` (`:4852`)。
-pub fn リーフガード_prevent_ailment(b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
+pub fn リーフガード_prevent_ailment(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Ailment,
+) -> HR<Ailment> {
     let t = c.target.expect("target が無い");
     if sunny(b.weather_for(t)) {
         _announce_ability_triggered(b, t);
         return HR::stop(Ailment::None);
     }
     HR::cont(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn shield_dust_blocks_only_defender_secondary() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Flamethrower);
+        assert_eq!(
+            super::りんぷん_block_secondary_chance(&mut b, &mut c, 0.1),
+            HR::stop(0.0)
+        );
+        c.secondary_effect_target = AtkRole::Attacker;
+        assert_eq!(
+            super::りんぷん_block_secondary_chance(&mut b, &mut c, 0.1),
+            HR::cont(0.1)
+        );
+        let mut s = attack_ctx(&b, 0, Move::ThunderWave);
+        assert_eq!(
+            super::りんぷん_block_secondary_chance(&mut b, &mut s, 1.0),
+            HR::cont(1.0)
+        );
+    }
+
+    #[test]
+    fn leaf_guard_in_sun() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = EventCtx::target(active(&b, 0));
+        assert_eq!(
+            super::リーフガード_prevent_ailment(&mut b, &mut c, Ailment::Burn),
+            HR::cont(Ailment::Burn)
+        );
+        b.set_weather(Weather::Sun, 5);
+        assert_eq!(
+            super::リーフガード_prevent_ailment(&mut b, &mut c, Ailment::Burn),
+            HR::stop(Ailment::None)
+        );
+    }
 }

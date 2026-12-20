@@ -159,7 +159,10 @@ pub(super) mod ab1_shared {
         stats: &[(Stat, i8)],
     ) -> HR<PyVal> {
         let att = c.attacker;
-        if !b.modify_stats(att, stats, Some(att), StatReason::None).is_empty() {
+        if !b
+            .modify_stats(att, stats, Some(att), StatReason::None)
+            .is_empty()
+        {
             _announce_ability_triggered(b, att);
         }
         HR::cont(v)
@@ -334,7 +337,11 @@ pub fn アイスフェイス_restore_on_snow(b: &mut Battle, c: &mut EventCtx, v
 }
 
 /// `アイスフェイス_restore_on_switch_in` (`:456`, ON_SWITCH_IN)。
-pub fn アイスフェイス_restore_on_switch_in(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+pub fn アイスフェイス_restore_on_switch_in(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
     アイスフェイス_restore_on_snow(b, c, v)
 }
 
@@ -505,7 +512,11 @@ pub fn いかく_lower_foe_atk(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()
 }
 
 /// `いかりのこうら_boost_on_half_hp` (`:607`, ON_DAMAGE_HIT)。
-pub fn いかりのこうら_boost_on_half_hp(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn いかりのこうら_boost_on_half_hp(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     let mon = c.defender.expect("defender が無い");
     if !b.mon(mon).alive() {
         return HR::cont(v);
@@ -543,7 +554,11 @@ pub fn いかりのこうら_boost_on_half_hp(b: &mut Battle, c: &mut AttackCtx,
 }
 
 /// `いかりのつぼ_max_atk_on_crit` (`:637`)。
-pub fn いかりのつぼ_max_atk_on_crit(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn いかりのつぼ_max_atk_on_crit(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if b.mx.critical != Some(true) {
         return HR::cont(v);
     }
@@ -551,7 +566,12 @@ pub fn いかりのつぼ_max_atk_on_crit(b: &mut Battle, c: &mut AttackCtx, v: 
     let diff = 6 - b.mon(mon).boosts[Stat::Atk.idx()];
     if diff > 0
         && !b
-            .modify_stats(mon, &[(Stat::Atk, diff)], Some(c.attacker), StatReason::None)
+            .modify_stats(
+                mon,
+                &[(Stat::Atk, diff)],
+                Some(c.attacker),
+                StatReason::None,
+            )
             .is_empty()
     {
         _announce_ability_triggered(b, mon);
@@ -568,7 +588,11 @@ pub fn いしあたま_ignore_recoil(_b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// `いたずらごころ_blocked_by_dark` (`:655`)。
-pub fn いたずらごころ_blocked_by_dark(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn いたずらごころ_blocked_by_dark(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     let def = c.defender.expect("defender が無い");
     if c.mv.category == MoveCategory::Status && targets_foe(&c.mv) && b.has_type(def, Type::Dark) {
         log_failure(
@@ -635,7 +659,11 @@ pub fn うのミサイル_load_prey(b: &mut Battle, c: &mut AttackCtx, v: ()) ->
 }
 
 /// `うのミサイル_load_prey_on_charge` (`:716`, ON_MOVE_CHARGE)。
-pub fn うのミサイル_load_prey_on_charge(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn うのミサイル_load_prey_on_charge(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     let mon = c.attacker;
     if b.mon(mon).name() != Species::Cramorant
         || c.mv.id != Move::Dive
@@ -664,7 +692,11 @@ pub fn うのミサイル_revert_form(b: &mut Battle, c: &mut EventCtx, v: ()) -
 // (契約変更待ち)。未移植のまま。
 
 /// `うるおいボイス_modify_move_type` (`:773`)。
-pub fn うるおいボイス_modify_move_type(_b: &mut Battle, c: &mut AttackCtx, v: Type) -> HR<Type> {
+pub fn うるおいボイス_modify_move_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: Type,
+) -> HR<Type> {
     if c.mv.has_flag(MoveFlag::Sound) {
         return HR::cont(Type::Water);
     }
@@ -672,7 +704,11 @@ pub fn うるおいボイス_modify_move_type(_b: &mut Battle, c: &mut AttackCtx
 }
 
 /// `うるおいボディ_cure_ailment_in_rain` (`:780`)。
-pub fn うるおいボディ_cure_ailment_in_rain(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+pub fn うるおいボディ_cure_ailment_in_rain(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
     let mon = c.source.expect("source が無い");
     if !rainy(b.weather_for(mon)) {
         return HR::cont(v);
@@ -687,7 +723,11 @@ pub fn うるおいボディ_cure_ailment_in_rain(b: &mut Battle, c: &mut EventC
 }
 
 /// `エアロック_check_weather_enabled` (`:795`)。
-pub fn エアロック_check_weather_enabled(_b: &mut Battle, _c: &mut EventCtx, _v: bool) -> HR<bool> {
+pub fn エアロック_check_weather_enabled(
+    _b: &mut Battle,
+    _c: &mut EventCtx,
+    _v: bool,
+) -> HR<bool> {
     HR::stop(false)
 }
 
@@ -702,9 +742,12 @@ pub fn えんかく_nullify_contact(_b: &mut Battle, _c: &mut AttackCtx, _v: boo
 }
 
 /// `おうごんのからだ_block_status_move` (`:817`)。除外技 ほろびのうた。
-pub fn おうごんのからだ_block_status_move(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    if c.mv.category == MoveCategory::Status && targets_foe(&c.mv) && c.mv.id != Move::PerishSong
-    {
+pub fn おうごんのからだ_block_status_move(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
+    if c.mv.category == MoveCategory::Status && targets_foe(&c.mv) && c.mv.id != Move::PerishSong {
         let def = c.defender.expect("defender が無い");
         _announce_ability_triggered(b, def);
         log_failure(
@@ -821,6 +864,7 @@ pub fn おわりのだいち_deactivate_strong_weather(
 mod tests {
     use crate::handlers::prelude::*;
     use crate::handlers::test_util::*;
+    use crate::state::Battle;
 
     fn with_ability(sp: Species, a: Ability) -> crate::state::PokemonBuild {
         let mut p = mon(sp, Move::Tackle);
@@ -860,5 +904,146 @@ mod tests {
         let mut c = EventCtx::source(active(&b, 0));
         super::いかく_lower_foe_atk(&mut b, &mut c, ());
         assert_eq!(b.mon(foe).boosts[Stat::Atk as usize], 0);
+    }
+
+    fn b1() -> Battle {
+        battle1(Species::Pikachu, Species::Magikarp)
+    }
+
+    #[test]
+    fn thick_fat_halves_fire_ice() {
+        let mut b = b1();
+        let mut c = attack_ctx(&b, 0, Move::Flamethrower);
+        assert_eq!(
+            super::あついしぼう_reduce_fire_ice(&mut b, &mut c, 4096).value,
+            2048
+        );
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::あついしぼう_reduce_fire_ice(&mut b, &mut c, 4096).value,
+            4096
+        );
+    }
+
+    #[test]
+    fn contrary_reverses_in_order() {
+        let mut b = b1();
+        let mut c = EventCtx::default();
+        let v = stats(&[(Stat::Atk, 1), (Stat::Def, -2)]);
+        let r = super::あまのじゃく_reverse_stat(&mut b, &mut c, v).value;
+        assert_eq!(r, stats(&[(Stat::Atk, -1), (Stat::Def, 2)]));
+    }
+
+    /// jpoke test_ability_a: いたずらごころ 変化技 +1、あくタイプには無効 (MOVE_IMMUNED)。
+    #[test]
+    fn prankster_priority_and_dark_immunity() {
+        let mut b = battle1(Species::Pikachu, Species::Umbreon);
+        let mut c = attack_ctx(&b, 0, Move::ThunderWave);
+        assert_eq!(
+            super::いたずらごころ_modify_move_priority(&mut b, &mut c, 0).value,
+            1
+        );
+        let mut t = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::いたずらごころ_modify_move_priority(&mut b, &mut t, 0).value,
+            0
+        );
+        assert_eq!(
+            super::いたずらごころ_blocked_by_dark(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::MoveImmuned);
+    }
+
+    #[test]
+    fn parental_bond_hits_and_second_damage() {
+        let mut b = b1();
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            super::おやこあい_modify_hit_count(&mut b, &mut c, 1).value,
+            2
+        );
+        let mut d = attack_ctx(&b, 0, Move::DoubleHit);
+        assert_eq!(
+            super::おやこあい_modify_hit_count(&mut b, &mut d, 2).value,
+            2
+        );
+        c.hit_index = 2;
+        assert_eq!(
+            super::おやこあい_reduce_second_damage(&mut b, &mut c, 3).value,
+            1
+        );
+        assert_eq!(
+            super::おやこあい_reduce_second_damage(&mut b, &mut c, 0).value,
+            0
+        );
+        assert_eq!(
+            super::おやこあい_reduce_second_damage(&mut b, &mut c, 40).value,
+            10
+        );
+    }
+
+    /// いかりのこうら: 1 発目の被弾前 HP を基準に、最終ヒットで半分を跨いだら発動。
+    #[test]
+    fn anger_shell_uses_first_hit_hp() {
+        let mut b = b1();
+        let def = foe_of(&b, 0);
+        let max = b.mon(def).max_hp() as i32;
+        let mut c = attack_ctx(&b, 0, Move::DoubleHit);
+        c.hit_count = 2;
+        b.mon_mut(def).hp = (max * 3 / 4) as u16;
+        let first = max / 8;
+        super::いかりのこうら_boost_on_half_hp(&mut b, &mut c, PyVal::Int(first as i64));
+        assert_eq!(c.angershell_hp_before, Some(max * 3 / 4 + first));
+        assert_eq!(b.mon(def).boosts[Stat::Atk.idx()], 0);
+        c.hit_index = 2;
+        b.mon_mut(def).hp = (max / 2) as u16;
+        super::いかりのこうら_boost_on_half_hp(&mut b, &mut c, PyVal::Int(1));
+        let bo = b.mon(def).boosts;
+        assert_eq!(
+            (
+                bo[Stat::Atk.idx()],
+                bo[Stat::Def.idx()],
+                bo[Stat::Spe.idx()]
+            ),
+            (1, -1, 1)
+        );
+    }
+
+    #[test]
+    fn ice_body_heals_only_in_snow() {
+        let mut b = b1();
+        let me = active(&b, 0);
+        b.mon_mut(me).hp = 1;
+        let mut c = EventCtx::source(me);
+        super::アイスボディ_heal(&mut b, &mut c, ());
+        assert_eq!(b.mon(me).hp, 1);
+        b.set_weather(Weather::Snow, 5);
+        super::アイスボディ_heal(&mut b, &mut c, ());
+        assert_eq!(
+            b.mon(me).hp as i32,
+            1 + (b.mon(me).max_hp() as i32 / 16).max(1)
+        );
+        assert!(b.mon(me).ability.revealed);
+    }
+
+    #[test]
+    fn liquid_voice_sound_to_water() {
+        let mut b = b1();
+        let mut c = attack_ctx(&b, 0, Move::HyperVoice);
+        assert_eq!(
+            super::うるおいボイス_modify_move_type(&mut b, &mut c, Type::Normal).value,
+            Type::Water
+        );
+    }
+
+    #[test]
+    fn rks_system_sets_override_type() {
+        let mut p = mon(Species::Pikachu, Move::Tackle);
+        p.item = Item::FireMemory;
+        let mut b = battle_with(p, mon(Species::Magikarp, Move::Tackle));
+        let me = active(&b, 0);
+        super::ARシステム_apply_type(&mut b, &mut EventCtx::source(me), ());
+        assert_eq!(b.mon(me).types().as_slice(), &[Type::Fire]);
     }
 }
