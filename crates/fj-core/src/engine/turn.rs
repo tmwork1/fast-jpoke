@@ -1,88 +1,539 @@
 //! ターン進行 (DESIGN §3.1-3.2, `core/turn_controller.py`, `core/battle.py:1195-1340`)。所有: P2-D。
 
-use crate::state::{Battle, Command};
+use crate::event::{ev, EffectRef, EventCtx};
+use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
+use crate::state::{Battle, Command, Interrupt, Phase, Subject};
 
 impl Battle {
     /// `Battle.start` (`core/battle.py:1253`) → `start_battle` (`core/turn_controller.py:133-152`)。
     /// selections: 各席の選出 (team 添字)。jpoke は choose_selection、Rust は引数。
     pub fn start(&mut self, selections: [&[u8]; 2]) {
-        todo!("P2-D: core/turn_controller.py:133 ({selections:?})")
+        assert!(self.turn < 0, "Battle already started.");
+        self.turn = 0;
+
+        // 選出 (`_run_selection`: phase_context("selection"))
+        let old = self.phase;
+        self.phase = Phase::Selection;
+        for (seat, sel) in selections.iter().enumerate() {
+            let st = &mut self.states[seat];
+            st.selected.clear();
+            st.selected.extend(sel.iter().copied());
+        }
+        self.phase = old;
+
+        self.log(LogSrc::Seat(0), LogCode::GameStarted, Payload::None);
+        self.run_initial_switch();
+        self.run_interrupt_switch(Interrupt::EjectpackOnStart, true);
     }
     /// `Battle.step(commands)` (`core/battle.py:1260-1300`) → `TurnController.step` (`:162-204`)。
     /// 割り込み交代の交代先は `self.policies` (engine/command.rs `resolve_switch_command`)。
     pub fn step(&mut self, cmds: [Command; 2]) {
-        todo!("P2-D: core/turn_controller.py:162 ({cmds:?})")
+        for (seat, &c) in cmds.iter().enumerate() {
+            assert!(
+                self.validate_command(seat as u8, c),
+                "Invalid command type for P{seat}: {c:?}."
+            );
+        }
+        self.use_command_snapshot = false;
+        self.step_inner(cmds);
     }
+    /// `Battle.step()` (commands=None): 行動コマンドを `self.policies` で解決して 1 ターン進める
+    /// (`core/battle.py:1272-1274` → `resolve_command("action")`)。
+    pub fn step_auto(&mut self) {
+        if !self.is_new_turn() {
+            panic!("No commands provided for step().");
+        }
+        let cmds = self.resolve_action_commands();
+        self.use_command_snapshot = false;
+        self.step_inner(cmds);
+    }
+    /// `play_out(max_turns)` (`core/battle.py:1302-1321`)。開始済みであること (選出は `start` の引数)。
+    /// 行動・交代とも `self.policies` に従う。
+    pub fn play_out(&mut self, max_turns: i32) {
+        assert!(self.turn >= 0, "play_out: start() を先に呼ぶこと");
+        while !self.finished() && self.turn < max_turns {
+            self.step_auto();
+        }
+    }
+
+    /// `TurnController.step` (`core/turn_controller.py:162-204`)。
+    fn step_inner(&mut self, cmds: [Command; 2]) {
+        assert!(
+            self.turn >= 0,
+            "Battle is not started. Call battle.start() before step()."
+        );
+        self.begin_turn();
+        for (seat, c) in cmds.into_iter().enumerate() {
+            self.states[seat].reserve_command(c);
+        }
+        self.run_switch_phase();
+        self.resolve_action_order_phase();
+        self.run_terastal_phase();
+        self.run_megaevolve_phase();
+        self.run_before_move_phase();
+        self.run_move_phase();
+        self.run_end_phase();
+        self.discard_stale_commands();
+    }
+
     /// `can_continue(max_turns)` (`core/battle.py:1323`)。
     pub fn can_continue(&self, max_turns: i32) -> bool {
-        todo!("P2-D: core/battle.py:1323 ({max_turns})")
+        !self.finished() && self.turn < max_turns
     }
     /// `finished` (`core/battle.py:2084`)。
+    /// jpoke は `judge_winner()` を呼ぶ (TOD 決着なら winner と保留ログを設定する) が、ここは `&self` のため
+    /// 判定のみ。HP 変化は modify_hp 内で judge_winner 済みなので通常は同値。
     pub fn finished(&self) -> bool {
-        todo!("P2-D: core/battle.py:2084")
+        self.winner.is_some() || (0..2).any(|s| self.seat_wiped_out(s))
+    }
+    /// `tod_score() == 0` (`core/player_state.py:119-135`): 選出が全員 HP 0。
+    fn seat_wiped_out(&self, seat: u8) -> bool {
+        let st = self.state(seat);
+        !st.selected.is_empty() && st.selected.iter().all(|&i| st.team[i as usize].hp == 0)
     }
     /// `judge_winner` (`core/turn_controller.py:68-91`)。
     pub fn judge_winner(&mut self) -> Option<u8> {
-        todo!("P2-D: core/turn_controller.py:68")
+        if self.winner.is_some() {
+            return self.winner;
+        }
+        if let Some(loser) = (0..2u8).find(|&s| self.seat_wiped_out(s)) {
+            let w = 1 - loser;
+            self.winner = Some(w);
+            self.tc.pending_winner_log = Some((w, loser));
+            return Some(w);
+        }
+        None
     }
     /// `flush_winner_log` (`:93-110`): deferred_flush_depth==0 のときのみ GAME_WON→GAME_LOST。
     pub fn flush_winner_log(&mut self) {
-        todo!("P2-D: core/turn_controller.py:93")
+        if self.tc.deferred_flush_depth > 0 {
+            return;
+        }
+        let Some((w, l)) = self.tc.pending_winner_log else {
+            return;
+        };
+        self.log(LogSrc::Seat(w), LogCode::GameWon, Payload::None);
+        self.log(LogSrc::Seat(l), LogCode::GameLost, Payload::None);
+        self.tc.pending_winner_log = None;
     }
     /// `:111`。
     pub fn begin_deferred_winner_log(&mut self) {
-        todo!("P2-D: core/turn_controller.py:111")
+        self.tc.deferred_flush_depth += 1;
     }
     /// `:124`。
     pub fn end_deferred_winner_log(&mut self) {
-        todo!("P2-D: core/turn_controller.py:124")
+        if self.tc.deferred_flush_depth > 0 {
+            self.tc.deferred_flush_depth -= 1;
+        }
+        self.flush_winner_log();
     }
     /// `has_interrupt` (`core/battle.py:1835`)。
     pub fn has_interrupt(&self) -> bool {
-        todo!("P2-D: core/battle.py:1835")
+        self.states.iter().any(|s| s.has_interrupt())
     }
     /// `is_new_turn` (`core/battle.py:1843`) = どの席も interrupt なし。
     pub fn is_new_turn(&self) -> bool {
-        todo!("P2-D: core/battle.py:1843")
+        !self.has_interrupt()
     }
     /// `_begin_turn` (`:206`)。
     pub fn begin_turn(&mut self) {
-        todo!("P2-D: core/turn_controller.py:206")
+        self.turn += 1;
+        if self.is_new_turn() {
+            self.tc.action_order.clear();
+            for st in self.states.iter_mut() {
+                st.reset_turn_state();
+            }
+        }
     }
     /// `_discard_stale_commands` (`:214`)。
     pub fn discard_stale_commands(&mut self) {
-        todo!("P2-D: core/turn_controller.py:214")
+        if !self.is_new_turn() {
+            return;
+        }
+        for st in self.states.iter_mut() {
+            if st.has_switched && st.command_reserved() {
+                st.pop_command();
+            }
+        }
     }
     /// `_run_switch_phase` (`:242-297`)。
     pub fn run_switch_phase(&mut self) {
-        todo!("P2-D: core/turn_controller.py:242")
+        let order: arrayvec::ArrayVec<u8, 2> = self
+            .resolve_speed_order()
+            .iter()
+            .map(|m| m.seat())
+            .collect();
+        for idx in order {
+            if self.winner.is_some() {
+                break;
+            }
+            let ip = Interrupt::ejectpack_on_switch(idx);
+            if self.is_new_turn() {
+                let st = self.state(idx);
+                if !st.has_switched && st.next_command().is_some_and(|c| c.is_switch()) {
+                    self.tc.action_order.push(idx);
+                    let cmd = self.state_mut(idx).pop_command().unwrap();
+                    self.run_switch_at(idx, cmd.index(), true);
+                }
+                self.override_ejectpack_interrupt(ip);
+            }
+            self.run_interrupt_switch(ip, true);
+        }
+        self.discard_stale_commands();
     }
     /// `_resolve_action_order` (`:299-307`)。
     pub fn resolve_action_order_phase(&mut self) {
-        todo!("P2-D: core/turn_controller.py:299")
+        if !self.is_new_turn() {
+            return;
+        }
+        let order = self.resolve_action_order();
+        for mon in order {
+            let actives = self.actives();
+            let index = actives
+                .iter()
+                .position(|&m| m == mon)
+                .expect("resolve_action_order: 場に居ない") as u8;
+            self.tc.action_order.push(index);
+        }
     }
     /// `_run_terastal_phase` (`:309-328`)。
     pub fn run_terastal_phase(&mut self) {
-        todo!("P2-D: core/turn_controller.py:309")
+        if !self.is_new_turn() {
+            return;
+        }
+        for i in 0..self.tc.action_order.len() {
+            let index = self.tc.action_order[i];
+            let Some(cmd) = self.state(index).next_command() else {
+                continue;
+            };
+            let mon = self.active(index).expect("terastal: active なし");
+            if cmd.is_terastal() && self.mon(mon).can_terastallize() {
+                self.mon_mut(mon).terastallize();
+                let ty = self.mon(mon).tera_type;
+                self.log(
+                    LogSrc::Mon(mon),
+                    LogCode::Terasallized,
+                    Payload::Terastal {
+                        ty: Some(ty),
+                        reason: ReasonStr::Empty,
+                    },
+                );
+                self.emit::<ev::OnTerastallize>(&mut EventCtx::source(mon), ());
+            }
+        }
     }
     /// `_run_megaevolve_phase` (`:330-367`)。
     pub fn run_megaevolve_phase(&mut self) {
-        todo!("P2-D: core/turn_controller.py:330")
+        if !self.is_new_turn() {
+            return;
+        }
+        for i in 0..self.tc.action_order.len() {
+            let index = self.tc.action_order[i];
+            let Some(cmd) = self.state(index).next_command() else {
+                continue;
+            };
+            let mon = self.active(index).expect("megaevolve: active なし");
+            if cmd.is_megaevol() && self.mon(mon).can_megaevolve() {
+                let ab = self.mon(mon).ability.id;
+                self.unregister_effect(EffectRef::Ability(ab), Subject::Mon(mon));
+                self.mon_mut(mon).megaevolve();
+                let (ab, en) = {
+                    let a = &self.mon(mon).ability;
+                    (a.id, a.enabled())
+                };
+                self.register_effect(EffectRef::Ability(ab), en, Subject::Mon(mon));
+                self.log(LogSrc::Mon(mon), LogCode::MegaEvolved, Payload::None);
+                self.emit::<ev::OnAbilityEnabled>(&mut EventCtx::source(mon), ());
+            }
+        }
+        self.resolve_pending_interrupts(Interrupt::EjectpackOnAfterMegaevolve);
+        self.discard_stale_commands();
     }
     /// `_run_before_move_phase` (`:369-395`)。
     pub fn run_before_move_phase(&mut self) {
-        todo!("P2-D: core/turn_controller.py:369")
+        if !self.is_new_turn() {
+            return;
+        }
+        for i in 0..self.tc.action_order.len() {
+            let index = self.tc.action_order[i];
+            let Some(cmd) = self.state(index).next_command() else {
+                continue;
+            };
+            let mon = self.active(index).expect("before_move: active なし");
+            if !cmd.is_move() || self.mon(mon).fainted() {
+                continue;
+            }
+            let mv = self.resolve_move_at(index, cmd);
+            self.register_effect(EffectRef::Move(mv.id), true, Subject::Mon(mon));
+            self.emit::<ev::OnBeforeMove>(&mut EventCtx::source(mon), ());
+            self.unregister_effect(EffectRef::Move(mv.id), Subject::Mon(mon));
+        }
     }
     /// `_resolve_action_interrupts(index)` (`:397-424`)。
     pub fn resolve_action_interrupts(&mut self, seat: u8) {
-        todo!("P2-D: core/turn_controller.py:397 ({seat})")
+        self.run_interrupt_switch(Interrupt::EjectButton, true);
+        self.run_interrupt_switch(Interrupt::Emergency, true);
+        self.run_interrupt_switch(Interrupt::Pivot, true);
+        let ip = Interrupt::ejectpack_on_after_move(seat);
+        self.override_ejectpack_interrupt(ip);
+        self.run_interrupt_switch(ip, true);
     }
     /// `_run_move_phase` (`:426-501`)。
     pub fn run_move_phase(&mut self) {
-        todo!("P2-D: core/turn_controller.py:426")
+        // jpoke はリストを直接反復する (ループ中の追記は無い)。
+        let order = self.tc.action_order.clone();
+        for index in order {
+            if self.winner.is_some() {
+                break;
+            }
+            if self.state(index).has_switched {
+                continue;
+            }
+            let mut acted = None;
+            if self.is_new_turn() {
+                let cmd = self
+                    .state_mut(index)
+                    .pop_command()
+                    .expect("move_phase: コマンド未予約");
+                let attacker = self.active(index).expect("move_phase: active なし");
+                if self.mon(attacker).fainted() {
+                    continue;
+                }
+                let mv = self.resolve_move_at(index, cmd);
+                self.run_move(attacker, mv);
+                acted = Some(attacker);
+                if self.winner.is_some() {
+                    break;
+                }
+            }
+            self.resolve_action_interrupts(index);
+
+            if let Some(attacker) = acted {
+                if self.winner.is_none() {
+                    self.emit::<ev::OnAfterActionResolved>(&mut EventCtx::source(attacker), ());
+                    if self.winner.is_none() {
+                        self.resolve_action_interrupts(index);
+                    }
+                }
+            }
+        }
+        self.discard_stale_commands();
     }
     /// `_run_end_phase` (`:503-552`)。
     pub fn run_end_phase(&mut self) {
-        todo!("P2-D: core/turn_controller.py:503")
+        if self.is_new_turn() && self.winner.is_none() {
+            self.begin_deferred_winner_log();
+            self.emit_noctx::<ev::OnTurnEnd>((), true);
+            self.end_deferred_winner_log();
+            self.override_ejectpack_interrupt(Interrupt::EjectpackOnTurnEnd);
+        }
+        self.late_field_activation = true;
+        self.run_interrupt_switch(Interrupt::Emergency, true);
+        self.run_interrupt_switch(Interrupt::EjectpackOnTurnEnd, true);
+        self.run_faint_switch();
+        self.late_field_activation = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_util::{mon, test_battle};
+    use crate::state::{Command, Interrupt};
+
+    #[test]
+    fn judge_winner_sets_pending_once() {
+        let mut b = test_battle(vec![mon(100)], vec![mon(100)]);
+        assert_eq!(b.judge_winner(), None);
+        assert!(!b.finished());
+        b.states[1].team[0].hp = 0;
+        assert!(b.finished());
+        assert_eq!(b.judge_winner(), Some(0));
+        assert_eq!(b.tc.pending_winner_log, Some((0, 1)));
+        // 決着済みなら保留ログを触らない
+        b.tc.pending_winner_log = None;
+        assert_eq!(b.judge_winner(), Some(0));
+        assert_eq!(b.tc.pending_winner_log, None);
+        assert!(!b.can_continue(100));
+    }
+
+    #[test]
+    fn deferred_depth_counter() {
+        let mut b = test_battle(vec![mon(100)], vec![mon(100)]);
+        b.begin_deferred_winner_log();
+        b.begin_deferred_winner_log();
+        b.end_deferred_winner_log();
+        assert_eq!(b.tc.deferred_flush_depth, 1);
+        b.end_deferred_winner_log();
+        b.end_deferred_winner_log(); // 0 未満にならない
+        assert_eq!(b.tc.deferred_flush_depth, 0);
+        // 保留中でも depth>0 なら flush しない (log を呼ばない)
+        b.tc.pending_winner_log = Some((0, 1));
+        b.begin_deferred_winner_log();
+        b.flush_winner_log();
+        assert_eq!(b.tc.pending_winner_log, Some((0, 1)));
+    }
+
+    #[test]
+    fn interrupts_and_stale_commands() {
+        let mut b = test_battle(vec![mon(100), mon(100)], vec![mon(100)]);
+        assert!(b.is_new_turn());
+        b.states[1].interrupt = Interrupt::Pivot;
+        assert!(b.has_interrupt() && !b.is_new_turn());
+        // 割り込み解決途中は破棄しない
+        b.states[0].has_switched = true;
+        b.states[0].reserve_command(Command::Move(0));
+        b.discard_stale_commands();
+        assert!(b.states[0].command_reserved());
+        b.states[1].interrupt = Interrupt::None;
+        b.discard_stale_commands();
+        assert!(!b.states[0].command_reserved());
+    }
+}
+
+/// P2-D 単体テスト用: 他ストリームの構築関数 (`Battle::new` 等) を使わず状態を直接組み立てる。
+#[cfg(test)]
+pub(crate) mod test_util {
+    use arrayvec::ArrayVec;
+    use fj_data::{Nature, Species, Type, Weather};
+
+    use crate::event::Registry;
+    use crate::log::LogSink;
+    use crate::state::*;
+
+    /// HP だけ指定した最小のポケモン (技なし)。
+    pub fn mon(hp: u16) -> Pokemon {
+        Pokemon {
+            species: Species::from_index(0).unwrap(),
+            base: [100; 6],
+            gender: Gender::None,
+            nature: Nature::from_index(0).unwrap(),
+            level: 50,
+            ivs: [31; 6],
+            evs: [0; 6],
+            stats: [hp, 100, 100, 100, 100, 100],
+            tera_type: Type::None,
+            is_terastallized: false,
+            ability: Default::default(),
+            base_ability: Default::default(),
+            item: Default::default(),
+            moves: ArrayVec::new(),
+            revealed: false,
+            hp,
+            ailment: Default::default(),
+            volatiles: ArrayVec::new(),
+            boosts: [0; 8],
+            last_move: None,
+            selected_move: None,
+            pp_consumed_move: None,
+            mem_turn: Default::default(),
+            mem_switch: Default::default(),
+            mem_battle: Default::default(),
+        }
+    }
+
+    fn player(team: Vec<Pokemon>) -> PlayerState {
+        let n = team.len() as u8;
+        PlayerState {
+            team: team.into_iter().collect(),
+            selected: (0..n).collect(),
+            active: Some(0),
+            reserved: ArrayVec::new(),
+            last_available: ArrayVec::new(),
+            required_command_type: None,
+            interrupt: Interrupt::None,
+            has_switched: false,
+            switched_in_by_faint: false,
+            baton_pass: None,
+            last_move_succeeded: None,
+            ally_fainted_turn: None,
+            total_fainted_count: 0,
+        }
+    }
+
+    /// 開始済み (turn=0, 先頭が場) の Battle。
+    pub fn test_battle(t0: Vec<Pokemon>, t1: Vec<Pokemon>) -> Battle {
+        Battle {
+            seed: 0,
+            reseed_count: 0,
+            rng: LazyRandom::Seeded(0),
+            decision_rng: LazyRandom::Seeded(0x9E3779B9),
+            turn: 0,
+            phase: Phase::None,
+            winner: None,
+            n_selected: 3,
+            states: [player(t0), player(t1)],
+            weather: ExclusiveField::new(Weather::None),
+            terrain: ExclusiveField::new(fj_data::Terrain::None),
+            global: Default::default(),
+            sides: Default::default(),
+            reg: Registry::default(),
+            opt: BattleOption {
+                mega_evolution: false,
+                terastal: false,
+                critical_mode: CriticalMode::Normal,
+                damage_roll: DamageRoll::Normal,
+                accuracy_fix_threshold: None,
+                effect_chance_threshold: None,
+                double_battle: false,
+                open_sheet: false,
+            },
+            test: Default::default(),
+            policies: Default::default(),
+            late_field_activation: false,
+            last_used_move: None,
+            round_used_turn: None,
+            echoed_voice_power: 40,
+            echoed_voice_last_turn: None,
+            fusion_bolt_used_turn: None,
+            fusion_flare_used_turn: None,
+            tc: Default::default(),
+            mx: Default::default(),
+            dmg: Default::default(),
+            switching_out: None,
+            computing_speed: 0,
+            observer: None,
+            from_observation: false,
+            use_command_snapshot: false,
+            log: LogSink::default(),
+            unsupported: false,
+        }
+    }
+}
+
+/// 統合後に有効化: 他ストリーム (状態構築・emit・ダメージ・HP 操作・ログ) が揃うと通る。
+/// 期待値は jpoke (seed=1, ガブリアス ドラゴンクロー vs カイリュー しんそく, 特性・道具なし)。
+#[cfg(test)]
+mod integration_tests {
+    use arrayvec::ArrayVec;
+    use fj_data::{Move, Species};
+
+    use crate::state::*;
+
+    fn build(sp: Species, mv: Move) -> ArrayVec<Pokemon, 6> {
+        let mut b = PokemonBuild::new(sp);
+        b.moves = [mv].into_iter().collect();
+        [Pokemon::new(&b)].into_iter().collect()
+    }
+
+    #[test]
+    #[ignore = "P2-A/B/C/E/F 統合後に有効化"]
+    fn plain_attack_battle_matches_jpoke_seed1() {
+        let teams = [
+            build(Species::Garchomp, Move::DragonClaw),
+            build(Species::Dragonite, Move::ExtremeSpeed),
+        ];
+        let mut b = Battle::new(teams, 1, 1, BattleOption::default());
+        b.start([&[0], &[0]]);
+        assert_eq!(b.turn, 0);
+        let hp = |b: &Battle| (b.states[0].team[0].hp, b.states[1].team[0].hp);
+        assert_eq!(hp(&b), (183, 166));
+        b.step_auto();
+        assert_eq!(hp(&b), (136, 38));
+        assert!(b.can_continue(30));
+        b.play_out(30);
+        assert_eq!(b.turn, 2);
+        assert_eq!(b.winner, Some(0));
+        assert_eq!(hp(&b), (94, 0));
+        assert_eq!(b.states[0].team[0].moves[0].pp, 14);
     }
 }

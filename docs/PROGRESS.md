@@ -198,3 +198,25 @@ bash scripts/check.sh
   → `target/debug/_native.dll` を `python/fast_jpoke/_native.pyd` にコピーし `PYTHONPATH=<worktree>/python` で pytest。
 - Rust 側 Snapshot の実出力は P2-A/D 未実装のため未検証 (現状は全て xfail)。統合後に `test_diff_fast_jpoke.py` を回して形式差を潰すこと。
 - jpoke の `ailment.count` / `volatile.count` は None になりうるので Rust 側も `Option` をそのまま null で出す。
+## Phase 2 P2-D: ターン進行 (ブランチ実装済み・統合待ち)
+
+### 実施内容
+- `engine/turn.rs`: start / step / judge_winner / 勝敗ログ遅延 / 各フェーズ (交代→行動順→テラ→メガ→予備動作→技→終了) を
+  `core/turn_controller.py` どおりに移植。追加 API: `step_auto()` (= jpoke `step()` commands=None、行動も `policies` で解決)、
+  `play_out(max_turns)` (開始済み前提。選出は `start` の引数)。
+- `engine/move_exec.rs`: run_move / execute_move / execute_hit / 命中・急所・連続技回数 (RNG 位置は jpoke と同一)、
+  consume_pp、ActiveMove↔スロットのミラー (type/category/base_power/pp/revealed)。
+- `engine/switch.rs`: run_switch_at (バトン引継ぎ含む) / 割り込み・瀕死交代 / だっしゅつパック上書き / 登録・解除。
+- `engine/command.rs`: 合法手 (ON_MODIFY_COMMAND_OPTIONS)、resolve_move_at、`resolve_command_at` 相当 (全席の
+  last_available・required_command_type を先に設定 → 方策)。方策の合法手は観測を作らず `last_available` を使う (自席は同一)。
+- `engine/query.rs`: 全関数。`observe.rs` は Phase 4 へ後回し。
+- 単体テスト (状態を直接組み立てる `turn::test_util`)、統合後用の `#[ignore]` テスト 1 件 (jpoke seed=1 の素の対戦と HP 一致)。
+- 差分シナリオ `tests/diff/scenarios_p2d/` (ハンドラなし攻撃技 13 本: 優先度・同速・命中・連続技・タイプ無効・瀕死交代・任意交代・
+  テラ・オプション)。jpoke 側で経路 (`expect` LogCode) とハンドラ無しを検査する pytest 付き。
+
+### 判断・注意点
+- 共有型変更: `BatonData.boosts` を `Option<[i8; 8]>` に (しっぽきりは空 dict = ランク引継ぎなし)。
+- `finished()`/`can_continue()` は `&self` のため jpoke の `judge_winner()` 副作用 (TOD 決着時の winner/保留ログ設定) を行わない。
+- `SwitchPolicy::Scripted` は尽きたら合法手の先頭 (jpoke テストランナーの ScriptedPlayer と同じ。契約 doc の「panic」と異なる)。
+  非合法手は panic。External 方策には観測ではなく本体 `&Battle` を渡す。
+- `step(cmds)` は jpoke 同様 `required_command_type` で検証する (直前の解決が "switch" だと MOVE は不正 → panic)。

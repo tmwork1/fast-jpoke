@@ -1,113 +1,594 @@
 //! 技実行 (DESIGN §3.4-3.5, `core/move_executor.py`)。所有: P2-D。
 
-use fj_data::{MoveCategory, Type};
+use fj_data::{Ailment, MoveCategory, MoveFlag, MoveTarget, Type, Volatile};
 
-use crate::event::AttackCtx;
-use crate::state::{ActiveMove, Battle, MonRef};
+use super::HpDelta;
+use crate::event::{ev, AttackCtx, EffectRef, PyVal};
+use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
+use crate::py::{clamp_critic, clamp_stats};
+use crate::state::{ActiveMove, Battle, CriticalMode, HpReason, LastMove, MonRef, Stat, Subject};
+
+/// `CRIT_RATES` (`core/move_executor.py:21`)。
+const CRIT_RATES: [f64; 4] = [1.0 / 24.0, 1.0 / 8.0, 1.0 / 2.0, 1.0];
+
+/// `MULTI_HIT_DISTRIBUTION_2_TO_5` (`:22-27`)。
+const MULTI_HIT_DISTRIBUTION_2_TO_5: [(f64, i32); 4] =
+    [(0.375, 2), (0.75, 3), (0.875, 4), (1.0, 5)];
 
 /// `hit_rank_modifier(rank_acc, rank_eva)` (`core/move_executor.py:30-36`)。
 pub fn hit_rank_modifier(rank_acc: i8, rank_eva: i8) -> f64 {
-    todo!("P2-D: core/move_executor.py:30 ({rank_acc} {rank_eva})")
+    let diff = clamp_stats(rank_acc as i32 - rank_eva as i32);
+    if diff > 0 {
+        (3 + diff) as f64 / 3.0
+    } else {
+        3.0 / (3 - diff) as f64
+    }
+}
+
+/// `Move.is_attack` (`model/move.py:121`): 現在の (実行中に書き換わる) category で判定。
+#[inline]
+fn is_attack_category(c: MoveCategory) -> bool {
+    matches!(c, MoveCategory::Physical | MoveCategory::Special)
+}
+
+fn failure(mv: &ActiveMove, reason: &'static str) -> Payload {
+    Payload::Failure {
+        mv: Some(mv.id),
+        reason: if reason.is_empty() {
+            ReasonStr::Empty
+        } else {
+            ReasonStr::Static(reason)
+        },
+    }
 }
 
 impl Battle {
     /// `reset_monitoring_flags` (`:69`)。run_move_depth は戻さない。
     pub fn reset_move_monitor(&mut self) {
-        todo!("P2-D: core/move_executor.py:69")
+        let depth = self.mx.run_move_depth;
+        self.mx = Default::default();
+        self.mx.run_move_depth = depth;
     }
     /// `is_nested_move_execution` (`:102`)。
     pub fn is_nested_move_execution(&self) -> bool {
-        todo!("P2-D: core/move_executor.py:102")
+        self.mx.run_move_depth > 0
     }
     /// `Battle.run_move` (`core/battle.py:1339`) → `MoveExecutor.run_move` (`:298-405`)。
     pub fn run_move(&mut self, att: MonRef, mv: ActiveMove) {
-        todo!("P2-D: core/move_executor.py:298 ({att:?} {mv:?})")
+        self.reset_move_monitor();
+
+        let defender = self.foe(att);
+        let mut ctx = AttackCtx::new(att, Some(defender), mv.clone());
+
+        // 技の変更 (アンコールなど)
+        let Some(mut mv) = self.emit::<ev::OnModifyMove>(&mut ctx, Some(mv)) else {
+            return;
+        };
+
+        // PP 0 → わるあがき (ねごとのサブ実行中は対象外)
+        if self.active_move_pp(&mv) == 0 && !self.mon(att).mem_turn.sleep_talk_active {
+            mv = ActiveMove::temp(fj_data::Move::Struggle, false);
+        }
+        ctx.mv = mv;
+
+        // 技のハンドラを登録 (Move は無効化されない)
+        self.register_effect(EffectRef::Move(ctx.mv.id), true, Subject::Mon(att));
+
+        self.mx.run_move_depth += 1;
+        self.run_move_body(&mut ctx);
+
+        // ---- finally ----
+        self.mx.run_move_depth -= 1;
+        self.reset_active_move(&mut ctx.mv);
+
+        let mx = &self.mx;
+        let overall = mx.action_success != Some(false)
+            && mx.move_success != Some(false)
+            && mx.move_applied != Some(false)
+            && !mx.move_missed;
+        {
+            let a = self.mon_mut(att);
+            a.mem_switch.failed_or_immobile = !overall;
+            a.mem_switch.acted = true;
+        }
+        self.state_mut(att.seat()).last_move_succeeded = Some(overall);
+
+        self.emit::<ev::OnEndMove>(&mut ctx, ());
+        self.emit::<ev::OnTeardownMove>(&mut ctx, ());
+        // 登録時と同じ主体 (引数の attacker) で解除
+        self.unregister_effect(EffectRef::Move(ctx.mv.id), Subject::Mon(att));
     }
+
+    /// run_move の try 本体 (`:331-366`)。
+    fn run_move_body(&mut self, ctx: &mut AttackCtx) {
+        self.emit::<ev::OnSetupMove>(ctx, ());
+
+        let att = ctx.attacker;
+        let mv = ctx.mv.clone();
+        let ty = self.resolve_move_type(att, &mv);
+        self.set_active_move_type(&mut ctx.mv, ty);
+        self.mx.move_type = Some(ty);
+
+        let mv = ctx.mv.clone();
+        let cat = self.resolve_move_category(att, &mv);
+        self.set_active_move_category(&mut ctx.mv, cat);
+        self.mx.move_category = Some(cat);
+
+        let bp = self.resolve_base_power(ctx);
+        self.set_active_move_base_power(&mut ctx.mv, bp);
+
+        let ok = self.emit::<ev::OnTryAction>(ctx, true);
+        self.mx.action_success = Some(ok);
+        if ok {
+            self.consume_pp(ctx);
+            if self.mx.run_move_depth == 1 {
+                let id = ctx.mv.id;
+                self.mon_mut(ctx.attacker).selected_move = Some(id);
+            }
+            self.emit::<ev::OnBeginMove>(ctx, ());
+            self.execute_move(ctx);
+        }
+    }
+
     /// `_resolve_hit_count` (`:117-143`)。[R] (2,5) は random() 1 回、その他 min<max は randint。
     pub fn resolve_hit_count(&mut self, ctx: &mut AttackCtx) -> i32 {
-        todo!("P2-D: core/move_executor.py:117 ({:?})", ctx.attacker)
+        let (min_hits, max_hits) = match ctx.mv.id.data().multi_hit {
+            None => (1, 1),
+            Some(m) => (m.min as i32, m.max as i32),
+        };
+        let base = if max_hits <= 1 {
+            1
+        } else if min_hits == max_hits {
+            max_hits
+        } else if (min_hits, max_hits) == (2, 5) {
+            let roll = self.rng().random();
+            MULTI_HIT_DISTRIBUTION_2_TO_5
+                .iter()
+                .find(|(t, _)| roll < *t)
+                .map(|x| x.1)
+                .unwrap_or(5)
+        } else {
+            self.rng().randint(min_hits as i64, max_hits as i64) as i32
+        };
+        self.emit::<ev::OnModifyHitCount>(ctx, base)
     }
     /// `_resolve_hit_power` (`:145-171`)。
     pub fn resolve_hit_power(&mut self, ctx: &mut AttackCtx, hit_index: u8) -> Option<i32> {
-        todo!(
-            "P2-D: core/move_executor.py:145 ({:?} {hit_index})",
-            ctx.attacker
-        )
+        let data = ctx.mv.id.data();
+        let Some(mh) = data.multi_hit else {
+            return ctx.mv.base_power;
+        };
+        if !mh.power_sequence.is_empty() {
+            let idx = (hit_index as usize)
+                .saturating_sub(1)
+                .min(mh.power_sequence.len() - 1);
+            return Some(mh.power_sequence[idx] as i32);
+        }
+        // ふくろだたき等: 静的な威力を起点に再解決
+        let current = ctx.mv.base_power;
+        self.set_active_move_base_power(&mut ctx.mv, data.power.map(|p| p as i32));
+        let r = self.resolve_base_power(ctx);
+        self.set_active_move_base_power(&mut ctx.mv, current);
+        r
     }
     /// `_check_hit` (`:173-220`)。
     pub fn check_hit(&mut self, ctx: &mut AttackCtx) -> bool {
-        todo!("P2-D: core/move_executor.py:173 ({:?})", ctx.attacker)
+        if let Some(acc) = self.test.accuracy {
+            self.mx.accuracy = Some(acc);
+            return 100.0 * self.rng().random() < acc as f64;
+        }
+        let att = ctx.attacker;
+        let def = ctx.defender.expect("check_hit: defender None");
+        let Some(acc) = ctx.mv.id.data().accuracy else {
+            return true;
+        };
+        let Some(acc) = self.emit::<ev::OnModifyAccuracy>(ctx, Some(acc as i32)) else {
+            self.mx.accuracy = None;
+            return true;
+        };
+        let ranks = (
+            self.mon(att).boosts[Stat::Accuracy.idx()],
+            self.mon(def).boosts[Stat::Evasion.idx()],
+        );
+        let (ra, re) = self.emit::<ev::OnGetStatRank>(ctx, ranks);
+        let acc = (acc as f64 * hit_rank_modifier(ra, re)) as i64 as i32;
+        self.mx.accuracy = Some(acc);
+
+        if let Some(thr) = self.opt.accuracy_fix_threshold {
+            if acc >= thr {
+                return true;
+            }
+        }
+        100.0 * self.rng().random() < acc as f64
     }
     /// `_check_critical` (`:222-259`)。[R] 必ず random() 1 回。
     pub fn check_critical(&mut self, ctx: &mut AttackCtx) -> bool {
-        todo!("P2-D: core/move_executor.py:222 ({:?})", ctx.attacker)
+        let crit_ratio = ctx.mv.id.data().crit_ratio as i32;
+        if self.opt.critical_mode == CriticalMode::Always {
+            let rank = clamp_critic(crit_ratio);
+            self.mx.critical_rank = Some(rank);
+            return self.rng().random() < CRIT_RATES[rank as usize];
+        }
+        let rank = self.emit::<ev::OnCalcCriticalRank>(ctx, crit_ratio);
+        let rank = clamp_critic(rank);
+        let rate = self.emit::<ev::OnModifyCriticalRate>(ctx, CRIT_RATES[rank as usize]);
+        self.mx.critical_rank = Some(rank);
+        self.rng().random() < rate
     }
     /// `check_hit_substitute` (`:261-279`)。
     pub fn check_hit_substitute(&mut self, ctx: &mut AttackCtx) -> bool {
-        todo!("P2-D: core/move_executor.py:261 ({:?})", ctx.attacker)
+        let d = ctx.mv.id.data();
+        if d.target != MoveTarget::Foe {
+            return false;
+        }
+        if ctx.mv.has_flag(MoveFlag::BypassSubstitute) || ctx.mv.has_flag(MoveFlag::Sound) {
+            return false;
+        }
+        self.emit::<ev::OnCheckHitSubstitute>(ctx, true)
     }
     /// `check_substitute_blocks_effect` (`:281-296`)。
     pub fn check_substitute_blocks_effect(&mut self, ctx: &mut AttackCtx) -> bool {
-        todo!("P2-D: core/move_executor.py:281 ({:?})", ctx.attacker)
+        match ctx.defender {
+            Some(d) if self.mon(d).has_volatile(Volatile::Substitute) => {}
+            _ => return false,
+        }
+        self.emit::<ev::OnCheckHitSubstitute>(ctx, true)
     }
     /// `_check_hit_by_type` (`:407-418`)。
     pub fn check_hit_by_type(&mut self, ctx: &mut AttackCtx) -> bool {
-        todo!("P2-D: core/move_executor.py:407 ({:?})", ctx.attacker)
+        if self.calc_def_type_modifier(ctx) == 0 {
+            let p = failure(&ctx.mv, "タイプ無効");
+            self.log(LogSrc::Mon(ctx.attacker), LogCode::MoveImmuned, p);
+            return false;
+        }
+        true
     }
     /// `_check_grass_type_powder_immunity` (`:420-441`)。
     pub fn check_grass_type_powder_immunity(&mut self, ctx: &mut AttackCtx) -> bool {
-        todo!("P2-D: core/move_executor.py:420 ({:?})", ctx.attacker)
+        let def = ctx.defender.expect("powder: defender None");
+        if ctx.mv.has_flag(MoveFlag::Powder)
+            && self.mon(def).has_type(Type::Grass)
+            && self.mon(def).ability.name() != fj_data::Ability::SapSipper
+        {
+            let p = failure(&ctx.mv, "くさタイプ粉技無効");
+            self.log(LogSrc::Mon(ctx.attacker), LogCode::MoveImmuned, p);
+            return false;
+        }
+        true
     }
     /// `_check_target_fainted` (`:443-464`)。
     pub fn check_target_fainted(&mut self, ctx: &mut AttackCtx) -> bool {
-        todo!("P2-D: core/move_executor.py:443 ({:?})", ctx.attacker)
+        let def = ctx.defender.expect("target_fainted: defender None");
+        if ctx.mv.id.data().target == MoveTarget::Foe && self.mon(def).fainted() {
+            let p = failure(&ctx.mv, "相手がいない");
+            self.log(LogSrc::Mon(ctx.attacker), LogCode::MoveFailed, p);
+            return false;
+        }
+        true
     }
     /// `_execute_move` (`:466-646`)。
     pub fn execute_move(&mut self, ctx: &mut AttackCtx) {
-        todo!("P2-D: core/move_executor.py:466 ({:?})", ctx.attacker)
+        assert!(ctx.defender.is_some(), "execute_move: defender None");
+        // 溜め技の準備
+        if !self.emit::<ev::OnMoveCharge>(ctx, true) {
+            return;
+        }
+        // 発動成功判定(1)
+        let ok = self.emit::<ev::OnTryMove1>(ctx, true);
+        self.mx.move_success = Some(ok);
+        if !ok {
+            if ctx.blocked_by_protect {
+                self.begin_deferred_winner_log();
+                self.emit::<ev::OnPayHp>(ctx, ());
+                self.emit::<ev::OnMoveEnd>(ctx, ());
+                self.end_deferred_winner_log();
+                return;
+            }
+            if ctx.missed_hidden_target {
+                self.mx.move_missed = true;
+                self.emit::<ev::OnMiss>(ctx, ());
+                self.emit::<ev::OnMoveEnd>(ctx, ());
+                return;
+            }
+            self.emit::<ev::OnMoveEnd>(ctx, ());
+            return;
+        }
+
+        self.begin_deferred_winner_log();
+        self.execute_move_deferred(ctx);
+        self.end_deferred_winner_log();
     }
+
+    /// `_execute_move` の deferred 区間 (`:537-644`)。
+    fn execute_move_deferred(&mut self, ctx: &mut AttackCtx) {
+        self.emit::<ev::OnPayHp>(ctx, ());
+
+        // 対象がすでに瀕死
+        if !self.check_target_fainted(ctx) {
+            self.mx.move_success = Some(false);
+            self.emit::<ev::OnMoveEnd>(ctx, ());
+            return;
+        }
+        // 攻撃技のタイプ相性判定
+        if is_attack_category(ctx.mv.category) && !self.check_hit_by_type(ctx) {
+            self.mx.move_success = Some(false);
+            self.emit::<ev::OnMoveEnd>(ctx, ());
+            return;
+        }
+        // 発動成功判定(2)
+        let ok = self.emit::<ev::OnTryMove2>(ctx, true);
+        self.mx.move_success = Some(ok);
+        if !ok {
+            self.emit::<ev::OnMoveEnd>(ctx, ());
+            return;
+        }
+        // くさタイプ: 粉技無効
+        if !self.check_grass_type_powder_immunity(ctx) {
+            self.mx.move_success = Some(false);
+            self.emit::<ev::OnMoveEnd>(ctx, ());
+            return;
+        }
+
+        // 発動した技の確定
+        let (att, id, slot) = (ctx.attacker, ctx.mv.id, ctx.mv.slot);
+        self.mon_mut(att).last_move = Some(LastMove { id, slot });
+        if !ctx.mv.has_flag(MoveFlag::NonNegoto) {
+            self.last_used_move = Some(id);
+        }
+
+        // 反射判定
+        if self.emit::<ev::OnCheckReflect>(ctx, false) {
+            let def = ctx.defender.expect("reflect: defender None");
+            let p = Payload::MoveAction {
+                mv: Some(id),
+                value: None,
+                reason: ReasonStr::Empty,
+            };
+            self.log(LogSrc::Mon(def), LogCode::MoveReflected, p);
+            let old_att = ctx.attacker;
+            ctx.attacker = def;
+            ctx.defender = Some(old_att);
+        }
+
+        let hit_count = self.resolve_hit_count(ctx);
+        ctx.hit_count = hit_count as u8;
+
+        let was_asleep = self.mon(ctx.attacker).has_ailment(&[Ailment::Sleep]);
+
+        let flag_each = ctx.mv.has_flag(MoveFlag::CheckHitEachTime);
+        let each = self.emit::<ev::OnModifyHitCheckEachTime>(ctx, flag_each);
+
+        let has_accuracy = ctx.mv.id.data().accuracy.is_some();
+        for hit_index in 1..=hit_count.max(0) {
+            ctx.hit_index = hit_index as u8;
+
+            let bp = self.resolve_hit_power(ctx, hit_index as u8);
+            self.set_active_move_base_power(&mut ctx.mv, bp);
+            self.mx.move_power = ctx.mv.base_power;
+
+            let need_check = has_accuracy && (hit_index == 1 || each);
+            if need_check && !self.check_hit(ctx) {
+                self.mx.move_missed = true;
+                let p = failure(&ctx.mv, "");
+                self.log(LogSrc::Mon(ctx.attacker), LogCode::MoveMissed, p);
+                self.emit::<ev::OnMiss>(ctx, ());
+                break;
+            }
+
+            let applied = self.emit::<ev::OnBeforeApplyMove>(ctx, true);
+            self.mx.move_applied = Some(applied);
+            if !applied {
+                // jpoke TODO (`:620-628`): ON_MOVE_END を発火しない
+                return;
+            }
+
+            self.execute_hit(ctx);
+
+            let def = ctx.defender.expect("hit loop: defender None");
+            if self.mon(def).fainted() || self.mon(ctx.attacker).fainted() {
+                break;
+            }
+            if !was_asleep && self.mon(ctx.attacker).has_ailment(&[Ailment::Sleep]) {
+                break;
+            }
+        }
+
+        self.emit::<ev::OnMoveEnd>(ctx, ());
+    }
+
     /// `_execute_hit` (`:648-725`)。
     pub fn execute_hit(&mut self, ctx: &mut AttackCtx) {
-        todo!("P2-D: core/move_executor.py:648 ({:?})", ctx.attacker)
+        let def = ctx.defender.expect("execute_hit: defender None");
+        if ctx.mv.category == MoveCategory::Status {
+            self.execute_status_hit(ctx);
+            return;
+        }
+
+        let critical = if ctx.mv.has_flag(MoveFlag::FixedDamage) {
+            false
+        } else {
+            let c = self.check_critical(ctx);
+            if c {
+                let p = Payload::MoveAction {
+                    mv: Some(ctx.mv.id),
+                    value: None,
+                    reason: ReasonStr::Empty,
+                };
+                self.log(LogSrc::Mon(ctx.attacker), LogCode::CriticalHit, p);
+            }
+            c
+        };
+        self.mx.critical = Some(critical);
+
+        let mv = ctx.mv.clone();
+        let damage = self.roll_damage(ctx.attacker, def, &mv, critical);
+        let damage = self.emit::<ev::OnModifyMoveDamage>(ctx, damage as i32);
+
+        self.begin_deferred_winner_log();
+        self.execute_hit_deferred(ctx, def, damage);
+        self.end_deferred_winner_log();
     }
+
+    fn execute_hit_deferred(&mut self, ctx: &mut AttackCtx, def: MonRef, damage: i32) {
+        let actual = -self.modify_hp(
+            def,
+            HpDelta::Value(-damage),
+            Some(ctx.attacker),
+            HpReason::MoveDamage,
+        );
+
+        self.emit::<ev::OnHit>(ctx, PyVal::Int(actual as i64));
+
+        if actual <= 0 {
+            if self.mon(def).fainted() {
+                self.emit::<ev::OnMoveKo>(ctx, PyVal::Int(actual as i64));
+            }
+            return;
+        }
+
+        let cat = if ctx.mv.category == MoveCategory::Physical
+            || ctx.mv.has_flag(MoveFlag::PhysicalDamage)
+        {
+            MoveCategory::Physical
+        } else {
+            MoveCategory::Special
+        };
+        {
+            let d = self.mon_mut(def);
+            d.mem_turn.hits_taken = d.mem_turn.hits_taken.saturating_add(1);
+            d.mem_turn.last_damage_taken = (actual as u16, Some(cat));
+        }
+
+        self.emit::<ev::OnDamageHit>(ctx, PyVal::Int(actual as i64));
+
+        if self.mon(def).fainted() {
+            self.emit::<ev::OnMoveKo>(ctx, PyVal::Int(actual as i64));
+        }
+
+        let att = ctx.attacker;
+        if self.mon(att).active_tera_type() == Some(Type::Stellar) {
+            let ty = ctx.mv.ty;
+            self.mon_mut(att).mem_battle.stellar_boosted_types |= 1u32 << (ty as u32);
+        }
+    }
+
     /// `_execute_status_hit` (`:727-753`)。直前ログ判定は `self.log.last_code`。
     pub fn execute_status_hit(&mut self, ctx: &mut AttackCtx) {
-        todo!("P2-D: core/move_executor.py:727 ({:?})", ctx.attacker)
+        let seq_before = self.log.seq;
+        let r = self.emit::<ev::OnStatusHit>(ctx, PyVal::Bool(true));
+        if !r.truthy() {
+            self.mx.move_success = Some(false);
+            let already =
+                self.log.seq > seq_before && self.log.last_code == Some(LogCode::MoveFailed);
+            if !already {
+                let p = failure(&ctx.mv, "");
+                self.log(LogSrc::Mon(ctx.attacker), LogCode::MoveFailed, p);
+            }
+        }
     }
     /// `resolve_move_type` (`:755-773`): 新規 AttackCtx で ON_MODIFY_MOVE_TYPE。
     pub fn resolve_move_type(&mut self, att: MonRef, mv: &ActiveMove) -> Type {
-        todo!("P2-D: core/move_executor.py:755 ({att:?} {mv:?})")
+        let foe = self.foe(att);
+        let mut c = AttackCtx::new(att, Some(foe), mv.clone());
+        self.emit::<ev::OnModifyMoveType>(&mut c, mv.id.data().type_)
     }
     /// `resolve_move_category` (`:775-792`)。
     pub fn resolve_move_category(&mut self, att: MonRef, mv: &ActiveMove) -> MoveCategory {
-        todo!("P2-D: core/move_executor.py:775 ({att:?} {mv:?})")
+        let foe = self.foe(att);
+        let mut c = AttackCtx::new(att, Some(foe), mv.clone());
+        self.emit::<ev::OnModifyMoveCategory>(&mut c, mv.category)
     }
     /// `resolve_base_power` (`:794-807`)。
     pub fn resolve_base_power(&mut self, ctx: &mut AttackCtx) -> Option<i32> {
-        todo!("P2-D: core/move_executor.py:794 ({:?})", ctx.attacker)
+        let bp = ctx.mv.base_power;
+        self.emit::<ev::OnModifyBasePower>(ctx, bp)
     }
     /// `_consume_pp` (`:809-841`)。
     pub fn consume_pp(&mut self, ctx: &mut AttackCtx) {
-        todo!("P2-D: core/move_executor.py:809 ({:?})", ctx.attacker)
+        if let Some((owner, i)) = ctx.mv.slot {
+            self.mon_mut(owner).moves[i as usize].revealed = true;
+        }
+        let v = if ctx.mv.is_forced_continuation {
+            0
+        } else {
+            self.emit::<ev::OnModifyPpConsumed>(ctx, 1)
+        };
+        let pp = (self.active_move_pp(&ctx.mv) as i64 - v as i64).max(0);
+        self.set_active_move_pp(&mut ctx.mv, pp as u32);
+        let att = ctx.attacker;
+        let id = ctx.mv.id;
+        if v > 0 {
+            let m = self.mon_mut(att);
+            if !m.mem_switch.pp_consumed_moves.contains(&id) {
+                m.mem_switch.pp_consumed_moves.push(id);
+            }
+            m.pp_consumed_move = Some(id);
+        }
+        let p = Payload::MoveAction {
+            mv: Some(id),
+            value: Some(v),
+            reason: ReasonStr::Empty,
+        };
+        self.log(LogSrc::Mon(att), LogCode::PpConsumed, p);
+        let pp = self.active_move_pp(&ctx.mv) as i32;
+        self.emit::<ev::OnPpConsumed>(ctx, pp);
     }
 
     // ---- ActiveMove とスロットのミラー (DESIGN §1.6) ----------------------
     /// 実行中技の type 書き換え (slot=Some ならスロットにもミラー)。
     pub fn set_active_move_type(&mut self, mv: &mut ActiveMove, ty: Type) {
-        todo!("P2-D ({mv:?} {ty:?})")
+        mv.ty = ty;
+        if let Some((o, i)) = mv.slot {
+            self.mon_mut(o).moves[i as usize].ty = ty;
+        }
     }
     pub fn set_active_move_category(&mut self, mv: &mut ActiveMove, cat: MoveCategory) {
-        todo!("P2-D ({mv:?} {cat:?})")
+        mv.category = cat;
+        if let Some((o, i)) = mv.slot {
+            self.mon_mut(o).moves[i as usize].category = cat;
+        }
     }
     pub fn set_active_move_base_power(&mut self, mv: &mut ActiveMove, bp: Option<i32>) {
-        todo!("P2-D ({mv:?} {bp:?})")
+        mv.base_power = bp;
+        if let Some((o, i)) = mv.slot {
+            self.mon_mut(o).moves[i as usize].base_power = bp;
+        }
     }
     /// 実行中技の pp (slot=Some ならスロット、None なら temp_pp)。
     pub fn active_move_pp(&self, mv: &ActiveMove) -> u32 {
-        todo!("P2-D ({mv:?})")
+        match mv.slot {
+            Some((o, i)) => self.mon(o).moves[i as usize].pp as u32,
+            None => mv.temp_pp,
+        }
+    }
+    /// pp の書き込み (slot=Some ならスロット、None なら temp_pp)。
+    fn set_active_move_pp(&mut self, mv: &mut ActiveMove, pp: u32) {
+        match mv.slot {
+            Some((o, i)) => self.mon_mut(o).moves[i as usize].pp = pp.min(u8::MAX as u32) as u8,
+            None => mv.temp_pp = pp,
+        }
     }
     /// `Move.reset()` (`model/move.py:43`): ty/category/base_power をデータ値へ (スロット側も)。
     pub fn reset_active_move(&mut self, mv: &mut ActiveMove) {
-        todo!("P2-D: model/move.py:43 ({mv:?})")
+        let d = mv.id.data();
+        self.set_active_move_type(mv, d.type_);
+        self.set_active_move_category(mv, d.category);
+        self.set_active_move_base_power(mv, d.power.map(|p| p as i32));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hit_rank_modifier_matches_python() {
+        assert_eq!(hit_rank_modifier(0, 0), 1.0);
+        assert_eq!(hit_rank_modifier(1, 0), 4.0 / 3.0);
+        assert_eq!(hit_rank_modifier(0, 1), 3.0 / 4.0);
+        assert_eq!(hit_rank_modifier(6, -6), 9.0 / 3.0); // clamp 6
+        assert_eq!(hit_rank_modifier(-6, 6), 3.0 / 9.0);
+        // int(100 * 4/3) == 133 (Python と同じ f64 演算)
+        assert_eq!((100.0 * hit_rank_modifier(1, 0)) as i64, 133);
     }
 }
