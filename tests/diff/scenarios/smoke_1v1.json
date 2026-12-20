@@ -2,8 +2,8 @@
  "note": "ハンドラなし技の 1v1 (ダメージ乱数・急所・命中のみ)",
  "seed": 1,
  "teams": [
-  [{"name": "ピカチュウ", "moves": ["でんきショック"]}],
-  [{"name": "コイキング", "moves": ["はねる"]}]
+  [{"name": "ピカチュウ", "moves": ["たいあたり"]}],
+  [{"name": "コイキング", "moves": ["たいあたり"]}]
  ],
  "commands": [["MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0"], ["MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0", "MOVE_0"]],
  "max_turns": 5

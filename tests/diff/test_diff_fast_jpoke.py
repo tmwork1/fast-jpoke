@@ -12,7 +12,9 @@ from tests.diff.fj_runner import is_unimplemented, native, run_fast_jpoke
 from tests.diff.jpoke_runner import run_jpoke
 from tests.diff.normalize import find_divergence
 from tests.diff.scenario import list_scenarios, load_scenario
-from tests.diff.scenario_gen import random_scenario
+from tests.diff.scenario_gen import random_scenario, random_scenario_ext
+from tests.diff.scenarios_p2d import SCENARIOS as P2D_SCENARIOS
+from tests.diff.scenarios_p2d import scenario as p2d_scenario
 
 pytestmark = pytest.mark.skipif(native() is None, reason="fast_jpoke._native.run_diff_scenario が無い")
 
@@ -34,6 +36,11 @@ def test_fixed_scenario(path):
     _check(load_scenario(path))
 
 
+@pytest.mark.parametrize("name", list(P2D_SCENARIOS))
+def test_p2d_scenario(name):
+    _check({"name": name, **p2d_scenario(name)})
+
+
 @pytest.mark.parametrize("seed", range(int(os.environ.get("FJ_FUZZ_N", "5"))))
 def test_fuzz(seed):
     _check(random_scenario(seed, max_turns=10))
@@ -43,3 +50,14 @@ def test_fuzz(seed):
 @pytest.mark.parametrize("seed", range(1000, 1200))
 def test_fuzz_many(seed):
     _check(random_scenario(seed))
+
+
+@pytest.mark.parametrize("seed", range(int(os.environ.get("FJ_FUZZ_N", "5"))))
+def test_fuzz_ext(seed):
+    _check(random_scenario_ext(seed, max_turns=15))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", range(1000, 1200))
+def test_fuzz_ext_many(seed):
+    _check(random_scenario_ext(seed))

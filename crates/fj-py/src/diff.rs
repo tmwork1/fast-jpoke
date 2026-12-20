@@ -13,7 +13,7 @@ use fj_core::log::dump::RngTracker;
 use fj_core::log::json::J;
 use fj_core::{Battle, BattleOption, Command, CriticalMode, DamageRoll, Gender, HpPolicy};
 use fj_core::{Pokemon, PokemonBuild, SwitchPolicy};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyNotImplementedError, PyValueError};
 use pyo3::prelude::*;
 
 fn bad(msg: impl Into<String>) -> PyErr {
@@ -149,8 +149,8 @@ struct Script {
 impl Script {
     /// jpoke `ScriptedPlayer.choose_command` と同じ: 尽きたら合法手の先頭、非合法なら strict でエラー。
     fn next(&mut self, b: &Battle, seat: u8) -> Command {
-        // 観測と同様、本体を変えないよう複製上で合法手を求める。
-        let available = b.clone().available_commands(seat);
+        // 方策呼び出し直前に resolve_commands_at が記録した合法手 (自席は観測でも同一)。
+        let available = b.state(seat).last_available.clone();
         let s = seat as usize;
         let first = available.first().copied().unwrap_or(Command::Struggle);
         if self.pos[s] >= self.cmds[s].len() {
@@ -250,13 +250,17 @@ fn run(scenario: &J) -> PyResult<J> {
     let mut snaps = vec![b.diff_snapshot(0, Some(tracker.update(&b.rng)))];
     let mut seen = b.log.entries().len();
     while b.can_continue_mut(max_turns) {
-        let c0 = script.lock().unwrap().next(&b, 0);
-        let c1 = script.lock().unwrap().next(&b, 1);
-        take_err(&script)?;
-        b.step([c0, c1]);
+        // jpoke `battle.step()` (commands=None) と同じく方策で行動を解決する。
+        b.step_auto();
         take_err(&script)?;
         snaps.push(b.diff_snapshot(seen, Some(tracker.update(&b.rng))));
         seen = b.log.entries().len();
+    }
+    if b.unsupported {
+        // 未移植ハンドラを素通しした結果は jpoke と一致する保証が無い (DESIGN §8.3)。
+        return Err(PyNotImplementedError::new_err(
+            "unported: 未移植ハンドラに到達 (Battle.unsupported)",
+        ));
     }
     Ok(J::Arr(snaps))
 }

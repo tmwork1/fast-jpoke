@@ -128,8 +128,8 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "seed": 19,
         "teams": [
             [_mon("メタグロス", "ボディプレス", "サイコショック", nature="ずぶとい",
-                  evs={"hp": 32, "def": 32}, level=60)],
-            [_mon("ドサイドン", "イカサマ", "ドリルライナー", nature="いじっぱり", evs={"atk": 32})],
+                  evs=[32, 0, 32, 0, 0, 0], level=60)],
+            [_mon("ドサイドン", "イカサマ", "ドリルライナー", nature="いじっぱり", evs=[0, 32, 0, 0, 0, 0])],
         ],
         "commands": [["MOVE_0", "MOVE_1"] * 10, ["MOVE_0", "MOVE_1"] * 10],
         "max_turns": 30,

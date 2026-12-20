@@ -103,6 +103,61 @@ def random_scenario(seed: int, supported: dict[str, list[str]] | None = None,
     }
 
 
+def random_scenario_ext(seed: int, supported: dict[str, list[str]] | None = None,
+                        max_turns: int = 30) -> dict[str, Any]:
+    """拡張版: チーム 1〜6 体 (選出 1〜3)、レベル・個体値・テラタイプ・性別、テラスタル指示、
+    バトルオプション (急所・乱数・命中固定・テラ可否) もランダムにする。"""
+    supported = supported or load_supported()
+    rng = random.Random(seed ^ 0x5EED)
+    size = rng.randint(1, 6)
+    n_sel = rng.randint(1, min(3, size))
+    types = _tera_types()
+    teams = []
+    for _ in range(2):
+        team = []
+        for _ in range(size):
+            m = random_mon(rng, supported)
+            if rng.random() < 0.3:
+                m["level"] = rng.randint(1, 100)
+            if rng.random() < 0.3:
+                m["ivs"] = [rng.randint(0, 31) for _ in range(6)]
+            if rng.random() < 0.7:
+                m["tera_type"] = rng.choice(types)
+            m["gender"] = rng.choice(["", "male", "female"])
+            team.append(m)
+        teams.append(team)
+    commands = []
+    for team in teams:
+        n_moves = max(len(m["moves"]) for m in team)
+        cmds = random_commands(rng, n_moves, n_sel, max_turns * 2, switch_rate=0.2)
+        cmds = [f"TERASTAL_{rng.randrange(n_moves)}" if rng.random() < 0.08 else c for c in cmds]
+        commands.append(cmds)
+    options: dict[str, Any] = {"n_selected": n_sel, "mega_evolution": False}
+    if rng.random() < 0.3:
+        options["terastal"] = False
+    if rng.random() < 0.2:
+        options["critical_mode"] = rng.choice(["normal", "always"])
+    if rng.random() < 0.3:
+        options["damage_roll"] = rng.choice(["normal", "average", "max", "min"])
+    if rng.random() < 0.2:
+        options["accuracy_fix_threshold"] = rng.choice([1, 50, 90, 100])
+    return {
+        "name": f"fuzzx-{seed}",
+        "seed": rng.getrandbits(32),
+        "teams": teams,
+        "commands": commands,
+        "max_turns": max_turns,
+        "options": options,
+        "strict": False,
+    }
+
+
+@lru_cache(maxsize=None)
+def _tera_types() -> list[str]:
+    from jpoke.data import TYPES
+    return [t for t in TYPES if t]
+
+
 def main(argv: list[str]) -> int:
     if argv and argv[0] == "--handlerless-moves":
         print(json.dumps(handlerless_moves(), ensure_ascii=False, indent=1))

@@ -37,6 +37,8 @@ def run_fast_jpoke(scenario: dict[str, Any]) -> list[Snapshot]:
 def is_unimplemented(exc: BaseException) -> bool:
     """fj-core の `todo!()` / 未移植ハンドラ由来のパニックか。"""
     msg = str(exc)
+    if isinstance(exc, NotImplementedError) and "unported" in msg:
+        return True
     return type(exc).__name__ == "PanicException" and (
         "not yet implemented" in msg or "unported" in msg or "未移植" in msg
     )
