@@ -42,3 +42,33 @@ pub fn ワイドフォース_calc_power(b: &mut Battle, c: &mut AttackCtx, v: i3
     }
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn expanding_force_in_psychic_terrain() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::ExpandingForce);
+        assert_eq!(
+            super::ワイドフォース_calc_power(&mut b, &mut c, 4096).value,
+            4096
+        );
+        b.set_terrain(Terrain::PsychicTerrain, 5);
+        assert_eq!(
+            super::ワイドフォース_calc_power(&mut b, &mut c, 4096).value,
+            6144
+        );
+    }
+
+    #[test]
+    fn wild_charge_recoil_quarter() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::WildCharge);
+        let hp = b.mon(c.attacker).hp;
+        super::ワイルドボルト_recoil(&mut b, &mut c, PyVal::Int(40));
+        assert_eq!(b.mon(c.attacker).hp, hp - 10);
+    }
+}

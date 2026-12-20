@@ -230,3 +230,76 @@ pub fn れんぞくぎり_reset_on_miss(b: &mut Battle, c: &mut AttackCtx, v: ()
     b.remove_volatile(c.attacker, Volatile::FuryCutter, ReasonStr::Empty);
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn round_power_after_use() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::Round);
+        assert_eq!(
+            super::りんしょう_calc_power(&mut b, &mut c, Some(60)).value,
+            Some(60)
+        );
+        super::りんしょう_record_use(&mut b, &mut c, ());
+        assert_eq!(
+            super::りんしょう_calc_power(&mut b, &mut c, Some(60)).value,
+            Some(120)
+        );
+    }
+
+    #[test]
+    fn fury_cutter_counts_and_resets() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::FuryCutter);
+        assert_eq!(
+            super::れんぞくぎり_calc_power(&mut b, &mut c, Some(40)).value,
+            Some(40)
+        );
+        for _ in 0..4 {
+            super::れんぞくぎり_apply_count(&mut b, &mut c, PyVal::Int(1));
+        }
+        let st = b
+            .mon(c.attacker)
+            .get_volatile(Volatile::FuryCutter)
+            .unwrap();
+        assert_eq!(st.count, Some(3));
+        assert_eq!(
+            super::れんぞくぎり_calc_power(&mut b, &mut c, Some(40)).value,
+            Some(160)
+        );
+        super::れんぞくぎり_reset_on_miss(&mut b, &mut c, ());
+        assert!(!b.mon(c.attacker).has_volatile(Volatile::FuryCutter));
+    }
+
+    #[test]
+    fn raging_bull_type_by_form_and_breaks_screens() {
+        let mut b = battle1(Species::TaurosPaldeaBlaze, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::RagingBull);
+        assert_eq!(
+            super::レイジングブル_modify_move_type(&mut b, &mut c, Type::Normal).value,
+            Type::Fire
+        );
+        b.activate_side(1, SideField::Reflect, 5);
+        super::レイジングブル_break_screens(&mut b, &mut c, PyVal::Int(1));
+        assert!(!b.sides[1].slots[SideField::Reflect as usize].is_active());
+    }
+
+    #[test]
+    fn rising_voltage_needs_electric_terrain() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::RisingVoltage);
+        assert_eq!(
+            super::ライジングボルト_calc_power(&mut b, &mut c, Some(70)).value,
+            Some(70)
+        );
+        b.set_terrain(Terrain::ElectricTerrain, 5);
+        assert_eq!(
+            super::ライジングボルト_calc_power(&mut b, &mut c, Some(70)).value,
+            Some(140)
+        );
+    }
+}

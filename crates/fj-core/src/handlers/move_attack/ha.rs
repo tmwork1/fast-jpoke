@@ -967,3 +967,208 @@ pub fn プレゼント_roll_outcome(b: &mut Battle, c: &mut AttackCtx, v: bool) 
     }
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::na::ma2_run;
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn spit_up_uses_stockpile() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::SpitUp);
+        assert_eq!(
+            super::はきだす_check_can_use(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let att = c.attacker;
+        let init = VolatileInit {
+            count: Some(2),
+            ..Default::default()
+        };
+        b.apply_volatile(att, Volatile::Stockpile, init);
+        assert_eq!(
+            super::はきだす_check_can_use(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(
+            super::はきだす_calc_power(&mut b, &mut c, None).value,
+            Some(200)
+        );
+        super::はきだす_apply_after(&mut b, &mut c, ());
+        assert_eq!(b.mon(att).boosts[Stat::Def as usize], -2);
+        assert_eq!(b.mon(att).boosts[Stat::Spd as usize], -2);
+        assert!(!b.mon(att).has_volatile(Volatile::Stockpile));
+    }
+
+    #[test]
+    fn sucker_punch_needs_reserved_attack() {
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::SuckerPunch),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        let mut c = attack_ctx(&b, 0, Move::SuckerPunch);
+        assert_eq!(
+            super::ふいうち_try_move(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        b.state_mut(1).reserve_command(Command::Move(0));
+        assert_eq!(
+            super::ふいうち_try_move(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+    }
+
+    #[test]
+    fn upper_hand_needs_priority_attack() {
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::UpperHand),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        let mut c = attack_ctx(&b, 0, Move::UpperHand);
+        b.state_mut(1).reserve_command(Command::Move(0));
+        assert_eq!(
+            super::はやてがえし_try_move(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::UpperHand),
+            mon(Species::Snorlax, Move::QuickAttack),
+        );
+        b.state_mut(1).reserve_command(Command::Move(0));
+        assert_eq!(
+            super::はやてがえし_try_move(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+    }
+
+    #[test]
+    fn hp_based_powers() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::HardPress);
+        assert_eq!(
+            super::ハードプレス_calc_power(&mut b, &mut c, None).value,
+            Some(100)
+        );
+        assert_eq!(
+            super::ふんか_calc_power(&mut b, &mut c, None).value,
+            Some(150)
+        );
+        let att = c.attacker;
+        b.mon_mut(att).hp = 1;
+        assert_eq!(
+            super::ふんか_calc_power(&mut b, &mut c, None).value,
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn flying_press_and_freeze_dry_type_modifiers() {
+        let mut b = battle1(Species::Snorlax, Species::Bulbasaur);
+        let mut c = attack_ctx(&b, 0, Move::FlyingPress);
+        // フシギダネ (くさ/どく): ひこうは くさ 2 倍・どく 1 倍
+        assert_eq!(
+            super::フライングプレス_add_flying_type(&mut b, &mut c, 4096).value,
+            8192
+        );
+        assert_eq!(
+            super::フリーズドライ_water_effectiveness(&mut b, &mut c, 4096).value,
+            4096
+        );
+    }
+
+    #[test]
+    fn beat_up_counts_healthy_selection() {
+        let mut b = battle3(
+            &[Species::Snorlax, Species::Pikachu, Species::Gengar],
+            &[Species::Snorlax],
+        );
+        let mut c = attack_ctx(&b, 0, Move::BeatUp);
+        assert_eq!(super::ふくろだたき_hit_count(&mut b, &mut c, 1).value, 3);
+        b.states[0].team[1].hp = 0;
+        assert_eq!(super::ふくろだたき_hit_count(&mut b, &mut c, 1).value, 2);
+        // カビゴン A 種族値 110 → 110//10+5 = 16
+        assert_eq!(
+            super::ふくろだたき_calc_power(&mut b, &mut c, None).value,
+            Some(16)
+        );
+    }
+
+    #[test]
+    fn dire_claw_applies_one_of_three() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        b.test.secondary_chance = Some(1.0);
+        let mut c = attack_ctx(&b, 0, Move::DireClaw);
+        let r = super::フェイタルクロー_apply_ailment_to_defender(
+            &mut b,
+            &mut c,
+            PyVal::Int(10),
+        );
+        assert_eq!(r.value, PyVal::Bool(true));
+        let a = b.mon(foe_of(&b, 0)).ailment.id;
+        assert!(matches!(
+            a,
+            Ailment::Poison | Ailment::Paralysis | Ailment::Sleep
+        ));
+    }
+
+    #[test]
+    fn brave_bird_recoil_third() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::BraveBird);
+        let att = c.attacker;
+        let hp = b.mon(att).hp;
+        let r = super::ブレイブバード_recoil(&mut b, &mut c, PyVal::Int(90));
+        assert_eq!(r.value, PyVal::Int(90));
+        assert_eq!(b.mon(att).hp, hp - 30);
+    }
+
+    #[test]
+    fn parabolic_charge_drains_half() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::ParabolicCharge);
+        let att = c.attacker;
+        b.mon_mut(att).hp = 10;
+        super::パラボラチャージ_drain(&mut b, &mut c, PyVal::Int(21));
+        assert_eq!(b.mon(att).hp, 21);
+    }
+
+    #[test]
+    fn knock_off_power_and_remove() {
+        let mut p1 = mon(Species::Snorlax, Move::Tackle);
+        p1.item = Item::OranBerry;
+        let mut b = battle_with(mon(Species::Snorlax, Move::KnockOff), p1);
+        let mut c = attack_ctx(&b, 0, Move::KnockOff);
+        assert_eq!(super::はたきおとす_power(&mut b, &mut c, 4096).value, 6144);
+        super::はたきおとす_remove_item(&mut b, &mut c, PyVal::Int(1));
+        let def = foe_of(&b, 0);
+        assert!(!b.mon(def).has_item(None, false));
+        // track_loss=False
+        assert_eq!(b.mon(def).mem_battle.last_lost_item, Item::None);
+        assert_eq!(super::はたきおとす_power(&mut b, &mut c, 4096).value, 4096);
+    }
+
+    #[test]
+    fn feint_removes_protect() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let def = foe_of(&b, 0);
+        b.apply_volatile(def, Volatile::Protect, VolatileInit::default());
+        let mut c = attack_ctx(&b, 0, Move::Feint);
+        super::フェイント_remove_protect(&mut b, &mut c, PyVal::Int(1));
+        assert!(!b.mon(def).has_volatile(Volatile::Protect));
+    }
+
+    #[test]
+    fn ice_fang_like_run_move_burns() {
+        // ブレイズキック相当の追加効果を run_move 経由で (確率 1.0)
+        let mut b = battle_with(
+            mon(Species::Charizard, Move::BlazeKick),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        b.test.accuracy = Some(100);
+        b.test.secondary_chance = Some(1.0);
+        ma2_run(&mut b, 0);
+        assert_eq!(b.mon(foe_of(&b, 0)).ailment.id, Ailment::Burn);
+    }
+}

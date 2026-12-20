@@ -55,3 +55,33 @@ pub fn ゆきなだれ_calc_power(
     }
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn temper_flare_and_avalanche_double() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::TemperFlare);
+        assert_eq!(
+            super::やけっぱち_calc_power(&mut b, &mut c, Some(75)).value,
+            Some(75)
+        );
+        b.mon_mut(c.attacker).mem_switch.failed_or_immobile = true;
+        assert_eq!(
+            super::やけっぱち_calc_power(&mut b, &mut c, Some(75)).value,
+            Some(150)
+        );
+        assert_eq!(
+            super::ゆきなだれ_calc_power(&mut b, &mut c, Some(60)).value,
+            Some(60)
+        );
+        b.mon_mut(c.attacker).mem_turn.last_damage_taken = (1, Some(MoveCategory::Physical));
+        assert_eq!(
+            super::ゆきなだれ_calc_power(&mut b, &mut c, Some(60)).value,
+            Some(120)
+        );
+    }
+}

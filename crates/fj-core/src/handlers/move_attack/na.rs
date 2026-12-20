@@ -542,3 +542,136 @@ pub(super) fn ma2_rainy(w: Weather) -> bool {
 pub(super) fn ma2_sunny(w: Weather) -> bool {
     matches!(w, Weather::Sun | Weather::DesolateLand)
 }
+
+/// テスト用: 席 `seat` の場のポケモンがスロット 0 の技を使う (jpoke `testing.run_move`)。
+#[cfg(test)]
+pub(super) fn ma2_run(b: &mut Battle, seat: u8) {
+    let att = b.active(seat).unwrap();
+    let mv = ActiveMove::from_slot(att, 0, &b.mon(att).moves[0]);
+    b.run_move(att, mv);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ma2_run;
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    fn with_item(sp: Species, mv: Move, item: Item) -> crate::state::PokemonBuild {
+        let mut p = mon(sp, mv);
+        p.item = item;
+        p
+    }
+
+    #[test]
+    fn night_daze_lowers_accuracy() {
+        let mut b = battle_with(
+            mon(Species::Zoroark, Move::NightDaze),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        b.test.accuracy = Some(100);
+        b.test.secondary_chance = Some(1.0);
+        ma2_run(&mut b, 0);
+        assert_eq!(b.mon(foe_of(&b, 0)).boosts[Stat::Accuracy as usize], -1);
+    }
+
+    #[test]
+    fn fling_fails_without_item() {
+        let mut b = battle_with(
+            mon(Species::Snorlax, Move::Fling),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        b.test.accuracy = Some(100);
+        let hp = b.mon(foe_of(&b, 0)).hp;
+        ma2_run(&mut b, 0);
+        assert_eq!(b.mon(foe_of(&b, 0)).hp, hp);
+        assert!(log_codes(&b).contains(&LogCode::MoveFailed));
+    }
+
+    #[test]
+    fn fling_kee_berry_raises_def_and_consumes() {
+        let mut b = battle_with(
+            with_item(Species::Snorlax, Move::Fling, Item::KeeBerry),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        b.test.accuracy = Some(100);
+        ma2_run(&mut b, 0);
+        assert_eq!(b.mon(foe_of(&b, 0)).boosts[Stat::Def as usize], 1);
+        assert!(!b.mon(active(&b, 0)).has_item(None, false));
+    }
+
+    #[test]
+    fn fling_power_and_unthrowable_mask() {
+        let mut b = battle_with(
+            with_item(Species::Snorlax, Move::Fling, Item::OranBerry),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        let mut c = attack_ctx(&b, 0, Move::Fling);
+        let p = super::なげつける_calc_power(&mut b, &mut c, None).value;
+        assert_eq!(p, Some(Item::OranBerry.data().fling_power as i32));
+        let att = active(&b, 0);
+        b.mon_mut(att).item = crate::state::ItemState::new(Item::None);
+        assert_eq!(
+            super::なげつける_calc_power(&mut b, &mut c, None).value,
+            Some(0)
+        );
+        assert_eq!(
+            super::なげつける_check_item(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn fling_oran_heals_10() {
+        let mut b = battle_with(
+            with_item(Species::Snorlax, Move::Fling, Item::OranBerry),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        let def = foe_of(&b, 0);
+        b.mon_mut(def).hp = 50;
+        let mut c = attack_ctx(&b, 0, Move::Fling);
+        super::なげつける_apply_item_effect(&mut b, &mut c, PyVal::Int(0));
+        assert_eq!(b.mon(def).hp, 60);
+    }
+
+    #[test]
+    fn crush_grip_power_by_hp() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::CrushGrip);
+        assert_eq!(
+            super::にぎりつぶす_calc_power(&mut b, &mut c, None).value,
+            Some(120)
+        );
+        let def = foe_of(&b, 0);
+        b.mon_mut(def).hp = 1;
+        assert_eq!(
+            super::にぎりつぶす_calc_power(&mut b, &mut c, None).value,
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn fake_out_fails_after_acting() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::FakeOut);
+        assert_eq!(
+            super::ねこだまし_check_first_turn(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        b.mon_mut(c.attacker).mem_switch.acted = true;
+        assert_eq!(
+            super::ねこだまし_check_first_turn(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn scald_thaws_attacker() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let att = active(&b, 0);
+        b.set_ailment(att, Ailment::Freeze, None, None, true);
+        let mut c = attack_ctx(&b, 0, Move::Scald);
+        super::ねっとう_thaw_attacker(&mut b, &mut c, true);
+        assert_eq!(b.mon(att).ailment.id, Ailment::None);
+    }
+}

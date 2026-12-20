@@ -339,3 +339,129 @@ pub fn メテオドライブ_restore_defender_ability(
     b.remove_ability_disabled_reason(c.defender.unwrap(), DisableReason::SunsteelStrike);
     HR::cont(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::prelude::*;
+    use crate::handlers::test_util::*;
+
+    #[test]
+    fn mirror_coat_reflects_special_damage() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::MirrorCoat);
+        assert_eq!(
+            super::ミラーコート_check_can_use(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        b.mon_mut(c.attacker).mem_turn.last_damage_taken = (30, Some(MoveCategory::Physical));
+        assert_eq!(
+            super::ミラーコート_check_can_use(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert_eq!(
+            super::メタルバースト_modify_damage(&mut b, &mut c, 0).value,
+            45
+        );
+        b.mon_mut(c.attacker).mem_turn.last_damage_taken = (30, Some(MoveCategory::Special));
+        assert_eq!(
+            super::ミラーコート_check_can_use(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(
+            super::ミラーコート_modify_damage(&mut b, &mut c, 0).value,
+            60
+        );
+    }
+
+    #[test]
+    fn false_swipe_leaves_one_hp() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::FalseSwipe);
+        let def = c.defender.unwrap();
+        b.mon_mut(def).hp = 10;
+        assert_eq!(super::みねうち_modify_damage(&mut b, &mut c, 50).value, 9);
+        b.mon_mut(def).hp = 1;
+        assert_eq!(super::みねうち_modify_damage(&mut b, &mut c, 50).value, 0);
+        assert_eq!(b.mon(def).mem_turn.hits_taken, 1);
+    }
+
+    #[test]
+    fn burn_up_requires_and_removes_fire() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::BurnUp);
+        assert_eq!(
+            super::もえつきる_fail_if_no_fire_type(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let mut b = battle1(Species::Charizard, Species::Snorlax);
+        assert_eq!(
+            super::もえつきる_fail_if_no_fire_type(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        super::もえつきる_remove_fire_type(&mut b, &mut c, PyVal::Int(1));
+        assert!(!b.mon(c.attacker).has_type(Type::Fire));
+        assert!(b.mon(c.attacker).has_type(Type::Flying));
+    }
+
+    #[test]
+    fn meteor_beam_boosts_then_charges() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::MeteorBeam);
+        assert_eq!(
+            super::メテオビーム_boost_spa(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(
+            super::メテオビーム_charge(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert_eq!(b.mon(c.attacker).boosts[Stat::Spa as usize], 1);
+        // 2 ターン目: 上昇なし・通過
+        super::メテオビーム_boost_spa(&mut b, &mut c, true);
+        assert_eq!(
+            super::メテオビーム_charge(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(b.mon(c.attacker).boosts[Stat::Spa as usize], 1);
+    }
+
+    #[test]
+    fn misty_explosion_pays_all_hp() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::MistyExplosion);
+        super::ミストバースト_pay_hp(&mut b, &mut c, ());
+        assert_eq!(b.mon(c.attacker).hp, 0);
+    }
+
+    #[test]
+    fn future_sight_charges_then_fails() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        b.opt.damage_roll = crate::state::DamageRoll::Max;
+        let mut c = attack_ctx(&b, 0, Move::FutureSight);
+        assert_eq!(
+            super::みらいよち_charge(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        let slot = b.sides[1].slots[SideField::FutureSight as usize];
+        assert_eq!(slot.count, 3);
+        assert!(slot.damage > 0);
+        assert_eq!(
+            super::みらいよち_charge(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(
+            super::みらいよち_fail_check(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    #[test]
+    fn mystical_fire_like_drain_rounds_up() {
+        let mut b = battle1(Species::Snorlax, Species::Snorlax);
+        let mut c = attack_ctx(&b, 0, Move::BitterBlade);
+        let att = c.attacker;
+        b.mon_mut(att).hp = 10;
+        super::むねんのつるぎ_drain(&mut b, &mut c, PyVal::Int(5));
+        assert_eq!(b.mon(att).hp, 13);
+    }
+}
