@@ -13,18 +13,21 @@ use crate::state::{ActiveMove, Battle, CmdList};
 pub fn on_calc_speed(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     match key.0 {
         1385 => crate::handlers::ailment::まひ_speed(b, c, v),
+        1574 => crate::handlers::field::おいかぜ_boost_spe(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_check_speed_reverse(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1551 => crate::handlers::field::トリックルーム_reverse_spe(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_modify_move_priority(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1540 => crate::handlers::field::グラスフィールド_boost_move_priority(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -108,6 +111,13 @@ pub fn on_switch_in(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) ->
         16 => crate::handlers::ability::いかく_lower_foe_atk(b, c, v),
         49 => crate::handlers::ability::announce_ability_triggered(b, c, v),
         97 => crate::handlers::ability::announce_ability_triggered(b, c, v),
+        1556 => crate::handlers::field::マジックルーム_apply__ON_SWITCH_IN(b, c, v),
+        1572 => crate::handlers::field::いやしのねがい_heal(b, c, v),
+        1573 => crate::handlers::field::みかづきのまい_heal(b, c, v),
+        1582 => crate::handlers::field::まきびし_damage(b, c, v),
+        1583 => crate::handlers::field::どくびし_apply_poison(b, c, v),
+        1584 => crate::handlers::field::ステルスロック_damage(b, c, v),
+        1585 => crate::handlers::field::ねばねばネット_reduce_spe(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -120,12 +130,18 @@ pub fn on_field_change(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ())
 
 pub fn on_field_activate(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Field) -> HR<Field> {
     match key.0 {
+        1547 => crate::handlers::field::じゅうりょく_remove_volatiles(b, c, v),
+        1555 => crate::handlers::field::マジックルーム_apply__ON_FIELD_ACTIVATE(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_field_deactivate(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Field) -> HR<Field> {
     match key.0 {
+        1557 => crate::handlers::field::マジックルーム_remove(b, c, v),
+        1577 => crate::handlers::field::ねがいごと_heal(b, c, v),
+        1579 => crate::handlers::field::みらいよち_damage(b, c, v),
+        1581 => crate::handlers::field::はめつのねがい_damage(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -205,6 +221,9 @@ pub fn on_move_charge(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: boo
 pub fn on_try_move_1(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
         983 => crate::handlers::common::gravity_restricted_fail(b, c, v),
+        1532 => crate::handlers::field::おおひでり_block_water_move(b, c, v),
+        1533 => crate::handlers::field::おおあめ_block_fire_move(b, c, v),
+        1543 => crate::handlers::field::サイコフィールド_block_priority_move(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -348,6 +367,24 @@ pub fn on_turn_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> 
         1383 => crate::handlers::ailment::どく_damage(b, c, v),
         1384 => crate::handlers::ailment::もうどく_damage(b, c, v),
         1388 => crate::handlers::ailment::やけど_damage(b, c, v),
+        1527 => crate::handlers::field::tick_weather(b, c, v),
+        1530 => crate::handlers::field::すなあらし_turn_end(b, c, v),
+        1538 => crate::handlers::field::tick_terrain(b, c, v),
+        1541 => crate::handlers::field::グラスフィールド_heal(b, c, v),
+        1550 => crate::handlers::field::じゅうりょく_tick(b, c, v),
+        1552 => crate::handlers::field::トリックルーム_tick(b, c, v),
+        1554 => crate::handlers::field::フェアリーロック_tick(b, c, v),
+        1558 => crate::handlers::field::マジックルーム_tick(b, c, v),
+        1560 => crate::handlers::field::ワンダールーム_tick(b, c, v),
+        1562 => crate::handlers::field::リフレクター_tick(b, c, v),
+        1564 => crate::handlers::field::ひかりのかべ_tick(b, c, v),
+        1566 => crate::handlers::field::オーロラベール_tick(b, c, v),
+        1569 => crate::handlers::field::しんぴのまもり_tick(b, c, v),
+        1571 => crate::handlers::field::しろいきり_tick(b, c, v),
+        1575 => crate::handlers::field::おいかぜ_tick(b, c, v),
+        1576 => crate::handlers::field::ねがいごと_tick(b, c, v),
+        1578 => crate::handlers::field::みらいよち_tick(b, c, v),
+        1580 => crate::handlers::field::はめつのねがい_tick(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -371,6 +408,10 @@ pub fn on_before_apply_ailment(key: HandlerKey, b: &mut Battle, c: &mut EventCtx
         160 => crate::handlers::ability::prevent_sleep_ailment(b, c, v),
         306 => crate::handlers::ability::prevent_poison_ailment(b, c, v),
         370 => crate::handlers::ability::prevent_freeze_ailment(b, c, v),
+        1526 => crate::handlers::field::はれ_prevent_freeze(b, c, v),
+        1536 => crate::handlers::field::エレキフィールド_prevent_sleep(b, c, v),
+        1545 => crate::handlers::field::ミストフィールド_prevent_ailment(b, c, v),
+        1567 => crate::handlers::field::しんぴのまもり_prevent_ailment(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -383,6 +424,9 @@ pub fn on_apply_ailment(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Ai
 
 pub fn on_before_apply_volatile(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
     match key.0 {
+        1537 => crate::handlers::field::エレキフィールド_prevent_nemuke(b, c, v),
+        1546 => crate::handlers::field::ミストフィールド_prevent_confusion(b, c, v),
+        1568 => crate::handlers::field::しんぴのまもり_prevent_confusion(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -401,6 +445,7 @@ pub fn on_volatile_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Vol
 
 pub fn on_before_modify_stat(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: StatDelta) -> HR<StatDelta> {
     match key.0 {
+        1570 => crate::handlers::field::しろいきり_prevent_stat_drop(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -462,6 +507,7 @@ pub fn on_check_weather_immune(key: HandlerKey, b: &mut Battle, c: &mut EventCtx
 
 pub fn on_check_floating(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1549 => crate::handlers::field::じゅうりょく_grounded(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -474,6 +520,7 @@ pub fn on_check_hazard_immune(key: HandlerKey, b: &mut Battle, c: &mut EventCtx,
 
 pub fn on_check_trapped(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1553 => crate::handlers::field::フェアリーロック_check_trapped(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -534,6 +581,7 @@ pub fn on_check_contact_reaction(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_modify_accuracy(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
     match key.0 {
+        1548 => crate::handlers::field::じゅうりょく_modify_accuracy(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -564,6 +612,12 @@ pub fn on_modify_critical_rate(key: HandlerKey, b: &mut Battle, c: &mut AttackCt
 
 pub fn on_calc_power_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1525 => crate::handlers::field::はれ_power_modifier(b, c, v),
+        1528 => crate::handlers::field::あめ_power_modifier(b, c, v),
+        1535 => crate::handlers::field::エレキフィールド_power_modifier(b, c, v),
+        1539 => crate::handlers::field::グラスフィールド_power_modifier(b, c, v),
+        1542 => crate::handlers::field::サイコフィールド_power_modifier(b, c, v),
+        1544 => crate::handlers::field::ミストフィールド_power_modifier(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -582,6 +636,9 @@ pub fn on_calc_atk_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, 
 
 pub fn on_calc_def_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1529 => crate::handlers::field::すなあらし_boost_spd(b, c, v),
+        1531 => crate::handlers::field::ゆき_boost_def(b, c, v),
+        1559 => crate::handlers::field::ワンダールーム_def_modifier(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -600,6 +657,7 @@ pub fn on_calc_atk_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_calc_def_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1534 => crate::handlers::field::らんきりゅう_type_modifier(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -614,6 +672,9 @@ pub fn on_calc_burn_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
 pub fn on_calc_damage_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
         690 => crate::handlers::move_attack::reduce_damage_in_double_battle(b, c, v),
+        1561 => crate::handlers::field::リフレクター_reduce_damage(b, c, v),
+        1563 => crate::handlers::field::ひかりのかべ_reduce_damage(b, c, v),
+        1565 => crate::handlers::field::オーロラベール_reduce_damage(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -649,7 +710,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000ff8000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
+pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000ff8000000000, 0x0000000000000000, 0xffe0000000000000, 0x0003ffffffffffff];
 
 /// `key` の関数が移植済みか。
 #[inline]

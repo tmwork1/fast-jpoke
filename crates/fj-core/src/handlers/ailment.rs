@@ -51,7 +51,10 @@ pub fn こおり_cure_by_thaw_move(b: &mut Battle, c: &mut AttackCtx, v: PyVal) 
     {
         return HR::cont(v);
     }
-    b.remove_ailment(c.defender.expect("こおり_cure_by_thaw_move: defender が無い"));
+    b.remove_ailment(
+        c.defender
+            .expect("こおり_cure_by_thaw_move: defender が無い"),
+    );
     HR::cont(v)
 }
 
