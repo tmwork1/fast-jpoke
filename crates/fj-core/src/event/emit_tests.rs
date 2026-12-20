@@ -112,6 +112,7 @@ fn battle(spe0: u16, spe1: u16) -> Battle {
         use_command_snapshot: false,
         log: LogSink::default(),
         unsupported: false,
+        suppress_berry_consumed: false,
     }
 }
 

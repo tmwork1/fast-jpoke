@@ -2,7 +2,7 @@
 //!
 //! - `golden_pure`: ハンドラ無しの前提で、damage.rs の純関数を Battle メソッドと同じ順に組んで突合 (常時実行)。
 //! - `golden_battle`: Battle を構築して `query_calc_damages` を突合。P2-A (状態構築) / P2-B (emit) /
-//!   P2-D (is_floating, deals_physical_damage) の実装が揃うまで `#[ignore]`。統合後に外す。
+//!   P2-D (is_floating, deals_physical_damage) を使う。
 
 use fj_data::stats::{calc_hp, calc_stat, chmp_to_legacy_effort};
 use fj_data::{Move, MoveFlag, Nature, Species, Type};
@@ -291,7 +291,6 @@ fn build_mon(m: &MonCase, mv: Option<Move>) -> crate::state::Pokemon {
 }
 
 #[test]
-#[ignore = "P2-A/B/D 統合後に有効化"]
 fn golden_battle() {
     use crate::state::BattleOption;
     let cs = cases();

@@ -9,13 +9,6 @@
     mixed_script_confusables,
     confusable_idents
 )]
-// 契約段階: 本体は todo!() のため未使用引数・到達不能コードを許容する (Phase 2 完了時に外す)。
-#![allow(
-    unused_variables,
-    unreachable_code,
-    dead_code,
-    clippy::diverging_sub_expression
-)]
 #![allow(clippy::too_many_arguments, clippy::new_without_default)]
 
 pub mod engine;

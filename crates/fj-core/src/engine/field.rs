@@ -423,8 +423,7 @@ impl Battle {
 }
 
 /// P2-E 単体テスト (status/ailment/volatile/item/ability/field)。
-/// 他ストリーム (P2-A 状態構築, P2-B emit/registry, P2-D 勝敗ログ, P2-F log) の `todo!()` に
-/// 到達しない経路のみ通常実行。到達する経路は `#[ignore]` (統合後に外す)。
+/// テスト用 Battle/Pokemon リテラル構築ヘルパ `battle` / `mon` を含む。
 #[cfg(test)]
 pub(crate) mod tests {
     use arrayvec::ArrayVec;
@@ -691,7 +690,6 @@ pub(crate) mod tests {
     // ---- 統合待ち (P2-A/B/D/F の todo!() に到達) ------------------------------
 
     #[test]
-    #[ignore = "P2-B emit/registry, P2-D winner log, P2-F log, P2-A modify_hp_raw 待ち"]
     fn hp_damage_and_faint() {
         let mut b = battle();
         assert_eq!(
@@ -706,7 +704,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[ignore = "P2-B emit, P2-F log, P2-A modify_stat 待ち"]
     fn stats_clamp_and_flags() {
         let mut b = battle();
         b.mon_mut(A).boosts[Stat::Atk.idx()] = 5;
@@ -721,7 +718,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[ignore = "P2-A has_type/AilmentState::new, P2-B emit/registry, P2-F log 待ち"]
     fn ailment_apply_and_tick() {
         let mut b = battle();
         assert!(b.set_ailment(A, Ailment::Sleep, Some(1), None, true));
@@ -731,7 +727,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[ignore = "P2-A VolatileState::new, P2-B emit/registry, P2-D deferred log, P2-F log 待ち"]
     fn volatile_apply_tick_remove() {
         let mut b = battle();
         assert!(b.set_volatile(A, Volatile::Confusion, Some(1), None));
@@ -740,7 +735,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[ignore = "P2-B emit/registry, P2-F log 待ち"]
     fn field_activate_tick_and_stack() {
         let mut b = battle();
         assert!(b.set_weather(Weather::Rain, 2));
@@ -756,7 +750,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[ignore = "P2-A ItemState::new/has_item, P2-B emit/registry, P2-F log 待ち"]
     fn item_gain_remove_track_loss() {
         let mut b = battle();
         assert!(b.gain_item(A, Item::ALL[1]));

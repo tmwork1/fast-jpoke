@@ -496,6 +496,7 @@ pub(crate) mod test_util {
             use_command_snapshot: false,
             log: LogSink::default(),
             unsupported: false,
+            suppress_berry_consumed: false,
         }
     }
 }
@@ -516,7 +517,6 @@ mod integration_tests {
     }
 
     #[test]
-    #[ignore = "P2-A/B/C/E/F 統合後に有効化"]
     fn plain_attack_battle_matches_jpoke_seed1() {
         let teams = [
             build(Species::Garchomp, Move::DragonClaw),
