@@ -6,4 +6,10 @@ license.workspace = true
 description = "fast-jpoke: 状態・乱数・イベント・ダメージ・ターン進行"
 
 [dependencies]
+arrayvec = "0.7.9"
 fj-data.workspace = true
+
+[features]
+default = []
+# 未移植ハンドラ到達で panic する (移植漏れ検出用, DESIGN §8.3)。
+panic-unported = []

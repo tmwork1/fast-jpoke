@@ -1,0 +1,66 @@
+//! `Pokemon.memory` 辞書の構造体化 (DESIGN §1.5 表, `model/pokemon.py:130-138, 175-470`)。所有: P2-A。
+//! スコープ単位のクリアは `Default` 代入。
+
+use arrayvec::ArrayVec;
+use fj_data::{Item, Move, MoveCategory, Species, Type};
+
+use super::effects::MoveSlot;
+use super::enums::{BoostSource, Gender, Stat};
+
+/// `memory["turn"]` (`reset_turn_state` `model/pokemon.py:216` でクリア)。
+#[derive(Clone, Debug, Default)]
+pub struct TurnMem {
+    pub stat_lowered: bool,
+    pub stat_raised: bool,
+    pub sleep_talk_active: bool,
+    pub metronome_active: bool,
+    pub copycat_active: bool,
+    pub hits_taken: u8,
+    /// `last_damage_taken` (`:270-295`): (ダメージ, 物理/特殊)。未被弾は (0, None)。
+    pub last_damage_taken: (u16, Option<MoveCategory>),
+}
+
+/// `memory["switch"]` (登場時・退場時 `:175-215` でクリア)。
+#[derive(Clone, Debug, Default)]
+pub struct SwitchMem {
+    pub failed_or_immobile: bool,
+    pub acted: bool,
+    /// 集合 (挿入順は意味を持たない)。
+    pub pp_consumed_moves: ArrayVec<Move, 8>,
+    pub ability_override_type: Option<Type>,
+    pub volatile_override_type: Option<Type>,
+    pub move_override_types: Option<ArrayVec<Type, 2>>,
+    pub added_types: ArrayVec<Type, 3>,
+    pub removed_types: ArrayVec<Type, 3>,
+    pub transform_types: Option<ArrayVec<Type, 2>>,
+    pub transform_weight: Option<f64>,
+    pub pre_transform_moves: Option<ArrayVec<MoveSlot, 4>>,
+    pub pre_transform_gender: Option<Gender>,
+    pub paradox_boost_stat: Option<Stat>,
+    pub paradox_boost_source: BoostSource,
+}
+
+/// `memory["battle"]` (クリアなし)。
+#[derive(Clone, Debug)]
+pub struct BattleMem {
+    pub last_lost_item: Item,
+    /// 既定 -1。
+    pub last_lost_item_turn: i32,
+    pub ate_berry: bool,
+    /// TypeId のビット集合。
+    pub stellar_boosted_types: u32,
+    /// `スワームチェンジ_origin_form`。
+    pub swarm_change_origin_form: Option<Species>,
+}
+
+impl Default for BattleMem {
+    fn default() -> Self {
+        BattleMem {
+            last_lost_item: Item::None,
+            last_lost_item_turn: -1,
+            ate_berry: false,
+            stellar_boosted_types: 0,
+            swarm_change_origin_form: None,
+        }
+    }
+}

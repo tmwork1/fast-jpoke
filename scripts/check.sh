@@ -7,7 +7,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 if [ -x .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
 
-echo "== codegen --check";  "$PY" tools/codegen/gen.py --check
+echo "== codegen --check";  "$PY" tools/codegen/gen.py --check && "$PY" tools/codegen/gen_core.py --check
 echo "== cargo fmt --check"; cargo fmt --all -- --check
 echo "== cargo clippy";      cargo clippy --workspace --all-targets -- -D warnings
 echo "== cargo test";        cargo test --workspace

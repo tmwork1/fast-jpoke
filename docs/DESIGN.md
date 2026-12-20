@@ -15,25 +15,23 @@
 ## 0. クレート / モジュール構成
 
 ```
-crates/fj-data/src/
-  lib.rs
-  gen/            # tools/codegen の出力のみ。手編集禁止
-    types.rs natures.rs stats.rs species.rs moves.rs abilities.rs items.rs
-    ailments.rs volatiles.rs fields.rs type_chart.rs mega.rs learnsets.rs
-    names.rs      # ID <-> 文字列 (jpoke の日本語名) 双方向
+crates/fj-data/src/             # Phase 1 で確定 (実装に合わせて修正, §12)
+  lib.rs model.rs stats.rs mega.rs tests.rs
+  generated/      # tools/codegen/gen.py の出力のみ。手編集禁止
+    ids.rs events.rs handler_fns.rs species.rs moves.rs abilities.rs items.rs
+    effects.rs tables.rs learnsets.rs mod.rs
 crates/fj-core/src/
   rng.rs pyhash.rs              # Phase 0 (MT19937 / CPython tuple hash)
   py.rs                         # Python 数値互換ヘルパ (§4.1)
-  state/   battle.rs player.rs pokemon.rs effects.rs field.rs memory.rs option.rs refs.rs
+  state/   battle.rs player.rs pokemon.rs effects.rs field.rs memory.rs option.rs refs.rs enums.rs
   event/   mod.rs registry.rs emit.rs ctx.rs value.rs
-           gen_events.rs gen_handlers.rs gen_dispatch.rs   # codegen 出力
-  engine/  turn.rs move_exec.rs switch.rs command.rs speed.rs damage.rs
+           gen_events.rs gen_handlers.rs gen_dispatch.rs   # tools/codegen/gen_core.py 出力
+  engine/  mod.rs turn.rs move_exec.rs switch.rs command.rs speed.rs damage.rs
            status.rs ailment.rs volatile.rs item.rs ability.rs field.rs query.rs observe.rs
   log/     mod.rs payload.rs
-  handlers/ mod.rs common.rs lambdas.rs
-           ability/{mod.rs,a.rs,ka.rs,sa.rs,ta.rs,na.rs,ha.rs,ma.rs,ya.rs,ra.rs,wa.rs,common.rs}
-           ability_paradox.rs item/{mod.rs, 行別 .rs} move_attack/{...} move_status/{...}
-           volatile.rs field.rs ailment.rs
+  handlers/ mod.rs (unported, prelude) common.rs (= jpoke handlers/move.py + 共通)
+           {ability,item,move_attack,move_status}/{mod,a,ka,sa,ta,na,ha,ma,ya,ra,wa,common}.rs
+           ability_paradox.rs volatile.rs field.rs ailment.rs
   lethal/  (Phase 6)
 crates/fj-search/src/  search.rs eval.rs policy.rs sim_eval.rs config.rs
 crates/fj-py/src/      lib.rs battle.rs data.rs search.rs
@@ -47,7 +45,8 @@ tests/diff/            jpoke_hooks.py (dump/trace), run_diff.py, fuzz.py
 
 ### 1.1 ID (codegen 生成)
 
-全 ID は `#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)] #[repr(transparent)] pub struct XxxId(pub u16);` + 関連定数 (日本語名を識別子化、§7.3)。`0 = NONE`(jpoke の `""`)。
+**[§12 で訂正]** 実装 (Phase 1) は fj-data の `#[repr(u16)] enum` (`Type` `Ability` `Item` `Move` `Species` `Volatile` `Ailment` `Field` `Weather` …、variant は英名、`name()` が jpoke キー)。`""` を持つ表 (Type/Ability/Item/Volatile/Ailment/Field/Weather/Terrain) は `None = 0`、**`Move` と `Species` には None が無い**ので「無し」は `Option<Move>`。以下本書の `XxxId` / `XxxId::日本語` 表記は読み替えること。
+(旧記述) 全 ID は `#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)] #[repr(transparent)] pub struct XxxId(pub u16);` + 関連定数 (日本語名を識別子化、§7.3)。`0 = NONE`(jpoke の `""`)。
 **番号は jpoke の dict 挿入順** (`for name in MOVES` 等の反復順・`random.choice(候補リスト)` の添字が一致するため。例: ゆびをふる `handlers/move_status.py:3273` は `MOVES.items()` 順の候補から choice)。dict に `""` キーがあればそれを 0、無ければ 0 は欠番で 1 から。
 
 | ID | 元 | 備考 |
@@ -419,6 +418,8 @@ fn dispatch_on_calc_power_modifier(key: HandlerKey, b: &mut Battle, c: &mut Atta
 ### 3.0 方策 (コマンド決定) の扱い
 
 jpoke は割り込み交代・瀕死交代の交代先をターン途中で `player.choose_command(build_observation(...))` で同期的に問い合わせる (`core/command_manager.py:187-228`)。Rust は
+**[§12 で訂正]** 方策は `step` の引数ではなく `Battle.policies: [SwitchPolicy; 2]` (Clone 可能な enum: `FirstLegal | FallbackCopy | SharedRandom | Scripted(..) | External(Arc<dyn Fn(&Battle,u8)->Command>)`) に持たせる。ハンドラ経由でも方策に到達するため (`handlers/item.py:2198` レッドカード, `move_attack.py:2071`, `move_status.py:189` が `run_switch_at` → `_process_events_after_switch` → `resolve_pending_interrupts` → `run_interrupt_switch` → `choose_command`)。
+(旧記述)
 ```rust
 pub trait SwitchPolicy { fn choose_switch(&mut self, b: &Battle, seat: u8) -> Command; }
 ```
@@ -802,7 +803,7 @@ pub fn ほうし_maybe_inflict_ailment_on_contact(b: &mut Battle, c: &mut Attack
 ## 8. 作業分割 (Phase 2 / 3)
 
 ### 8.1 Phase 2 (コア) — 依存順
-0. **契約 PR (指揮者)**: §1 の型定義・`EventSig`/`HR`/`PyVal`・`Battle` のメソッド署名 (本体 `todo!()`)・`py.rs`。以降の並列作業はこれに依存。
+0. **契約 PR (指揮者)**: §1 の型定義・`EventSig`/`HR`/`PyVal`・`Battle` のメソッド署名 (本体 `todo!()`)・`py.rs`。以降の並列作業はこれに依存。 **完了** — 担当ファイルと関数一覧は [CONTRACT.md](CONTRACT.md)、訂正は §12。
 1. 並列 (担当ファイルが重ならない):
    | ストリーム | 担当ファイル | 内容 | 検証 |
    |---|---|---|---|
@@ -929,3 +930,20 @@ b.event_logs(turn=None) -> list[dict]   # set_logging(True) 時。jpoke EventLog
 9. **探索の並列化**: jpoke と同一結果を保証するのは逐次 (`parity=true`) のみ。並列は reseed_count を事前割当てするので打切りが無ければ同一、締切打切り時は異なる。
 10. **bot の Python 側ロジック** (`_best`/`_move_value`/`fill_from_belief`) のネイティブ移植は bot リポジトリと二重管理になる。同値テストを bot 側 CI に置くことを提案。
 11. `Pokemon.learnset` が `MOVES` 実装有無で変わる等、データ側のフィルタは codegen 時点で固定される (jpoke 更新時は再生成必須)。
+
+---
+
+## 12. 契約段階 (Phase 2 step 0) での訂正・決定
+
+実装した契約 (crates/fj-core の型と署名) を正とする。ストリーム別の担当は [CONTRACT.md](CONTRACT.md)。
+1. **ID 型** (§1.1): fj-data の英名 enum を使う (上記)。`Move`/`Species` は None 無し → `Option<Move>` (`selected_move`, `last_used_move`, `ItemState.move_name` 等)。
+2. **イベント数**: `Event` は 94 (本書 §1.1 の 96 は誤り)。`EventId` (fj-core, `u8`) = DomainEvent 4 → Event 94 の順 (計 98)。fj-data の `EventKind` から `EventId::from_kind`。
+3. **HandlerKey** (§2.2/§7.2): `(event 名, Handler)` を Python の `==`/hash でそのまま束ねて 1586 個 (宣言 1873)。`HANDLER_META[key]`、効果ごとの登録リスト `effect_handlers(EffectRef)`。生成は `tools/codegen/gen_core.py` (gen.py の Gen を再利用。§0/§7.1 の gen_events/gen_handlers/gen_dispatch.py の 3 本は 1 本に統合)。check.sh が `--check` を実行。
+4. **ディスパッチ** (§2.5): `gen_dispatch.rs` はイベントごとに `pub fn <event小文字>(key, b, c, v) -> HR<V>`。gen_core が `handlers/<mod>{.rs,/*.rs}` の `pub fn` を走査し、`<name>__<EVENT>` → `<name>` の順に見つかった関数を呼ぶ。無ければ `unported`。jpoke `handlers/move.py` は `handlers::common` に写す (予約語回避)。
+5. **lambda** (§6.1): fj-data が lambda を `func + HandlerArg::Volatile(x)` に解決済みなので `lambdas.rs` は作らない。`HandlerArg::Volatile` 付きハンドラは第 4 引数 `name: Volatile` を取る (例 `charge_into_volatile`)。等価類は lambda ごとに別キー (Python の同一性どおり)。
+6. **ctx/値型** (§2.1): gen_core.py の `SIG` 表が正。全ハンドラの role が ctx 型に存在することを codegen で検査済み (`skip_subject_check && allow_fainted_subject` は resolve_role されないので除外)。ctx なしイベントは EventCtx。
+7. **emit API**: `b.emit::<ev::X>(&mut ctx, v)` (Option ではない)、`b.emit_noctx::<ev::X>(v, stop_if_winner)`。
+8. **効果状態** (§1.6): jpoke `Volatile` は ID enum と衝突するので `VolatileState`。無効化理由は `DisableReason` (10 値, fj-data) をビットにした `Disabled(u16)` (§1.6 の u8 では足りない)。
+9. **方策** (§3.0): `Battle.policies` (上記)。`step(cmds)` は方策引数なし。
+10. **Registry** (§2.3): `ArrayVec<Entry, 128>` (96 は余裕不足の恐れ)。
+11. **fj-data**: `Type/Ability/Item/Volatile/Ailment/Field/Weather/Terrain` に `Default (= None)` を追加。

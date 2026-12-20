@@ -1,0 +1,32 @@
+//! `BattleOption` / `TestOption` (`core/battle.py:55-112`)。所有: P2-A。
+
+use super::enums::{CriticalMode, DamageRoll};
+
+/// `core/battle.py:81-112` BattleOption。
+#[derive(Clone, Debug)]
+pub struct BattleOption {
+    pub mega_evolution: bool,
+    pub terastal: bool,
+    pub critical_mode: CriticalMode,
+    pub damage_roll: DamageRoll,
+    pub accuracy_fix_threshold: Option<i32>,
+    pub effect_chance_threshold: Option<f64>,
+    pub double_battle: bool,
+    pub open_sheet: bool,
+}
+
+impl Default for BattleOption {
+    /// jpoke の既定値 (`core/battle.py:81-112` を確認して合わせること)。
+    fn default() -> Self {
+        todo!("P2-A: core/battle.py:81-112 の既定値")
+    }
+}
+
+/// `core/battle.py:55-78` TestOption (jpoke テスト移植用)。
+#[derive(Clone, Debug, Default)]
+pub struct TestOption {
+    pub accuracy: Option<i32>,
+    pub trigger_ailment: Option<bool>,
+    pub trigger_volatile: Option<bool>,
+    pub secondary_chance: Option<f64>,
+}

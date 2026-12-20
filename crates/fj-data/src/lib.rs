@@ -156,5 +156,18 @@ impl SpeciesData {
     }
 }
 
+/// `None` (jpoke の `""`) を既定値にする (fj-core の状態型が `Default` を derive するため)。
+macro_rules! default_none {
+    ($($t:ident),*) => {$(
+        impl Default for $t {
+            #[inline]
+            fn default() -> Self {
+                $t::None
+            }
+        }
+    )*};
+}
+default_none!(Type, Ability, Item, Volatile, Ailment, Field, Weather, Terrain);
+
 #[cfg(test)]
 mod tests;

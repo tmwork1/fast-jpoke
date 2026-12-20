@@ -86,3 +86,18 @@ bash scripts/check.sh
 - `requiredItem` は jpoke ITEMS に無い道具 (べにいろのたま等) を含むため文字列のまま。
 - イベント別のハンドラ所有 ID ビットセット (PLAN のディスパッチ最適化) は未生成。Phase 2 でディスパッチ形が決まってから gen.py に追加する。
 - jpoke 側でデータを更新したら `gen.py` を再実行してコミット (check.sh の `--check` が検知)。
+
+## Phase 2 step 0: 契約 (完了)
+
+### 実施内容
+- `crates/fj-core` に DESIGN §0/§1/§2 の全モジュール骨格: `state/*` (型は全て定義済み・Clone)、`event/*` (EventSig/HR/PyVal/ctx/Registry/emit 署名)、
+  `engine/*` (14 ファイル、`impl Battle` の公開メソッド署名 + jpoke file:line の doc、本体 `todo!()`)、`log/*`、`handlers/` ツリー (行別ファイル + `unported`)、`py.rs` (実装済み)。
+- `tools/codegen/gen_core.py` (新規): `event/gen_events.rs` (EventId 98 + イベント ZST の EventSig)、`gen_handlers.rs` (HandlerKey 1586、HANDLER_META、効果別登録リスト)、
+  `gen_dispatch.rs` (イベント別 match。handlers/ を走査して移植済み関数を呼び、残りは `unported`)。check.sh に `--check` を追加。
+- ストリーム別担当は `docs/CONTRACT.md`、DESIGN の訂正は §12。
+
+### 判断・注意点
+- 全ハンドラの role が SIG 表の ctx 型に存在することを codegen で検査 (通過) → §2.1 の E/A 割当は jpoke と整合。値型は未検証 (P2-B の probe)。
+- 方策は `Battle.policies` (Clone enum + `External(Arc<dyn Fn>)`)。ハンドラ (レッドカード等) → run_switch_at → だっしゅつパック → 方策 の経路があるため引数渡し不可。
+- 依存追加: `arrayvec`。fj-data に `Default (=None)` impl を追加。
+- `#![allow(unused_variables, dead_code, …)]` は契約段階用 (Phase 2 統合時に外す)。

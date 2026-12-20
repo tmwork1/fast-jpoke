@@ -1,0 +1,4 @@
+//! `handlers/ability.py`: 先頭が「wa」行の関数。
+
+#[allow(unused_imports)]
+use crate::handlers::prelude::*;
