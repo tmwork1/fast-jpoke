@@ -8,8 +8,12 @@
 use fj_data::{Ability, Event, EventKind, HandlerDecl, Nature, Side};
 
 use crate::event::EffectRef;
+use crate::log::dump::mt_crc32;
+use crate::log::json::{obj, J};
+use crate::rng::Random;
 use crate::state::{
-    AbilityState, Battle, CmdList, CommandType, HpPolicy, ItemState, MonRef, Phase, Subject,
+    AbilityState, Battle, CmdList, Command, CommandType, HpPolicy, ItemState, LazyRandom, MonRef,
+    MoveSlot, Phase, Pokemon, Subject,
 };
 
 /// 観測で消えると自席の合法手計算 (`available_action_commands_at`) に影響しうるハンドラか:
@@ -21,6 +25,93 @@ fn affects_foe_legality(decls: &[HandlerDecl]) -> bool {
             EventKind::Event(Event::OnCheckTrapped | Event::OnModifyCommandOptions)
         ) && (d.side == Side::Foe || d.skip_subject_check)
     })
+}
+
+fn phase_name(p: Phase) -> &'static str {
+    match p {
+        Phase::None => "",
+        Phase::Selection => "selection",
+        Phase::Action => "action",
+        Phase::Switch => "switch",
+    }
+}
+
+fn cmd_names(cs: &[Command]) -> J {
+    J::Arr(cs.iter().map(|c| J::Str(c.name())).collect())
+}
+
+/// RNG の状態指紋 `{index, crc32}` (`log::dump::RngFingerprint` から draws を除いたもの)。
+fn rng_fp(r: &LazyRandom) -> J {
+    let r = match r {
+        LazyRandom::Seeded(s) => Random::new(*s as u64),
+        LazyRandom::Live(b) => (**b).clone(),
+    };
+    obj([
+        ("index", J::Int(r.state().1 as i64)),
+        ("crc32", J::Int(mt_crc32(&r) as i64)),
+    ])
+}
+
+fn obs_mon_dump(m: &Pokemon) -> J {
+    let six = |v: &[u8; 6]| J::Arr(v.iter().map(|&x| J::Int(x as i64)).collect());
+    let slots = |ms: &[MoveSlot]| {
+        J::Arr(
+            ms.iter()
+                .map(|s| {
+                    J::Arr(vec![
+                        s.id.name().into(),
+                        J::Int(s.pp as i64),
+                        s.revealed.into(),
+                    ])
+                })
+                .collect(),
+        )
+    };
+    let ail = m.ailment.name();
+    obj([
+        ("species", m.name().name().into()),
+        ("revealed", m.revealed.into()),
+        ("hp", J::Int(m.hp as i64)),
+        ("max_hp", J::Int(m.max_hp() as i64)),
+        (
+            "stats",
+            J::Arr(m.stats.iter().map(|&x| J::Int(x as i64)).collect()),
+        ),
+        ("nature", m.nature.name().into()),
+        ("evs", six(&m.evs)),
+        ("ivs", six(&m.ivs)),
+        ("tera_type", m.tera_type.name().into()),
+        ("tera", m.is_terastallized.into()),
+        (
+            "ailment",
+            (ail != fj_data::Ailment::None)
+                .then(|| J::from(ail.name()))
+                .into(),
+        ),
+        (
+            "boosts",
+            J::Arr(m.boosts.iter().map(|&x| J::Int(x as i64)).collect()),
+        ),
+        (
+            "volatiles",
+            J::Arr(m.volatiles.iter().map(|v| J::from(v.id.name())).collect()),
+        ),
+        ("ability", m.ability.id.name().into()),
+        ("ability_enabled", m.ability.enabled().into()),
+        ("ability_revealed", m.ability.revealed.into()),
+        ("base_ability", m.base_ability.name().into()),
+        ("item", m.item.id.name().into()),
+        ("item_revealed", m.item.revealed.into()),
+        ("moves", slots(&m.moves)),
+        (
+            "pre_transform_moves",
+            m.mem_switch
+                .pre_transform_moves
+                .as_ref()
+                .map(|p| slots(p))
+                .into(),
+        ),
+    ])
 }
 
 impl Battle {
@@ -238,6 +329,57 @@ impl Battle {
             || (!m.item.revealed && affects_foe_legality(m.item.id.data().handlers))
     }
 
+    /// 観測差分テスト用の状態ダンプ (`tests/diff/test_observe.py` の `obs_dump_jpoke` と同形)。
+    /// 観測固有の情報 (性格・努力値・実数値・テラタイプ・本来の特性・公開フラグ・選出・予約・
+    /// required・last_available・両 RNG) を含め、最後に両席の `available_commands` を計算する
+    /// (自席はライブ計算 = ハンドラ登録の検証、相手席は snapshot)。
+    #[doc(hidden)]
+    pub fn obs_diff_dump(&mut self) -> J {
+        let sides = J::Arr((0..2u8).map(|s| self.obs_side_dump(s)).collect());
+        let avail = J::Arr(
+            (0..2u8)
+                .map(|s| cmd_names(&self.available_commands(s)))
+                .collect(),
+        );
+        obj([
+            ("turn", J::Int(self.turn as i64)),
+            ("phase", phase_name(self.phase).into()),
+            ("observer", self.observer.map(|o| J::Int(o as i64)).into()),
+            ("from_observation", self.from_observation.into()),
+            ("use_command_snapshot", self.use_command_snapshot.into()),
+            ("seed", J::Int(self.seed as i64)),
+            ("reseed_count", J::Int(self.reseed_count as i64)),
+            ("rng", rng_fp(&self.rng)),
+            ("decision_rng", rng_fp(&self.decision_rng)),
+            ("sides", sides),
+            ("available", avail),
+        ])
+    }
+
+    fn obs_side_dump(&self, seat: u8) -> J {
+        let st = self.state(seat);
+        let ints = |v: &[u8]| J::Arr(v.iter().map(|&x| J::Int(x as i64)).collect());
+        obj([
+            ("active", st.active.map(|a| J::Int(a as i64)).into()),
+            ("selected", ints(&st.selected)),
+            ("reserved", cmd_names(&st.reserved)),
+            (
+                "required",
+                st.required_command_type
+                    .map(|t| {
+                        J::from(match t {
+                            CommandType::Any => "any",
+                            CommandType::Move => "move",
+                            CommandType::Switch => "switch",
+                        })
+                    })
+                    .into(),
+            ),
+            ("last_available", cmd_names(&st.last_available)),
+            ("team", J::Arr(st.team.iter().map(obs_mon_dump).collect())),
+        ])
+    }
+
     /// 方策が見る自席の合法手 (jpoke: `build_observation` 上の `available_commands`)。
     /// 本体と変わりえない局面 (大半) は観測を作らず `last_available` を返す。
     pub(crate) fn policy_commands(&mut self, seat: u8) -> CmdList {
@@ -253,7 +395,7 @@ impl Battle {
 mod tests {
     use crate::handlers::prelude::*;
     use crate::handlers::test_util::*;
-    use crate::state::{Command, Phase};
+    use crate::state::{Command, CommandType, Phase, PokemonBuild, SwitchPolicy};
 
     fn trapper_battle(a: Ability) -> Battle {
         let mut p1 = mon(Species::Dugtrio, Move::Tackle);
@@ -310,5 +452,88 @@ mod tests {
         assert_eq!(obs.observer, Some(0));
         // 自席は隠さない
         assert_eq!(obs.mon(active(&obs, 0)).moves.len(), 1);
+    }
+
+    /// 相手 3 技 (2 番目だけ公開) の盤面。相手の last_available に全種のコマンドを置く。
+    fn remap_battle() -> Battle {
+        let mut p1 = PokemonBuild::new(Species::Pikachu);
+        p1.moves = [Move::Tackle, Move::Thunderbolt, Move::QuickAttack]
+            .into_iter()
+            .collect();
+        let t1 = [p1, mon(Species::Magikarp, Move::Tackle)];
+        let mut b = battle_teams(&[mon(Species::Pikachu, Move::Tackle)], &t1);
+        let o = active(&b, 1);
+        b.mon_mut(o).moves[1].revealed = true;
+        b.states[1].last_available = [
+            Command::Move(0),
+            Command::Move(1),
+            Command::Terastal(1),
+            Command::Move(2),
+            Command::Switch(1),
+        ]
+        .into_iter()
+        .collect();
+        b.states[1].reserved.push(Command::Move(1));
+        b
+    }
+
+    /// `_mask_command`: 技添字の再マップ・未公開技/未公開控えの除去・予約クリア・required=Any。
+    #[test]
+    fn mask_command_remaps_move_indexes() {
+        let mut b = remap_battle();
+        b.phase = Phase::Action;
+        let obs = b.build_observation(0);
+        let st = obs.state(1);
+        assert_eq!(
+            st.last_available.as_slice(),
+            &[Command::Move(0), Command::Terastal(0)]
+        );
+        assert!(st.reserved.is_empty());
+        assert_eq!(st.required_command_type, Some(CommandType::Any));
+        assert_eq!(obs.mon(active(&obs, 1)).moves.len(), 1);
+        // 控えが公開済みなら交代は残る
+        let mut b = remap_battle();
+        b.phase = Phase::Action;
+        b.states[1].team[1].revealed = true;
+        let obs = b.build_observation(0);
+        assert!(obs.state(1).last_available.contains(&Command::Switch(1)));
+    }
+
+    /// switch フェーズ: 後攻かつ生存なら required=Move で技だけに絞る。先攻なら None (絞らない)。
+    #[test]
+    fn mask_command_switch_phase_required() {
+        let mut b = remap_battle();
+        b.phase = Phase::Switch;
+        b.states[1].team[1].revealed = true;
+        b.tc.action_order = [0u8, 1].into_iter().collect();
+        let obs = b.build_observation(0);
+        let st = obs.state(1);
+        assert_eq!(st.required_command_type, Some(CommandType::Move));
+        assert!(st
+            .last_available
+            .iter()
+            .all(|c| c.is_type(Some(CommandType::Move))));
+        b.tc.action_order = [1u8, 0].into_iter().collect();
+        let obs = b.build_observation(0);
+        assert_eq!(obs.state(1).required_command_type, None);
+        assert!(obs.state(1).last_available.contains(&Command::Switch(1)));
+    }
+
+    /// 代役: 観測の相手席は `obs_stub[seat]`。観測由来の盤面からの観測は素の複製 (再 mask・代役差し替えなし)。
+    #[test]
+    fn stub_and_observation_of_observation() {
+        let mut b = remap_battle();
+        b.phase = Phase::Action;
+        b.policies = [SwitchPolicy::SharedRandom, SwitchPolicy::SharedRandom];
+        b.obs_stub[0] = SwitchPolicy::FallbackCopy;
+        let mut obs = b.build_observation(0);
+        assert!(matches!(obs.policies[1], SwitchPolicy::FallbackCopy));
+        assert!(matches!(obs.policies[0], SwitchPolicy::SharedRandom));
+        obs.policies[1] = SwitchPolicy::FirstLegal;
+        let mut o2 = obs.build_observation(1);
+        assert_eq!(o2.observer, Some(0));
+        assert!(matches!(o2.policies[1], SwitchPolicy::FirstLegal));
+        // 自席 (席 0) は mask されない、ダンプも一致
+        assert_eq!(o2.obs_diff_dump(), obs.clone().obs_diff_dump());
     }
 }

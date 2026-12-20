@@ -174,7 +174,7 @@ impl Script {
     }
 }
 
-fn run(scenario: &J) -> PyResult<J> {
+fn run(scenario: &J, obs_log: Option<Arc<Mutex<Vec<J>>>>) -> PyResult<J> {
     let seed = scenario
         .get("seed")
         .and_then(J::as_i64)
@@ -229,8 +229,13 @@ fn run(scenario: &J) -> PyResult<J> {
     );
     let policy = |seat: u8| {
         let sc = Arc::clone(&script);
+        let ol = obs_log.clone();
         SwitchPolicy::External(Arc::new(move |b: &mut Battle, s: u8| {
             debug_assert_eq!(s, seat);
+            if let Some(ol) = &ol {
+                let rec = observe_record(b, s);
+                ol.lock().unwrap().push(rec);
+            }
             sc.lock().unwrap().next(b, s)
         }))
     };
@@ -269,6 +274,57 @@ fn run(scenario: &J) -> PyResult<J> {
 #[pyfunction]
 pub fn run_diff_scenario(scenario_json: &str) -> PyResult<String> {
     let scenario = J::parse(scenario_json).map_err(bad)?;
-    let out = run(&scenario)?;
+    let out = run(&scenario, None)?;
     Ok(out.dump(false))
+}
+
+/// 観測差分テスト (`tests/diff/test_observe.py`, S4-OBS) の 1 レコード: 方策呼び出しごとに
+/// `build_observation(seat)` の状態ダンプと、観測の複製を両席の合法手の先頭で 1 step 進めた結果。
+/// 自席の `last_available` は本体の記録値 (External 呼び出し中は方策用に差し替わっているため再計算)。
+fn observe_record(b: &mut Battle, seat: u8) -> J {
+    let real = b.clone().available_commands(seat);
+    let shown = std::mem::replace(&mut b.states[seat as usize].last_available, real);
+    let mut obs = b.build_observation(seat);
+    b.states[seat as usize].last_available = shown;
+    let mut cont = obs.copy(false);
+    let dump = obs.obs_diff_dump();
+    let a0 = obs.available_commands(0).first().copied();
+    let a1 = obs.available_commands(1).first().copied();
+    let cont_j = match (a0, a1) {
+        (Some(c0), Some(c1)) => {
+            cont.policies[seat as usize] = SwitchPolicy::FirstLegal;
+            match cont.try_step([c0, c1]) {
+                Err(e) => J::Obj(vec![("invalid".into(), J::Int(e.seat as i64))]),
+                Ok(()) => J::Obj(vec![
+                    ("snap".into(), cont.diff_snapshot(0, None)),
+                    ("dump".into(), cont.obs_diff_dump()),
+                ]),
+            }
+        }
+        _ => J::Null,
+    };
+    // 方策が見た合法手 (`policy_commands`: 観測を省略する近道を含む) = 観測上の自席の available_commands。
+    let policy = J::Arr(
+        b.state(seat)
+            .last_available
+            .iter()
+            .map(|c| J::Str(c.name()))
+            .collect(),
+    );
+    J::Obj(vec![
+        ("seat".into(), J::Int(seat as i64)),
+        ("policy".into(), policy),
+        ("obs".into(), dump),
+        ("cont".into(), cont_j),
+    ])
+}
+
+/// シナリオ JSON → 観測レコード列 (JSON 文字列)。差分テスト用 (S4-OBS)。
+#[pyfunction]
+pub fn run_observe_scenario(scenario_json: &str) -> PyResult<String> {
+    let scenario = J::parse(scenario_json).map_err(bad)?;
+    let log = Arc::new(Mutex::new(Vec::new()));
+    run(&scenario, Some(Arc::clone(&log)))?;
+    let recs = std::mem::take(&mut *log.lock().unwrap());
+    Ok(J::Arr(recs).dump(false))
 }
