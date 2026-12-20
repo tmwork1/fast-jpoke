@@ -13,7 +13,8 @@ pub type CmdList = ArrayVec<Command, 24>;
 /// `baton_pass_data` (`core/switch_manager.py:70-139`)。volatile は挿入順保持。
 #[derive(Clone, Debug, Default)]
 pub struct BatonData {
-    pub boosts: [i8; 8],
+    /// `None` = 空 dict (しっぽきり: ランクは引き継がない `handlers/move_status.py:1084`)。
+    pub boosts: Option<[i8; 8]>,
     pub volatiles: ArrayVec<(Volatile, VolatileInit), 8>,
 }
 
