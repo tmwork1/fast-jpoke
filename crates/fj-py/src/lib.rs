@@ -2,6 +2,9 @@
 
 use pyo3::prelude::*;
 
+// Phase 4/5 で使用する。
+use fj_search as _;
+
 /// ネイティブ拡張のバージョン。
 #[pyfunction]
 fn version() -> &'static str {

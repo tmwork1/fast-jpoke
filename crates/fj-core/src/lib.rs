@@ -2,3 +2,5 @@
 
 pub mod pyhash;
 pub mod rng;
+
+pub use fj_data;
