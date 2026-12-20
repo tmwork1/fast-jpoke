@@ -106,7 +106,11 @@ pub(super) fn _modify_super_effective_damage(
         return HR::cont(v);
     }
     let m = b.calc_def_type_modifier(c);
-    let triggers = if super_effective_only { m > 4096 } else { m > 0 };
+    let triggers = if super_effective_only {
+        m > 4096
+    } else {
+        m > 0
+    };
     let mut v = v;
     if triggers {
         let applied = if is_ripen(b, d) {
@@ -121,7 +125,11 @@ pub(super) fn _modify_super_effective_damage(
 }
 
 /// `_resolve_field_count` (`:144`, ON_MODIFY_DURATION)。
-pub(super) fn _resolve_field_count(v: (Field, i32), fields: &[Field], add: i32) -> HR<(Field, i32)> {
+pub(super) fn _resolve_field_count(
+    v: (Field, i32),
+    fields: &[Field],
+    add: i32,
+) -> HR<(Field, i32)> {
     if fields.contains(&v.0) {
         return HR::cont((v.0, v.1 + add));
     }
@@ -265,7 +273,9 @@ pub(super) fn _cure_ailment_berry_on_apply(
     v: Ailment,
     names: &[Ailment],
 ) {
-    let mon = c.target.expect("_cure_ailment_berry_on_apply: target が無い");
+    let mon = c
+        .target
+        .expect("_cure_ailment_berry_on_apply: target が無い");
     if (names.is_empty() || names.contains(&v)) && b.remove_ailment(mon) {
         _announce_and_consume_item(b, mon, true);
     }
@@ -321,7 +331,9 @@ pub(super) fn _boost_on_attack_category(
     stat: Stat,
     amount: i8,
 ) -> HR<PyVal> {
-    let mon = c.defender.expect("_boost_on_attack_category: defender が無い");
+    let mon = c
+        .defender
+        .expect("_boost_on_attack_category: defender が無い");
     if is_sheer_force_blocked(b, c) {
         return HR::cont(v);
     }
@@ -432,12 +444,10 @@ pub(super) fn _boost_stat_on_type_hit(
     ty: Type,
     st: &[(Stat, i8)],
 ) -> HR<PyVal> {
-    let mon = c.defender.expect("_boost_stat_on_type_hit: defender が無い");
-    if c.mv.ty == ty
-        && !b
-            .modify_stats(mon, st, None, StatReason::None)
-            .is_empty()
-    {
+    let mon = c
+        .defender
+        .expect("_boost_stat_on_type_hit: defender が無い");
+    if c.mv.ty == ty && !b.modify_stats(mon, st, None, StatReason::None).is_empty() {
         _announce_and_consume_item(b, mon, true);
     }
     HR::cont(v)
@@ -518,8 +528,10 @@ const _INNATE_FLINCH_MOVES: &[&str] = &[
 /// `flinch_on_hit_10pct` (`:599`, ON_DAMAGE_HIT): おうじゃのしるし・するどいキバ。
 /// [R] 条件を満たせば (chance に関わらず) `random()` を 1 回。
 pub fn flinch_on_hit_10pct(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+    let Some(def) = c.defender else {
+        return HR::cont(v);
+    };
     if c.mv.is_attack()
-        && c.defender.is_some()
         && !c.mv.has_flag(MoveFlag::Ohko)
         && !_INNATE_FLINCH_MOVES.contains(&c.mv.id.name())
     {
@@ -529,7 +541,7 @@ pub fn flinch_on_hit_10pct(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<Py
                 source: Some(c.attacker),
                 ..Default::default()
             };
-            b.apply_volatile(c.defender.unwrap(), Volatile::Flinch, init);
+            b.apply_volatile(def, Volatile::Flinch, init);
         }
     }
     HR::cont(v)

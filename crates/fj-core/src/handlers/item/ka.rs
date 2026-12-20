@@ -6,7 +6,11 @@ use crate::handlers::prelude::*;
 use super::common::*;
 
 /// `かいがらのすず_drain_on_hit` (`handlers/item.py:672`, ON_HIT): 全ヒット合計ダメージの 1/8 を最終ヒット後に回復。
-pub fn かいがらのすず_drain_on_hit(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn かいがらのすず_drain_on_hit(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if is_sheer_force_blocked(b, c) {
         return HR::cont(v);
     }
@@ -47,7 +51,11 @@ pub fn カゴのみ_cure_sleep(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()
 }
 
 /// `カゴのみ_cure_sleep_on_apply` (`:717`, ON_APPLY_AILMENT)。
-pub fn カゴのみ_cure_sleep_on_apply(b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
+pub fn カゴのみ_cure_sleep_on_apply(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Ailment,
+) -> HR<Ailment> {
     _cure_ailment_berry_on_apply(b, c, v, &[Ailment::Sleep]);
     HR::cont(v)
 }
@@ -72,7 +80,11 @@ pub fn カムラのみ_boost_speed(b: &mut Battle, c: &mut EventCtx, v: i32) -> 
 }
 
 /// `からぶりほけん_boost_speed_on_miss` (`:735`, ON_MISS)。
-pub fn からぶりほけん_boost_speed_on_miss(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
+pub fn からぶりほけん_boost_speed_on_miss(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: (),
+) -> HR<()> {
     let mon = c.attacker;
     if c.mv.has_flag(MoveFlag::Ohko) || c.hit_index != 1 {
         return HR::cont(v);
@@ -87,7 +99,11 @@ pub fn からぶりほけん_boost_speed_on_miss(b: &mut Battle, c: &mut AttackC
 }
 
 /// `がんせきプレート_modify_power_by_type` (`:753`)。
-pub fn がんせきプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn がんせきプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Rock, 4915)
 }
 
@@ -104,7 +120,11 @@ pub fn きあいのタスキ_survive_ohko(b: &mut Battle, c: &mut AttackCtx, v: 
 }
 
 /// `きあいのハチマキ_survive_by_chance` (`:767`): [R] 致死ダメージ時のみ `random() < 0.1`。
-pub fn きあいのハチマキ_survive_by_chance(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn きあいのハチマキ_survive_by_chance(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     let mon = c.defender.expect("きあいのハチマキ: defender が無い");
     let hp = b.mon(mon).hp as i32;
     if v >= hp && b.rng().random() < 0.1 {
@@ -115,7 +135,11 @@ pub fn きあいのハチマキ_survive_by_chance(b: &mut Battle, c: &mut Attack
 }
 
 /// `きせきのタネ_modify_power_by_type` (`:777`)。
-pub fn きせきのタネ_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn きせきのタネ_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Grass, 4915)
 }
 
@@ -129,7 +153,11 @@ pub fn きゅうこん_boost_spatk_on_water_hit(
 }
 
 /// `きれいなぬけがら_check_trapped` (`:786`)。
-pub fn きれいなぬけがら_check_trapped(_b: &mut Battle, _c: &mut EventCtx, _v: bool) -> HR<bool> {
+pub fn きれいなぬけがら_check_trapped(
+    _b: &mut Battle,
+    _c: &mut EventCtx,
+    _v: bool,
+) -> HR<bool> {
     HR::stop(false)
 }
 
@@ -174,7 +202,11 @@ pub fn くちたけん_prevent_item_change(b: &mut Battle, c: &mut EventCtx, v: 
 }
 
 /// `くちたけん_prevent_transfer_to_hero` (`:824`)。
-pub fn くちたけん_prevent_transfer_to_hero(b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
+pub fn くちたけん_prevent_transfer_to_hero(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: bool,
+) -> HR<bool> {
     _dedicated_item_prevent_transfer_to_base_form(b, c, v, Species::Zacian)
 }
 
@@ -190,7 +222,11 @@ pub fn くちたたて_prevent_item_change(b: &mut Battle, c: &mut EventCtx, v: 
 }
 
 /// `くちたたて_prevent_transfer_to_hero` (`:851`)。
-pub fn くちたたて_prevent_transfer_to_hero(b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
+pub fn くちたたて_prevent_transfer_to_hero(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: bool,
+) -> HR<bool> {
     _dedicated_item_prevent_transfer_to_base_form(b, c, v, Species::Zamazenta)
 }
 
@@ -204,7 +240,11 @@ pub fn くっつきバリ_damage_on_turn_end(b: &mut Battle, c: &mut EventCtx, v
 }
 
 /// `くっつきバリ_transfer_on_contact` (`:868`, ON_DAMAGE_HIT)。
-pub fn くっつきバリ_transfer_on_contact(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn くっつきバリ_transfer_on_contact(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     let mon = c.defender.expect("くっつきバリ: defender が無い");
     if b.is_contact(c) && !b.mon(c.attacker).has_item(None, false) {
         _announce_item_triggered(b, mon);
@@ -254,7 +294,11 @@ pub fn くろいてっきゅう_halve_speed(_b: &mut Battle, _c: &mut EventCtx, 
 }
 
 /// `くろいてっきゅう_negate_floating` (`:911`)。
-pub fn くろいてっきゅう_negate_floating(_b: &mut Battle, _c: &mut EventCtx, _v: bool) -> HR<bool> {
+pub fn くろいてっきゅう_negate_floating(
+    _b: &mut Battle,
+    _c: &mut EventCtx,
+    _v: bool,
+) -> HR<bool> {
     HR::stop(false)
 }
 
@@ -273,7 +317,11 @@ pub fn くろいヘドロ_heal_or_damage(b: &mut Battle, c: &mut EventCtx, v: ()
 }
 
 /// `くろいメガネ_modify_power_by_type` (`:924`)。
-pub fn くろいメガネ_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn くろいメガネ_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Dark, 4915)
 }
 
@@ -362,7 +410,11 @@ pub fn こだわり_lock_move(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()
 }
 
 /// `こだわり_lock_move` (`:964`, ON_PP_CONSUMED)。
-pub fn こだわり_lock_move__ON_PP_CONSUMED(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn こだわり_lock_move__ON_PP_CONSUMED(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     lock_move(b, c);
     HR::cont(v)
 }
@@ -373,7 +425,11 @@ pub fn こだわりスカーフ_boost_speed(_b: &mut Battle, _c: &mut EventCtx, 
 }
 
 /// `こだわりハチマキ_boost_physical` (`:1002`)。
-pub fn こだわりハチマキ_boost_physical(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn こだわりハチマキ_boost_physical(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     if c.mv.category == MoveCategory::Physical && c.mv.id != Move::ConfusionSelfHit {
         return HR::cont(apply_fixed_modifier(v as i64, 6144) as i32);
     }
@@ -389,12 +445,20 @@ pub fn こだわりメガネ_boost_special(_b: &mut Battle, c: &mut AttackCtx, v
 }
 
 /// `こぶしのプレート_modify_power_by_type` (`:1020`)。
-pub fn こぶしのプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn こぶしのプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Fighting, 4915)
 }
 
 /// `こわもてプレート_modify_power_by_type` (`:1024`)。
-pub fn こわもてプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn こわもてプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Dark, 4915)
 }
 
@@ -441,7 +505,10 @@ mod tests {
         );
         let mut c = attack_ctx(&b, 0, Move::Tackle);
         let hp = b.mon(foe_of(&b, 0)).hp as i32;
-        assert_eq!(super::きあいのタスキ_survive_ohko(&mut b, &mut c, 999).value, hp - 1);
+        assert_eq!(
+            super::きあいのタスキ_survive_ohko(&mut b, &mut c, 999).value,
+            hp - 1
+        );
         assert_eq!(b.mon(foe_of(&b, 0)).item.name(), Item::None);
     }
 
@@ -452,10 +519,19 @@ mod tests {
             mon(Species::Magikarp, Move::Tackle),
         );
         let mut c = attack_ctx(&b, 0, Move::Tackle);
-        assert_eq!(super::こだわりハチマキ_boost_physical(&mut b, &mut c, 4096).value, 6144);
-        assert_eq!(super::こだわりメガネ_boost_special(&mut b, &mut c, 4096).value, 4096);
+        assert_eq!(
+            super::こだわりハチマキ_boost_physical(&mut b, &mut c, 4096).value,
+            6144
+        );
+        assert_eq!(
+            super::こだわりメガネ_boost_special(&mut b, &mut c, 4096).value,
+            4096
+        );
         super::こだわり_lock_move(&mut b, &mut c, ());
-        let v = b.mon(c.attacker).get_volatile(Volatile::ChoiceLock).unwrap();
+        let v = b
+            .mon(c.attacker)
+            .get_volatile(Volatile::ChoiceLock)
+            .unwrap();
         assert_eq!(v.move_name, Some(Move::Tackle));
     }
 

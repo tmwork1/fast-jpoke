@@ -38,7 +38,14 @@ pub fn バコウのみ_modify_super_effective_damage(
 /// `バンジのみ_heal_on_quarter_hp` (`:1567`)。
 pub fn バンジのみ_heal_on_quarter_hp(b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     use Nature::*;
-    _heal_berry(b, c, v, 4, BerryHeal::Ratio(1.0 / 3.0), &[Naughty, Lax, Rash, Naive])
+    _heal_berry(
+        b,
+        c,
+        v,
+        4,
+        BerryHeal::Ratio(1.0 / 3.0),
+        &[Naughty, Lax, Rash, Naive],
+    )
 }
 
 /// `ばんのうがさ_weather_immune` (`:1578`, ON_CHECK_WEATHER_IMMUNE)。
@@ -54,13 +61,12 @@ pub fn ばんのうがさ_weather_immune(b: &mut Battle, _c: &mut EventCtx, v: b
 
 /// `パワフルハーブ_skip_charge` (`:1588`, ON_MOVE_CHARGE): 溜め技 (ON_MOVE_CHARGE ハンドラを持つ技) の溜めを飛ばす。
 pub fn パワフルハーブ_skip_charge(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    let has_charge = c
-        .mv
-        .id
-        .data()
-        .handlers
-        .iter()
-        .any(|h| h.event == EventKind::Event(Event::OnMoveCharge));
+    let has_charge =
+        c.mv.id
+            .data()
+            .handlers
+            .iter()
+            .any(|h| h.event == EventKind::Event(Event::OnMoveCharge));
     if !has_charge {
         return HR::cont(v);
     }
@@ -74,7 +80,11 @@ pub fn パワフルハーブ_skip_charge(b: &mut Battle, c: &mut AttackCtx, v: b
 }
 
 /// `パンチグローブ_boost_punch_power` (`:1614`)。
-pub fn パンチグローブ_boost_punch_power(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn パンチグローブ_boost_punch_power(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     if c.mv.has_flag(MoveFlag::Punch) {
         return HR::cont(apply_fixed_modifier(v as i64, 4506) as i32);
     }
@@ -82,7 +92,11 @@ pub fn パンチグローブ_boost_punch_power(_b: &mut Battle, c: &mut AttackCt
 }
 
 /// `パンチグローブ_negate_punch_contact` (`:1621`, ON_CHECK_CONTACT)。
-pub fn パンチグローブ_negate_punch_contact(_b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn パンチグローブ_negate_punch_contact(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     if c.mv.has_flag(MoveFlag::Punch) {
         return HR::stop(false);
     }
@@ -126,7 +140,11 @@ pub fn ひかりのねんど_resolve_field_count(
 }
 
 /// `ひのたまプレート_modify_power_by_type` (`:1647`)。
-pub fn ひのたまプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn ひのたまプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Fire, 4915)
 }
 
@@ -142,7 +160,11 @@ pub fn ヒメリのみ_restore_pp(b: &mut Battle, c: &mut AttackCtx, v: i32) -> 
 }
 
 /// `ヒメリのみ_restore_pp_if_any_move_empty` (`:1678`)。
-pub fn ヒメリのみ_restore_pp_if_any_move_empty(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+pub fn ヒメリのみ_restore_pp_if_any_move_empty(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
     let mon = c.source.expect("ヒメリのみ: source が無い");
     if let Some(i) = himeri_select_move_to_restore(b, mon) {
         let cap = himeri_pp_restore_cap(b, mon);
@@ -190,14 +212,25 @@ pub fn ビビリだま_boost_speed_on_intimidate(
 }
 
 /// `ピントレンズ_boost_critical_rank` (`:1729`)。
-pub fn ピントレンズ_boost_critical_rank(_b: &mut Battle, _c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn ピントレンズ_boost_critical_rank(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     HR::cont(v + 1)
 }
 
 /// `フィラのみ_heal_on_quarter_hp` (`:1734`)。
 pub fn フィラのみ_heal_on_quarter_hp(b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     use Nature::*;
-    _heal_berry(b, c, v, 4, BerryHeal::Ratio(1.0 / 3.0), &[Bold, Modest, Calm, Timid])
+    _heal_berry(
+        b,
+        c,
+        v,
+        4,
+        BerryHeal::Ratio(1.0 / 3.0),
+        &[Bold, Modest, Calm, Timid],
+    )
 }
 
 /// `ふうせん_check_floating` (`:1745`)。
@@ -239,12 +272,20 @@ pub fn フォーカスレンズ_boost_accuracy_second(
 }
 
 /// `ふしぎのプレート_modify_power_by_type` (`:1793`)。
-pub fn ふしぎのプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn ふしぎのプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Psychic, 4915)
 }
 
 /// `ブーストエナジー_prevent_item_change` (`:1797`)。
-pub fn ブーストエナジー_prevent_item_change(b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
+pub fn ブーストエナジー_prevent_item_change(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: bool,
+) -> HR<bool> {
     let Some(mon) = c.target else {
         return HR::cont(v);
     };
@@ -280,7 +321,11 @@ pub fn ぼうごパット_block_contact_reaction(
 }
 
 /// `ぼうじんゴーグル_block_powder_move` (`:1849`, ON_BEFORE_APPLY_MOVE)。
-pub fn ぼうじんゴーグル_block_powder_move(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn ぼうじんゴーグル_block_powder_move(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     if c.mv.has_flag(MoveFlag::Powder) {
         _announce_item_triggered(b, c.defender.expect("ぼうじんゴーグル: defender が無い"));
         return HR::stop(false);

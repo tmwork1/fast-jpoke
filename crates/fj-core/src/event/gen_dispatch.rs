@@ -63,6 +63,8 @@ pub fn on_begin_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) 
 
 pub fn on_end_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        619 => crate::handlers::item::ミクルのみ_clear_flag_after_move(b, c, v),
+        625 => crate::handlers::item::メトロノーム_update_count(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -98,6 +100,9 @@ pub fn on_item_enabled(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ())
         561 => crate::handlers::item::チーゴのみ_cure_burn(b, c, v),
         576 => crate::handlers::item::ナナシのみ_cure_freeze(b, c, v),
         598 => crate::handlers::item::ヒメリのみ_restore_pp_if_any_move_empty(b, c, v),
+        622 => crate::handlers::item::ミストシード_boost_spdef(b, c, v),
+        634 => crate::handlers::item::モモンのみ_cure_poison(b, c, v),
+        647 => crate::handlers::item::ラムのみ_cure_ailment_and_confusion(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -141,6 +146,8 @@ pub fn on_switch_in(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) ->
         544 => crate::handlers::item::だいしらたま_form_change(b, c, v),
         550 => crate::handlers::item::だいはっきんだま_form_change(b, c, v),
         597 => crate::handlers::item::ヒメリのみ_restore_pp_if_any_move_empty(b, c, v),
+        620 => crate::handlers::item::ミストシード_boost_spdef(b, c, v),
+        655 => crate::handlers::item::ルームサービス_drop_speed_on_switch_in(b, c, v),
         1556 => crate::handlers::field::マジックルーム_apply__ON_SWITCH_IN(b, c, v),
         1572 => crate::handlers::field::いやしのねがい_heal(b, c, v),
         1573 => crate::handlers::field::みかづきのまい_heal(b, c, v),
@@ -157,12 +164,14 @@ pub fn on_field_change(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ())
         441 => crate::handlers::item::エレキシード_boost_defense(b, c, v),
         491 => crate::handlers::item::グラスシード_boost_defense(b, c, v),
         508 => crate::handlers::item::サイコシード_boost_spdef(b, c, v),
+        621 => crate::handlers::item::ミストシード_boost_spdef(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_field_activate(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Field) -> HR<Field> {
     match key.0 {
+        654 => crate::handlers::item::ルームサービス_drop_speed_on_trick_room(b, c, v),
         1547 => crate::handlers::field::じゅうりょく_remove_volatiles(b, c, v),
         1555 => crate::handlers::field::マジックルーム_apply__ON_FIELD_ACTIVATE(b, c, v),
         _ => unported(b, key, v),
@@ -314,6 +323,7 @@ pub fn on_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> H
         449 => crate::handlers::item::かいがらのすず_drain_on_hit(b, c, v),
         556 => crate::handlers::item::だっしゅつボタン_reserve_switch(b, c, v),
         605 => crate::handlers::item::ふうせん_pop_on_hit(b, c, v),
+        657 => crate::handlers::item::レッドカード_force_switch_on_zero_damage(b, c, v),
         661 => crate::handlers::move_attack::わるあがき_self_damage(b, c, v),
         _ => unported(b, key, v),
     }
@@ -369,6 +379,9 @@ pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
         537 => crate::handlers::item::タラプのみ_boost_spdef(b, c, v),
         573 => crate::handlers::item::ナゾのみ_heal_on_super_effective(b, c, v),
         592 => crate::handlers::item::ひかりごけ_boost_spdef_on_water_hit(b, c, v),
+        640 => crate::handlers::item::ゆきだま_boost_attack_on_ice_hit(b, c, v),
+        656 => crate::handlers::item::レッドカード_force_switch(b, c, v),
+        658 => crate::handlers::item::レンブのみ_retaliate_special(b, c, v),
         669 => crate::handlers::move_attack::アイアンテール_lower_defender_def(b, c, v),
         786 => crate::handlers::move_attack::かえんほうしゃ_apply_burn_to_defender(b, c, v),
         1391 => crate::handlers::ailment::こおり_cure_by_thaw_move(b, c, v),
@@ -405,6 +418,10 @@ pub fn on_hp_changed(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
         557 => crate::handlers::item::チイラのみ_boost_attack(b, c, v),
         587 => crate::handlers::item::バンジのみ_heal_on_quarter_hp(b, c, v),
         603 => crate::handlers::item::フィラのみ_heal_on_quarter_hp(b, c, v),
+        616 => crate::handlers::item::マゴのみ_heal_on_quarter_hp(b, c, v),
+        617 => crate::handlers::item::ミクルのみ_set_accuracy_flag(b, c, v),
+        637 => crate::handlers::item::ヤタピのみ_boost_spatk(b, c, v),
+        651 => crate::handlers::item::リュガのみ_boost_defense(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -417,6 +434,8 @@ pub fn on_force_berry_trigger(key: HandlerKey, b: &mut Battle, c: &mut EventCtx,
         562 => crate::handlers::item::チーゴのみ_cure_burn(b, c, v),
         577 => crate::handlers::item::ナナシのみ_cure_freeze(b, c, v),
         599 => crate::handlers::item::ヒメリのみ_restore_pp_if_any_move_empty(b, c, v),
+        635 => crate::handlers::item::モモンのみ_cure_poison(b, c, v),
+        648 => crate::handlers::item::ラムのみ_cure_ailment_and_confusion(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -451,6 +470,8 @@ pub fn on_turn_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> 
         559 => crate::handlers::item::チーゴのみ_cure_burn(b, c, v),
         570 => crate::handlers::item::どくどくだま_apply_poison(b, c, v),
         574 => crate::handlers::item::ナナシのみ_cure_freeze(b, c, v),
+        632 => crate::handlers::item::モモンのみ_cure_poison(b, c, v),
+        644 => crate::handlers::item::ラムのみ_cure_ailment_and_confusion(b, c, v),
         1383 => crate::handlers::ailment::どく_damage(b, c, v),
         1384 => crate::handlers::ailment::もうどく_damage(b, c, v),
         1388 => crate::handlers::ailment::やけど_damage(b, c, v),
@@ -509,6 +530,8 @@ pub fn on_apply_ailment(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Ai
         481 => crate::handlers::item::クラボのみ_cure_paralysis_on_apply(b, c, v),
         560 => crate::handlers::item::チーゴのみ_cure_burn_on_apply(b, c, v),
         575 => crate::handlers::item::ナナシのみ_cure_freeze_on_apply(b, c, v),
+        633 => crate::handlers::item::モモンのみ_cure_poison_on_apply(b, c, v),
+        645 => crate::handlers::item::ラムのみ_cure_ailment_and_confusion_on_apply_ailment(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -526,6 +549,8 @@ pub fn on_volatile_start(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: V
     match key.0 {
         423 => crate::handlers::item::あかいいと_infatuate_foe(b, c, v),
         466 => crate::handlers::item::キーのみ_cure_confusion__ON_VOLATILE_START(b, c, v),
+        626 => crate::handlers::item::メンタルハーブ_cure_mental_volatile(b, c, v),
+        646 => crate::handlers::item::ラムのみ_cure_ailment_and_confusion_on_confuse(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -549,6 +574,7 @@ pub fn on_modify_stat(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Stat
     match key.0 {
         518 => crate::handlers::item::しろいハーブ_cancel_stat_drop(b, c, v),
         555 => crate::handlers::item::だっしゅつパック_reserve_switch(b, c, v),
+        631 => crate::handlers::item::ものまねハーブ_copy_stat_boost(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -711,6 +737,7 @@ pub fn on_modify_accuracy(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v:
         494 => crate::handlers::item::こうかくレンズ_modify_accuracy(b, c, v),
         593 => crate::handlers::item::ひかりのこな_reduce_accuracy(b, c, v),
         606 => crate::handlers::item::フォーカスレンズ_boost_accuracy_second(b, c, v),
+        618 => crate::handlers::item::ミクルのみ_boost_accuracy(b, c, v),
         1548 => crate::handlers::field::じゅうりょく_modify_accuracy(b, c, v),
         _ => unported(b, key, v),
     }
@@ -781,6 +808,18 @@ pub fn on_calc_power_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx
         590 => crate::handlers::item::パンチグローブ_boost_punch_power(b, c, v),
         595 => crate::handlers::item::ひのたまプレート_modify_power_by_type(b, c, v),
         607 => crate::handlers::item::ふしぎのプレート_modify_power_by_type(b, c, v),
+        615 => crate::handlers::item::まがったスプーン_modify_power_by_type(b, c, v),
+        623 => crate::handlers::item::メタルコート_modify_power_by_type(b, c, v),
+        624 => crate::handlers::item::メトロノーム_boost_power(b, c, v),
+        627 => crate::handlers::item::もうどくプレート_modify_power_by_type(b, c, v),
+        628 => crate::handlers::item::もくたん_modify_power_by_type(b, c, v),
+        629 => crate::handlers::item::ものしりメガネ_boost_special(b, c, v),
+        630 => crate::handlers::item::もののけプレート_modify_power_by_type(b, c, v),
+        636 => crate::handlers::item::もりのプレート_modify_power_by_type(b, c, v),
+        639 => crate::handlers::item::やわらかいすな_modify_power_by_type(b, c, v),
+        641 => crate::handlers::item::ようせいのハネ_modify_power_by_type(b, c, v),
+        649 => crate::handlers::item::りゅうのキバ_modify_power_by_type(b, c, v),
+        650 => crate::handlers::item::りゅうのプレート_modify_power_by_type(b, c, v),
         1525 => crate::handlers::field::はれ_power_modifier(b, c, v),
         1528 => crate::handlers::field::あめ_power_modifier(b, c, v),
         1535 => crate::handlers::field::エレキフィールド_power_modifier(b, c, v),
@@ -861,6 +900,12 @@ pub fn on_calc_damage_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCt
         586 => crate::handlers::item::バコウのみ_modify_super_effective_damage(b, c, v),
         600 => crate::handlers::item::ビアーのみ_modify_super_effective_damage(b, c, v),
         611 => crate::handlers::item::ホズのみ_modify_super_effective_damage(b, c, v),
+        638 => crate::handlers::item::ヤチェのみ_modify_super_effective_damage(b, c, v),
+        642 => crate::handlers::item::ヨプのみ_modify_super_effective_damage(b, c, v),
+        643 => crate::handlers::item::ヨロギのみ_modify_super_effective_damage(b, c, v),
+        652 => crate::handlers::item::リリバのみ_modify_super_effective_damage(b, c, v),
+        653 => crate::handlers::item::リンドのみ_modify_super_effective_damage(b, c, v),
+        659 => crate::handlers::item::ロゼルのみ_modify_super_effective_damage(b, c, v),
         690 => crate::handlers::move_attack::reduce_damage_in_double_battle(b, c, v),
         1561 => crate::handlers::field::リフレクター_reduce_damage(b, c, v),
         1563 => crate::handlers::field::ひかりのかべ_reduce_damage(b, c, v),
@@ -901,7 +946,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0xffffffc000000000, 0xffffffffffffffff, 0xffffffffffffffff, 0x0000007cffffffff, 0x001c000020300000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000ff8000000000, 0x0000000000000000, 0xffe0000000000000, 0x0003ffffffffffff];
+pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0xffffffc000000000, 0xffffffffffffffff, 0xffffffffffffffff, 0xfffffffcffffffff, 0x001c0000203fffff, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000ff8000000000, 0x0000000000000000, 0xffe0000000000000, 0x0003ffffffffffff];
 
 /// `key` の関数が移植済みか。
 #[inline]

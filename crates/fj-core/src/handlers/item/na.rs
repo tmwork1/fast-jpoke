@@ -17,7 +17,11 @@ pub fn ながねぎ_boost_critical_rank(b: &mut Battle, c: &mut AttackCtx, v: i3
 }
 
 /// `ナゾのみ_heal_on_super_effective` (`:1454`, ON_DAMAGE_HIT)。
-pub fn ナゾのみ_heal_on_super_effective(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn ナゾのみ_heal_on_super_effective(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     let mon = c.defender.expect("ナゾのみ: defender が無い");
     if c.mv.has_flag(MoveFlag::FixedDamage) {
         return HR::cont(v);
@@ -40,7 +44,11 @@ pub fn ナナシのみ_cure_freeze(b: &mut Battle, c: &mut EventCtx, v: ()) -> H
 }
 
 /// `ナナシのみ_cure_freeze_on_apply` (`:1476`)。
-pub fn ナナシのみ_cure_freeze_on_apply(b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
+pub fn ナナシのみ_cure_freeze_on_apply(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Ailment,
+) -> HR<Ailment> {
     _cure_ailment_berry_on_apply(b, c, v, &[Ailment::Freeze]);
     HR::cont(v)
 }
@@ -108,12 +116,20 @@ pub fn のどスプレー_boost_spatk_on_sound(b: &mut Battle, c: &mut AttackCtx
 }
 
 /// `のろいのおふだ_modify_power_by_type` (`:1540`)。
-pub fn のろいのおふだ_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn のろいのおふだ_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Ghost, 4915)
 }
 
 /// `ノーマルジュエル_modify_power_by_type` (`:1544`): ノーマル技 ×1.3 して消費。
-pub fn ノーマルジュエル_modify_power_by_type(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn ノーマルジュエル_modify_power_by_type(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     if c.mv.ty == Type::Normal {
         let v = apply_fixed_modifier(v as i64, 5325) as i32;
         _announce_and_consume_item(b, c.attacker, true);
@@ -131,17 +147,27 @@ mod tests {
     fn ring_target_negates_immunity() {
         let mut b = battle1(Species::Pikachu, Species::Gengar);
         let mut c = attack_ctx(&b, 0, Move::Tackle);
-        assert_eq!(super::ねらいのまと_negate_immunity(&mut b, &mut c, 0).value, 4096);
+        assert_eq!(
+            super::ねらいのまと_negate_immunity(&mut b, &mut c, 0).value,
+            4096
+        );
         let mut c = attack_ctx(&b, 0, Move::Earthquake);
         // ゲンガー (ゴースト/どく) にじめん: ×2
-        assert_eq!(super::ねらいのまと_negate_immunity(&mut b, &mut c, 0).value, 8192);
+        assert_eq!(
+            super::ねらいのまと_negate_immunity(&mut b, &mut c, 0).value,
+            8192
+        );
     }
 
     #[test]
     fn grip_claw_fixes_bind() {
         let mut b = battle1(Species::Pikachu, Species::Magikarp);
         let mut c = attack_ctx(&b, 0, Move::Tackle);
-        let r = super::ねばりのかぎづめ_fix_bind_duration(&mut b, &mut c, (Volatile::PartiallyTrapped, 4));
+        let r = super::ねばりのかぎづめ_fix_bind_duration(
+            &mut b,
+            &mut c,
+            (Volatile::PartiallyTrapped, 4),
+        );
         assert_eq!(r.value.1, 7);
     }
 }

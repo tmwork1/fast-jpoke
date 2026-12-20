@@ -16,7 +16,11 @@ pub fn たべのこし_heal(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
 }
 
 /// `たつじんのおび_boost_super_effective` (`:1228`, ON_CALC_DAMAGE_MODIFIER)。
-pub fn たつじんのおび_boost_super_effective(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn たつじんのおび_boost_super_effective(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     if b.is_super_effective(c) {
         return HR::cont(apply_fixed_modifier(v as i64, 4915) as i32);
     }
@@ -54,11 +58,21 @@ pub fn だいこんごうだま_form_change(b: &mut Battle, c: &mut EventCtx, v:
 
 /// `だいこんごうだま_modify_power` (`:1260`)。
 pub fn だいこんごうだま_modify_power(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
-    _dedicated_item_modify_power(b, c, v, &[Species::DialgaOrigin], &[Type::Dragon, Type::Steel])
+    _dedicated_item_modify_power(
+        b,
+        c,
+        v,
+        &[Species::DialgaOrigin],
+        &[Type::Dragon, Type::Steel],
+    )
 }
 
 /// `だいこんごうだま_prevent_item_change` (`:1265`)。
-pub fn だいこんごうだま_prevent_item_change(b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
+pub fn だいこんごうだま_prevent_item_change(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: bool,
+) -> HR<bool> {
     _dedicated_item_prevent_item_change(b, c, v, "ディアルガ")
 }
 
@@ -79,11 +93,21 @@ pub fn だいしらたま_form_change(b: &mut Battle, c: &mut EventCtx, v: ()) -
 
 /// `だいしらたま_modify_power` (`:1283`)。
 pub fn だいしらたま_modify_power(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
-    _dedicated_item_modify_power(b, c, v, &[Species::PalkiaOrigin], &[Type::Dragon, Type::Water])
+    _dedicated_item_modify_power(
+        b,
+        c,
+        v,
+        &[Species::PalkiaOrigin],
+        &[Type::Dragon, Type::Water],
+    )
 }
 
 /// `だいしらたま_prevent_item_change` (`:1288`)。
-pub fn だいしらたま_prevent_item_change(b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
+pub fn だいしらたま_prevent_item_change(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: bool,
+) -> HR<bool> {
     _dedicated_item_prevent_item_change(b, c, v, "パルキア")
 }
 
@@ -97,7 +121,11 @@ pub fn だいしらたま_prevent_transfer_to_base_form(
 }
 
 /// `だいちのプレート_modify_power_by_type` (`:1301`)。
-pub fn だいちのプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn だいちのプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Ground, 4915)
 }
 
@@ -119,7 +147,11 @@ pub fn だいはっきんだま_modify_power(b: &mut Battle, c: &mut AttackCtx, 
 }
 
 /// `だいはっきんだま_prevent_item_change` (`:1315`)。
-pub fn だいはっきんだま_prevent_item_change(b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
+pub fn だいはっきんだま_prevent_item_change(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: bool,
+) -> HR<bool> {
     _dedicated_item_prevent_item_change(b, c, v, "ギラティナ")
 }
 
@@ -146,7 +178,11 @@ pub fn だっしゅつパック_reserve_switch(
 }
 
 /// `だっしゅつボタン_reserve_switch` (`:1342`, ON_HIT)。
-pub fn だっしゅつボタン_reserve_switch(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn だっしゅつボタン_reserve_switch(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     let mon = c.defender.expect("だっしゅつボタン: defender が無い");
     if b.mon(mon).fainted() || c.substitute_damage != 0 || is_sheer_force_blocked(b, c) {
         return HR::cont(v);
@@ -165,7 +201,11 @@ pub fn チイラのみ_boost_attack(b: &mut Battle, c: &mut EventCtx, v: i32) ->
 }
 
 /// `ちからのハチマキ_boost_physical` (`:1374`, ON_CALC_POWER_MODIFIER)。
-pub fn ちからのハチマキ_boost_physical(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn ちからのハチマキ_boost_physical(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     if c.mv.category == MoveCategory::Physical {
         return HR::cont(apply_fixed_modifier(v as i64, 4505) as i32);
     }
@@ -179,7 +219,11 @@ pub fn チーゴのみ_cure_burn(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<
 }
 
 /// `チーゴのみ_cure_burn_on_apply` (`:1385`)。
-pub fn チーゴのみ_cure_burn_on_apply(b: &mut Battle, c: &mut EventCtx, v: Ailment) -> HR<Ailment> {
+pub fn チーゴのみ_cure_burn_on_apply(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Ailment,
+) -> HR<Ailment> {
     _cure_ailment_berry_on_apply(b, c, v, &[Ailment::Burn]);
     HR::cont(v)
 }
@@ -194,14 +238,20 @@ pub fn つめたいいわ_resolve_field_count(
 }
 
 /// `つららのプレート_modify_power_by_type` (`:1394`)。
-pub fn つららのプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn つららのプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Ice, 4915)
 }
 
 /// `でんきだま_boost_atk` (`:1398`): ピカチュウ ×2 (こんらん自傷は対象外)。
 pub fn でんきだま_boost_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
-    if matches!(b.mon(c.attacker).name(), Species::Pikachu | Species::PikachuGmax)
-        && c.mv.id != Move::ConfusionSelfHit
+    if matches!(
+        b.mon(c.attacker).name(),
+        Species::Pikachu | Species::PikachuGmax
+    ) && c.mv.id != Move::ConfusionSelfHit
     {
         return HR::cont(apply_fixed_modifier(v as i64, 8192) as i32);
     }
@@ -209,13 +259,21 @@ pub fn でんきだま_boost_atk(b: &mut Battle, c: &mut AttackCtx, v: i32) -> H
 }
 
 /// `とくせいガード_check_ability_disable` (`:1412`, ON_CHECK_ABILITY_DISABLE)。
-pub fn とくせいガード_check_ability_disable(b: &mut Battle, c: &mut EventCtx, _v: bool) -> HR<bool> {
+pub fn とくせいガード_check_ability_disable(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    _v: bool,
+) -> HR<bool> {
     _announce_item_triggered(b, c.source.expect("とくせいガード: source が無い"));
     HR::stop(true)
 }
 
 /// `とけないこおり_modify_power_by_type` (`:1418`)。
-pub fn とけないこおり_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn とけないこおり_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Ice, 4915)
 }
 

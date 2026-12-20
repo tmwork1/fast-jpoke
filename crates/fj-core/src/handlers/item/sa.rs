@@ -39,7 +39,11 @@ pub fn サンのみ_apply_focus_energy(b: &mut Battle, c: &mut EventCtx, v: i32)
 }
 
 /// `しずくプレート_modify_power_by_type` (`:1064`)。
-pub fn しずくプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn しずくプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Water, 4915)
 }
 
@@ -53,7 +57,11 @@ pub fn しめったいわ_resolve_field_count(
 }
 
 /// `しめつけバンド_boost_bind_damage` (`:1072`, ON_MODIFY_BIND_DAMAGE)。
-pub fn しめつけバンド_boost_bind_damage(_b: &mut Battle, _c: &mut AttackCtx, _v: f64) -> HR<f64> {
+pub fn しめつけバンド_boost_bind_damage(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    _v: f64,
+) -> HR<f64> {
     HR::cont(1.0 / 6.0)
 }
 
@@ -102,7 +110,11 @@ pub fn しろいハーブ_cancel_stat_drop(
 }
 
 /// `しろいハーブ_reset_if_already_lowered` (`:1105`, ON_ITEM_GAINED / ON_SWITCH_IN)。
-pub fn しろいハーブ_reset_if_already_lowered(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+pub fn しろいハーブ_reset_if_already_lowered(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
     let mon = c.source.expect("しろいハーブ: source が無い");
     if _reset_negative_ranks(b, mon, "しろいハーブ") {
         _announce_and_consume_item(b, mon, true);
@@ -112,7 +124,9 @@ pub fn しろいハーブ_reset_if_already_lowered(b: &mut Battle, c: &mut Event
 
 /// `しんかのきせき_boost_defenses` (`:1118`, ON_CALC_DEF_MODIFIER): 未進化 (メルタン除く) ×1.5。
 pub fn しんかのきせき_boost_defenses(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
-    let sp = b.mon(c.defender.expect("しんかのきせき: defender が無い")).name();
+    let sp = b
+        .mon(c.defender.expect("しんかのきせき: defender が無い"))
+        .name();
     if has_evolution(sp) && sp != Species::Meltan {
         return HR::cont(apply_fixed_modifier(v as i64, 6144) as i32);
     }
@@ -120,7 +134,11 @@ pub fn しんかのきせき_boost_defenses(b: &mut Battle, c: &mut AttackCtx, v
 }
 
 /// `しんぴのしずく_modify_power_by_type` (`:1131`)。
-pub fn しんぴのしずく_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn しんぴのしずく_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Water, 4915)
 }
 
@@ -141,7 +159,12 @@ pub fn じゃくてんほけん_boost_on_super_effective(
     }
     if b.is_super_effective(c)
         && !b
-            .modify_stats(mon, &[(Stat::Atk, 2), (Stat::Spa, 2)], None, StatReason::None)
+            .modify_stats(
+                mon,
+                &[(Stat::Atk, 2), (Stat::Spa, 2)],
+                None,
+                StatReason::None,
+            )
             .is_empty()
     {
         _announce_and_consume_item(b, mon, true);
@@ -150,7 +173,11 @@ pub fn じゃくてんほけん_boost_on_super_effective(
 }
 
 /// `ジャポのみ_retaliate_physical` (`:1155`)。
-pub fn ジャポのみ_retaliate_physical(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn ジャポのみ_retaliate_physical(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     _retaliate_on_category(b, c, v, MoveCategory::Physical)
 }
 
@@ -178,10 +205,11 @@ pub fn スターのみ_random_boost(b: &mut Battle, c: &mut EventCtx, v: i32) ->
         }
     }
     let m = b.mon(mon);
-    let cands: arrayvec::ArrayVec<Stat, 5> = [Stat::Atk, Stat::Def, Stat::Spa, Stat::Spd, Stat::Spe]
-        .into_iter()
-        .filter(|s| m.boosts[s.idx()] < 6)
-        .collect();
+    let cands: arrayvec::ArrayVec<Stat, 5> =
+        [Stat::Atk, Stat::Def, Stat::Spa, Stat::Spd, Stat::Spe]
+            .into_iter()
+            .filter(|s| m.boosts[s.idx()] < 6)
+            .collect();
     if !cands.is_empty() {
         let stat = cands[b.rng().choice_index(cands.len())];
         if !b
@@ -204,7 +232,11 @@ pub fn するどいくちばし_modify_power_by_type(
 }
 
 /// `するどいツメ_boost_critical_rank` (`:1195`)。
-pub fn するどいツメ_boost_critical_rank(_b: &mut Battle, _c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn するどいツメ_boost_critical_rank(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     HR::cont(v + 1)
 }
 
@@ -283,9 +315,15 @@ mod tests {
     fn eviolite_only_unevolved() {
         let mut b = battle1(Species::Pikachu, Species::Pichu);
         let mut c = attack_ctx(&b, 0, Move::Tackle);
-        assert_eq!(super::しんかのきせき_boost_defenses(&mut b, &mut c, 4096).value, 6144);
+        assert_eq!(
+            super::しんかのきせき_boost_defenses(&mut b, &mut c, 4096).value,
+            6144
+        );
         let mut b = battle1(Species::Pichu, Species::Raichu);
         let mut c = attack_ctx(&b, 0, Move::Tackle);
-        assert_eq!(super::しんかのきせき_boost_defenses(&mut b, &mut c, 4096).value, 4096);
+        assert_eq!(
+            super::しんかのきせき_boost_defenses(&mut b, &mut c, 4096).value,
+            4096
+        );
     }
 }

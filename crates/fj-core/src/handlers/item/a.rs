@@ -7,12 +7,20 @@ use fj_data::Nature;
 use super::common::*;
 
 /// `あおぞらプレート_modify_power_by_type` (`handlers/item.py:437`)。
-pub fn あおぞらプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn あおぞらプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Flying, 4915)
 }
 
 /// `あかいいと_infatuate_foe` (`:441`, ON_VOLATILE_START): 持ち主がメロメロになったら相手にも付与。
-pub fn あかいいと_infatuate_foe(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn あかいいと_infatuate_foe(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     if v != Volatile::Attract {
         return HR::cont(v);
     }
@@ -45,14 +53,25 @@ pub fn あついいわ_resolve_field_count(
 }
 
 /// `あつぞこブーツ_check_hazard_immune` (`:459`)。
-pub fn あつぞこブーツ_check_hazard_immune(_b: &mut Battle, _c: &mut EventCtx, _v: bool) -> HR<bool> {
+pub fn あつぞこブーツ_check_hazard_immune(
+    _b: &mut Battle,
+    _c: &mut EventCtx,
+    _v: bool,
+) -> HR<bool> {
     HR::stop(true)
 }
 
 /// `イアのみ_heal_on_quarter_hp` (`:464`)。
 pub fn イアのみ_heal_on_quarter_hp(b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     use Nature::*;
-    _heal_berry(b, c, v, 4, BerryHeal::Ratio(1.0 / 3.0), &[Lonely, Mild, Gentle, Hasty])
+    _heal_berry(
+        b,
+        c,
+        v,
+        4,
+        BerryHeal::Ratio(1.0 / 3.0),
+        &[Lonely, Mild, Gentle, Hasty],
+    )
 }
 
 /// `いかさまダイス_modify_hit_check_each_time` (`:475`)。
@@ -65,14 +84,17 @@ pub fn いかさまダイス_modify_hit_check_each_time(
 }
 
 /// `いかさまダイス_modify_hit_count` (`:480`): 2-5 回技を [R] 4 or 5 回に。
-pub fn いかさまダイス_modify_hit_count(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
-    let (mn, mx) = c
-        .mv
-        .id
-        .data()
-        .multi_hit
-        .map(|m| (m.min, m.max))
-        .unwrap_or((1, 1));
+pub fn いかさまダイス_modify_hit_count(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
+    let (mn, mx) =
+        c.mv.id
+            .data()
+            .multi_hit
+            .map(|m| (m.min, m.max))
+            .unwrap_or((1, 1));
     if (mn, mx) == (2, 5) {
         return HR::cont(if b.rng().random() < 0.5 { 4 } else { 5 });
     }
@@ -80,7 +102,11 @@ pub fn いかさまダイス_modify_hit_count(b: &mut Battle, c: &mut AttackCtx,
 }
 
 /// `いかずちプレート_modify_power_by_type` (`:488`)。
-pub fn いかずちプレート_modify_power_by_type(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn いかずちプレート_modify_power_by_type(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     _modify_power_by_type(c, v, Type::Electric, 4915)
 }
 
@@ -155,7 +181,14 @@ pub fn イバンのみ_set_priority_flag(b: &mut Battle, c: &mut EventCtx, v: i3
 /// `ウイのみ_heal_on_quarter_hp` (`:569`)。
 pub fn ウイのみ_heal_on_quarter_hp(b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     use Nature::*;
-    _heal_berry(b, c, v, 4, BerryHeal::Ratio(1.0 / 3.0), &[Adamant, Impish, Jolly, Careful])
+    _heal_berry(
+        b,
+        c,
+        v,
+        4,
+        BerryHeal::Ratio(1.0 / 3.0),
+        &[Adamant, Impish, Jolly, Careful],
+    )
 }
 
 /// `ウタンのみ_modify_super_effective_damage` (`:580`)。
@@ -169,7 +202,13 @@ pub fn ウタンのみ_modify_super_effective_damage(
 
 /// `エレキシード_boost_defense` (`:584`)。
 pub fn エレキシード_boost_defense(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
-    _terrain_seed_boost(b, c, Terrain::ElectricTerrain, Stat::Def, Item::ElectricSeed);
+    _terrain_seed_boost(
+        b,
+        c,
+        Terrain::ElectricTerrain,
+        Stat::Def,
+        Item::ElectricSeed,
+    );
     HR::cont(v)
 }
 
@@ -198,7 +237,11 @@ pub fn オレンのみ_heal_on_half_hp(b: &mut Battle, c: &mut EventCtx, v: i32)
 }
 
 /// `おんみつマント_negate_secondary` (`:635`, ON_MODIFY_SECONDARY_CHANCE)。
-pub fn おんみつマント_negate_secondary(_b: &mut Battle, c: &mut AttackCtx, v: f64) -> HR<f64> {
+pub fn おんみつマント_negate_secondary(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: f64,
+) -> HR<f64> {
     if c.secondary_effect_target != AtkRole::Defender {
         return HR::cont(v);
     }
@@ -217,7 +260,11 @@ pub fn オーガポンのめん_boost_atk(_b: &mut Battle, c: &mut AttackCtx, v:
 }
 
 /// `オーガポンのめん_prevent_item_change` (`:664`)。
-pub fn オーガポンのめん_prevent_item_change(b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
+pub fn オーガポンのめん_prevent_item_change(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: bool,
+) -> HR<bool> {
     _dedicated_item_prevent_item_change(b, c, v, "オーガポン")
 }
 
@@ -252,7 +299,10 @@ mod tests {
             mon(Species::Magikarp, Move::Tackle),
         );
         let mut c = attack_ctx(&b, 0, Move::Tackle);
-        assert_eq!(super::いのちのたま_boost_atk(&mut b, &mut c, 4096).value, 5324);
+        assert_eq!(
+            super::いのちのたま_boost_atk(&mut b, &mut c, 4096).value,
+            5324
+        );
         let max = b.mon(c.attacker).max_hp() as i32;
         super::いのちのたま_recoil(&mut b, &mut c, PyVal::Int(10));
         assert_eq!(b.mon(c.attacker).hp as i32, max - max / 10);
