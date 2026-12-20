@@ -82,8 +82,14 @@ pub struct DamageMon {
     pub protect_modifier: Option<i32>,
 }
 
-/// 外部方策 (Python コールバック・fj-search の BotPolicy 等)。`&Battle` は観測前の本物の盤面。
-pub type ExternalPolicy = Arc<dyn Fn(&Battle, u8) -> Command + Send + Sync>;
+/// 外部方策 (Python コールバック・fj-search の BotPolicy 等)。引数は観測前の本物の盤面と席。
+///
+/// `&mut` なのは (a) `build_observation` / `with_observation` で観測を作る (b) 観測と共有される
+/// `decision_rng` を進める (jpoke `fallback` は観測の decision_random = 本体と同一オブジェクトを消費,
+/// PHASE4_5 §1.3/§1.5) ため。呼び出し中、`state(seat).last_available` は方策が見る合法手
+/// (`policy_commands`) に差し替えられている。盤面の対戦状態は変更しないこと (decision_rng と
+/// `reseed_count` 以外。jpoke でも方策は観測しか触れない)。
+pub type ExternalPolicy = Arc<dyn Fn(&mut Battle, u8) -> Command + Send + Sync>;
 
 /// 割り込み交代・瀕死交代の交代先を決める方策 (DESIGN §3.0)。
 ///
@@ -144,6 +150,9 @@ pub struct Battle {
     pub opt: BattleOption,
     pub test: TestOption,
     pub policies: [SwitchPolicy; 2],
+    /// `obs_stub[seat]` = 席 seat の観測で相手席に置く代役方策 (jpoke `Player.make_opponent_stub()`,
+    /// `core/observation_builder.py:47-55`)。既定 `FirstLegal` (= 素の `Player()`)。
+    pub obs_stub: [SwitchPolicy; 2],
     // --- Battle 直下の対戦状態 (core/battle.py:232-245)
     pub late_field_activation: bool,
     /// `last_used_move_name` (`""` = None)。
@@ -208,6 +217,7 @@ impl Battle {
             opt,
             test: TestOption::default(),
             policies: [SwitchPolicy::default(), SwitchPolicy::default()],
+            obs_stub: [SwitchPolicy::default(), SwitchPolicy::default()],
             late_field_activation: false,
             last_used_move: None,
             round_used_turn: None,
@@ -243,18 +253,113 @@ impl Battle {
     /// `parent.reseed_count += 1` してから `child.seed = reseed(parent.seed, parent.reseed_count)`。ログ空。
     pub fn branch(&mut self) -> Battle {
         // = `copy(reseed=True, copy_logs=False)` (`players/tree_search_player.py:319-342`)。
-        // ログ (全文ログを除く盤面) を複製してから空ログに差し替える。
-        let log = std::mem::take(&mut self.log);
-        let mut new = self.clone();
-        new.log = LogSink {
-            seq: 0,
-            last_code: None,
-            entries: log.entries.as_ref().map(|_| Vec::new()),
-        };
-        self.log = log;
-        self.reseed_into(&mut new);
+        // ログ (全文ログを除く盤面) を複製し、空ログ (有効/無効は維持) にする。branch_nth(0) と同一。
+        let new = self.branch_nth(0);
+        self.reseed_count += 1;
+        new
+    }
+
+    /// 並列探索用: 親の `reseed_count` を `k` 回進めた時点で `branch()` した結果 (親は変えない)。
+    ///
+    /// `b.branch_nth(k)` == (`b.advance_reseed(k)` 後の) `b.branch()` (PHASE4_5 §2.4-3, §2.5)。
+    /// 走査順 (i,j) → `k = i*|opp| + j` に写せば並列でも逐次と同じ子 seed になる。
+    pub fn branch_nth(&self, k: u32) -> Battle {
+        let mut new = self.clone_without_log();
+        new.log.entries = self.log.entries.as_ref().map(|_| Vec::new());
+        let c = self.reseed_count + k;
+        new.reseed_count = c;
+        new.seed = reseed(self.seed, c + 1);
+        new.rng = LazyRandom::Seeded(new.seed);
+        new.decision_rng = LazyRandom::Seeded(decision_seed(new.seed));
         new.late_field_activation = false;
         new
+    }
+
+    /// `reseed_count += n` (並列分岐の後始末: `branch_nth(0..n)` を使ったら `advance_reseed(n)`)。
+    #[inline]
+    pub fn advance_reseed(&mut self, n: u32) {
+        self.reseed_count += n;
+    }
+
+    /// ログ以外を複製 (ログは空)。全文ログの Vec を複製しないため。
+    fn clone_without_log(&self) -> Battle {
+        // LogSink 以外の全フィールドを clone する。entries の複製を避けるため一時的に分解する。
+        let Battle {
+            seed,
+            reseed_count,
+            rng,
+            decision_rng,
+            turn,
+            phase,
+            winner,
+            n_selected,
+            states,
+            weather,
+            terrain,
+            global,
+            sides,
+            reg,
+            opt,
+            test,
+            policies,
+            obs_stub,
+            late_field_activation,
+            last_used_move,
+            round_used_turn,
+            echoed_voice_power,
+            echoed_voice_last_turn,
+            fusion_bolt_used_turn,
+            fusion_flare_used_turn,
+            tc,
+            mx,
+            dmg,
+            switching_out,
+            computing_speed,
+            suppress_berry_consumed,
+            observer,
+            from_observation,
+            use_command_snapshot,
+            log: _,
+            unsupported,
+        } = self;
+        Battle {
+            seed: *seed,
+            reseed_count: *reseed_count,
+            rng: rng.clone(),
+            decision_rng: decision_rng.clone(),
+            turn: *turn,
+            phase: *phase,
+            winner: *winner,
+            n_selected: *n_selected,
+            states: states.clone(),
+            weather: weather.clone(),
+            terrain: terrain.clone(),
+            global: global.clone(),
+            sides: sides.clone(),
+            reg: reg.clone(),
+            opt: opt.clone(),
+            test: test.clone(),
+            policies: policies.clone(),
+            obs_stub: obs_stub.clone(),
+            late_field_activation: *late_field_activation,
+            last_used_move: *last_used_move,
+            round_used_turn: *round_used_turn,
+            echoed_voice_power: *echoed_voice_power,
+            echoed_voice_last_turn: *echoed_voice_last_turn,
+            fusion_bolt_used_turn: *fusion_bolt_used_turn,
+            fusion_flare_used_turn: *fusion_flare_used_turn,
+            tc: tc.clone(),
+            mx: mx.clone(),
+            dmg: dmg.clone(),
+            switching_out: *switching_out,
+            computing_speed: *computing_speed,
+            suppress_berry_consumed: *suppress_berry_consumed,
+            observer: *observer,
+            from_observation: *from_observation,
+            use_command_snapshot: *use_command_snapshot,
+            log: LogSink::default(),
+            unsupported: *unsupported,
+        }
     }
 
     /// `_init_clone_runtime` の reseed=True 部 (`core/battle.py:529-535`)。

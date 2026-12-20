@@ -229,7 +229,7 @@ fn run(scenario: &J) -> PyResult<J> {
     );
     let policy = |seat: u8| {
         let sc = Arc::clone(&script);
-        SwitchPolicy::External(Arc::new(move |b: &Battle, s: u8| {
+        SwitchPolicy::External(Arc::new(move |b: &mut Battle, s: u8| {
             debug_assert_eq!(s, seat);
             sc.lock().unwrap().next(b, s)
         }))

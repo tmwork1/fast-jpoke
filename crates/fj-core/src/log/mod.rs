@@ -153,9 +153,10 @@ impl Battle {
     pub fn set_logging(&mut self, on: bool) {
         self.log.set_enabled(on);
     }
-    /// `get_event_logs(turn)` 相当 (`core/battle.py:1890`)。turn=None は全件。
+    /// `get_event_logs(turn)` 相当 (`core/battle.py:1890-1903`)。turn=None は**現在のターン** (jpoke と同じ)。
+    /// jpoke は席ごとの dict だが、ここは記録順の平坦なリスト (席は `EventLog::idx`)。全件は `log.entries()`。
     pub fn event_logs(&self, turn: Option<i32>) -> Vec<&EventLog> {
-        self.log.filter(turn)
+        self.log.filter(Some(turn.unwrap_or(self.turn)))
     }
 }
 

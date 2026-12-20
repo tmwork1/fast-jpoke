@@ -7,3 +7,5 @@ description = "fast-jpoke: 探索 (minimax / sim_eval)"
 
 [dependencies]
 fj-core.workspace = true
+arrayvec.workspace = true
+rayon.workspace = true

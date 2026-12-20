@@ -480,9 +480,11 @@ bot 側に薄いバックエンド切替モジュールを置く。
 ## 5. 作業分割・DoD・ベンチ
 
 ### 5.1 ストリーム (並列可。所有ファイル以外は編集禁止)
+契約コミット後の確定版 (所有ファイル・関数・本表からの変更点) は [CONTRACT4.md](CONTRACT4.md)。
+
 | ストリーム | 所有ファイル | 内容 | 依存 |
 |---|---|---|---|
-| 指揮者 | fj-core 契約 (`state/battle.rs` の ExternalPolicy/try_step/branch_nth, `engine/mod.rs`)、workspace `Cargo.toml` | §2.4 依頼 1〜3,5 の契約 + rayon 追加 | — (最初) |
+| 指揮者 (完了) | fj-core 契約 (`state/battle.rs` の ExternalPolicy/branch_nth/obs_stub, `engine/turn.rs` try_step, `engine/observe.rs` replace_*_raw/with_observation, `engine/mod.rs` InvalidCommand)、workspace `Cargo.toml`、fj-search/fj-py スケルトン | §2.4 依頼 1〜3,5 の契約 + rayon 追加 + 観測の decision_rng 共有・代役差し替え | — (最初) |
 | S4-OBS | `fj-core/src/engine/observe.rs` (+ 単体テスト)、`tests/diff/test_observe.py` | §1.5 観測。jpoke `build_observation` と状態ダンプ一致 (ありじごく等の Phase 3 保留件もここで解消) | 指揮者 |
 | S4-SRCH | `fj-search/src/{config,eval,search,fork}.rs`, `tests/search/test_core_parity.py` | §1.1/§1.2.2/§1.2.3/§2.5 | 指揮者 (観測は S4-OBS 完了までは start 直後盤面でテスト) |
 | S4-POL | `fj-search/src/{policy,sim_eval}.rs`, `tests/search/{ref_bot.py,test_bot_parity.py}` | §1.3/§1.4/§2.6 | S4-SRCH の evaluate_commands |

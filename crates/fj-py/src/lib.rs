@@ -1,11 +1,17 @@
 //! fast-jpoke の PyO3 バインディング (`fast_jpoke._native`)。
 
+// PyO3 のコンストラクタは Python のキーワード引数をそのまま並べる。
+#![allow(clippy::too_many_arguments)]
+
 use pyo3::prelude::*;
 
+mod battle;
+mod convert;
+mod data;
 mod diff;
-
-// Phase 4/5 で使用する。
-use fj_search as _;
+mod errors;
+mod search;
+mod sim;
 
 /// ネイティブ拡張のバージョン。
 #[pyfunction]
@@ -18,5 +24,6 @@ fn version() -> &'static str {
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(diff::run_diff_scenario, m)?)?;
+    // Phase 5 (S5-PY): errors / data / battle / search / sim の register を呼ぶ (現状 todo!)。
     Ok(())
 }

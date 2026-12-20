@@ -20,7 +20,7 @@ pub mod pyhash;
 pub mod rng;
 pub mod state;
 
-pub use engine::{AilmentOpts, DamageRolls, HpDelta};
+pub use engine::{AilmentOpts, DamageRolls, HpDelta, InvalidCommand};
 pub use event::{ev, AttackCtx, EventCtx, EventId, EventSig, HandlerKey, PyVal, StatDelta, HR};
 pub use fj_data;
 pub use log::{LogCode, LogSrc, Payload, ReasonStr};

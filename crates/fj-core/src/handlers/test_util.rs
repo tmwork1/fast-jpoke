@@ -61,5 +61,5 @@ pub fn attack_ctx(b: &Battle, seat: u8, mv: Move) -> AttackCtx {
 
 /// 現在までのログの LogCode 列。
 pub fn log_codes(b: &Battle) -> Vec<LogCode> {
-    b.event_logs(None).iter().map(|l| l.code).collect()
+    b.log.entries().iter().map(|l| l.code).collect()
 }

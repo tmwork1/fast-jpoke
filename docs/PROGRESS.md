@@ -576,7 +576,7 @@ bash scripts/check.sh
 ### 差分結果 (`panic-unported` ビルド、xfail 0)
 - 固定シナリオ・p2d 全一致。
 - 統合前ビルド: 基本 5,000 + 拡張 5,000 一致、champions 10,000 で不一致 1 (上記へんしん) → 修正後 champions 0〜9,999 一致。
-- 最終ビルド (共通化後): 基本 5,000 + 拡張 5,000 + champions 5,000 = 15,000 件全一致、`scripts/check.sh` 緑。
+- 最終ビルド (共通化後): 基本 5,000 + 拡張 5,000 + champions 5,000 = 15,000 件全一致、`scripts/check.sh` 緑。bench_playout: 1.44 µs/step、clone 605 ns / branch 752 ns (Battle 11,168 B)。
 
 ### 性能 (release, `bench_playout`, SharedRandom, ログ無効)
 - ハンドラなし 3v3: 1.41 µs/step (26 µs/対戦)。clone 645 ns / branch 885 ns、`size_of::<Battle>()` = 11,088 B。
@@ -608,3 +608,15 @@ bash scripts/check.sh
 - P6 (lethal, 93 関数) は Phase 6。
 - 観測の decision_rng 共有・代役方策 (Phase 4)。
 - `event_logs(None)` は全件 (jpoke は現ターン)。
+
+## Phase 4 契約 (完了)
+
+### 実施内容
+- fj-core: `ExternalPolicy` を `&mut Battle` に、`try_step` (+ `InvalidCommand`)、`branch_nth`/`advance_reseed` (`branch` は `branch_nth(0)` 経由で
+  同一性を保証)、`replace_item_raw`/`replace_ability_raw` (観測マスクもこれを使用)、`with_observation` (観測で消費した decision_rng を本体へ
+  書き戻す = jpoke の共有の再現)、`obs_stub` (観測の相手代役方策、既定 FirstLegal)、観測由来盤面の `build_observation` は素の copy、
+  `event_logs(None)` = 現在のターン。単体テスト `contract_tests::phase4`。
+- workspace に rayon 1.12 / arrayvec。fj-search (config/eval/search/fork/policy/sim_eval) と fj-py (convert/errors/data/battle/search/sim) の
+  型・署名スケルトン (本体 `todo!`)。担当表は docs/CONTRACT4.md。
+- 差分: `FJ_FUZZ_N=300 -k "fuzz or fixed"` 1315 件一致、`scripts/check.sh` 緑。bench_playout: 1.44 µs/step、clone 605 ns / branch 752 ns (Battle 11,168 B)。
+

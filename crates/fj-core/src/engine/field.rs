@@ -515,6 +515,7 @@ pub(crate) mod tests {
             },
             test: TestOption::default(),
             policies: Default::default(),
+            obs_stub: Default::default(),
             late_field_activation: false,
             last_used_move: None,
             round_used_turn: None,

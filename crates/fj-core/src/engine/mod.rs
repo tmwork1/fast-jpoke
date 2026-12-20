@@ -21,7 +21,7 @@ pub mod volatile;
 
 use arrayvec::ArrayVec;
 
-use crate::state::MonRef;
+use crate::state::{Command, MonRef};
 
 /// `modify_hp(target, v=, r=)` の量指定 (`core/battle.py:1400-1438`)。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,3 +56,25 @@ impl Default for AilmentOpts {
 
 /// `calc_damages` の戻り値 (base_power 無しは長さ 1 の `[0]`)。
 pub type DamageRolls = ArrayVec<i64, 16>;
+
+/// jpoke `InvalidCommandError` (`exceptions.py:15`) 相当: `Battle::try_step` の検証失敗。
+/// `seat` は最初に検証で落ちた席 (jpoke と同じく席 0 → 1 の順に検証)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InvalidCommand {
+    pub seat: u8,
+    pub cmd: Command,
+}
+
+impl std::fmt::Display for InvalidCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // jpoke: f"Invalid command type for {player.username}: {command}."
+        write!(
+            f,
+            "Invalid command type for P{}: {}.",
+            self.seat,
+            self.cmd.name()
+        )
+    }
+}
+
+impl std::error::Error for InvalidCommand {}

@@ -1,5 +1,6 @@
 //! ターン進行 (DESIGN §3.1-3.2, `core/turn_controller.py`, `core/battle.py:1195-1340`)。所有: P2-D。
 
+use super::InvalidCommand;
 use crate::event::{ev, EffectRef, EventCtx};
 use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
 use crate::state::{Battle, Command, Interrupt, Phase, Subject};
@@ -27,15 +28,27 @@ impl Battle {
     }
     /// `Battle.step(commands)` (`core/battle.py:1260-1300`) → `TurnController.step` (`:162-204`)。
     /// 割り込み交代の交代先は `self.policies` (engine/command.rs `resolve_switch_command`)。
+    /// 検証失敗は panic (`try_step` の panic 版)。
     pub fn step(&mut self, cmds: [Command; 2]) {
-        for (seat, &c) in cmds.iter().enumerate() {
-            assert!(
-                self.validate_command(seat as u8, c),
-                "Invalid command type for P{seat}: {c:?}."
-            );
+        if let Err(e) = self.try_step(cmds) {
+            panic!("{e}");
+        }
+    }
+    /// `Battle.step(commands)` の fallible 版: 検証 (席 0 → 1) に落ちたら盤面を変えずに
+    /// `Err(InvalidCommand)` (jpoke `InvalidCommandError`, `core/battle.py:1275-1279`)。
+    /// 探索 sim (Nested の入れ子交代) と PyO3 `Battle.step` が使う。開始前の呼び出しは panic のまま。
+    pub fn try_step(&mut self, cmds: [Command; 2]) -> Result<(), InvalidCommand> {
+        for (seat, &cmd) in cmds.iter().enumerate() {
+            if !self.validate_command(seat as u8, cmd) {
+                return Err(InvalidCommand {
+                    seat: seat as u8,
+                    cmd,
+                });
+            }
         }
         self.use_command_snapshot = false;
         self.step_inner(cmds);
+        Ok(())
     }
     /// `Battle.step()` (commands=None): 行動コマンドを `self.policies` で解決して 1 ターン進める
     /// (`core/battle.py:1272-1274` → `resolve_command("action")`)。
@@ -487,6 +500,7 @@ pub(crate) mod test_util {
             },
             test: Default::default(),
             policies: Default::default(),
+            obs_stub: Default::default(),
             late_field_activation: false,
             last_used_move: None,
             round_used_turn: None,

@@ -12,6 +12,8 @@ fj-data = { path = "crates/fj-data" }
 fj-core = { path = "crates/fj-core" }
 fj-search = { path = "crates/fj-search" }
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
+arrayvec = "0.7.9"
+rayon = "1"
 
 [profile.release]
 lto = "fat"

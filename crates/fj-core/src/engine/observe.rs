@@ -10,7 +10,6 @@ use fj_data::{Ability, Event, EventKind, HandlerDecl, Nature, Side};
 use crate::event::EffectRef;
 use crate::state::{
     AbilityState, Battle, CmdList, CommandType, HpPolicy, ItemState, MonRef, Phase, Subject,
-    SwitchPolicy,
 };
 
 /// 観測で消えると自席の合法手計算 (`available_action_commands_at`) に影響しうるハンドラか:
@@ -25,30 +24,48 @@ fn affects_foe_legality(decls: &[HandlerDecl]) -> bool {
 }
 
 impl Battle {
-    /// `build_observation(observer)` (`core/battle.py:659`, `core/observation_builder.py:15-78`)。
+    /// `build_observation(observer)` (`core/battle.py:659-688`, `core/observation_builder.py:15-78`)。
     /// clone → 相手席を mask (`_mask` `:95-125`) → `use_command_snapshot=true`、`from_observation=true`。
+    /// 既に観測由来 (`from_observation`, 探索 sim) の盤面なら素の `copy(false)` (jpoke `:686-687`。
+    /// rng・decision_rng とも複製、mask なし)。
     ///
-    /// jpoke との差: `decision_random` は本体と共有できないため複製 (方策が観測の decision_rng を
-    /// 消費しても本体は進まない)。相手席の代役 Player は `SwitchPolicy::FirstLegal` (jpoke 既定の
-    /// `Player()` = 合法手の先頭)。`copy_logs=false` 相当 (全文ログの有効状態は維持して空)。
+    /// - **decision_rng の共有**: jpoke は観測の `decision_random` を本体と同一オブジェクトにする。fj の観測は
+    ///   複製を持つので、方策が観測上で decision_rng を消費し本体にも反映させたいときは `with_observation`
+    ///   を使う (終了時に本体へ書き戻す)。`build_observation` 単体は複製のまま (本体は進まない)。
+    /// - **相手席の代役**: `self.obs_stub[seat]` (jpoke `observer.make_opponent_stub()`, 既定 `FirstLegal`
+    ///   = `Player()`)。差し替えは `obs_stub` に代入する。
+    /// - `copy_logs=false` 相当 (全文ログの有効状態は維持して空)。
     pub fn build_observation(&mut self, seat: u8) -> Battle {
-        assert!(
-            !self.from_observation,
-            "観測から観測は作れない (from_observation の盤面では build しない)"
-        );
         let mut new = self.copy(false);
         new.log.seq = 0;
         new.log.last_code = None;
         if let Some(e) = new.log.entries.as_mut() {
             e.clear();
         }
+        if self.from_observation {
+            return new;
+        }
         new.observer = Some(seat);
         new.use_command_snapshot = true;
         let opp = 1 - seat;
         new.mask_seat(opp);
-        new.policies[opp as usize] = SwitchPolicy::FirstLegal;
+        new.policies[opp as usize] = self.obs_stub[seat as usize].clone();
         new.from_observation = true;
         new
+    }
+
+    /// 観測を作って `f` に渡し、観測で消費した `decision_rng` を本体へ書き戻す (jpoke の decision_random
+    /// 共有の再現, PHASE4_5 §1.5)。本体が既に観測由来なら共有しない (jpoke も素の copy = 複製)。
+    ///
+    /// 観測から `branch` した子は reseed されるので本体には影響しない (jpoke と同じ)。
+    pub fn with_observation<R>(&mut self, seat: u8, f: impl FnOnce(&mut Battle) -> R) -> R {
+        let shared = !self.from_observation;
+        let mut obs = self.build_observation(seat);
+        let r = f(&mut obs);
+        if shared {
+            self.decision_rng = obs.decision_rng;
+        }
+        r
     }
 
     /// `_mask(battle, seat)` (`core/observation_builder.py:95-125`)。
@@ -104,15 +121,9 @@ impl Battle {
             m.base_ability = Ability::None;
         }
         if !m.ability.revealed {
-            if is_active {
-                self.unregister_ability_handlers(mon);
-            }
             let mut a = AbilityState::new(Ability::None);
             a.revealed = false;
-            self.mon_mut(mon).ability = a;
-            if is_active {
-                self.register_ability_handlers(mon);
-            }
+            self.replace_ability_raw(mon, a, is_active);
         }
     }
 
@@ -121,20 +132,37 @@ impl Battle {
         if self.mon(mon).item.revealed {
             return;
         }
+        let mut it = ItemState::new(fj_data::Item::None);
+        it.revealed = false;
+        self.replace_item_raw(mon, it, is_active);
+    }
+
+    /// `mon.item = Item(x)` の生代入 + ハンドラ付替え (jpoke: `is_active` なら旧 item の
+    /// `unregister_handlers` → 代入 → 新 item の `register_handlers` (enabled のときだけ))。ログ・イベントなし。
+    /// 観測マスク (`_mask_item` `core/observation_builder.py:203-221`) と bot `fill_from_belief`
+    /// (`party/sim_eval.py:411-417`) が共用。`is_active` は呼び出し側が判定する (fill_from_belief は
+    /// `get_active` 例外時に None 扱いのため)。
+    pub fn replace_item_raw(&mut self, mon: MonRef, item: ItemState, is_active: bool) {
         if is_active {
             let id = self.mon(mon).item.id;
             self.unregister_effect(EffectRef::Item(id), Subject::Mon(mon));
         }
-        let mut it = ItemState::new(fj_data::Item::None);
-        it.revealed = false;
-        self.mon_mut(mon).item = it;
+        let (id, enabled) = (item.id, item.enabled());
+        self.mon_mut(mon).item = item;
         if is_active {
-            // 空の持ち物はハンドラを持たない (`register_handlers` は実質何もしない)。
-            self.register_effect(
-                EffectRef::Item(fj_data::Item::None),
-                true,
-                Subject::Mon(mon),
-            );
+            self.register_effect(EffectRef::Item(id), enabled, Subject::Mon(mon));
+        }
+    }
+
+    /// `mon.ability = Ability(x)` の生代入 + ハンドラ付替え (`replace_item_raw` の特性版。
+    /// `_mask_ability` `:161-200` / `fill_from_belief` `party/sim_eval.py:418-425`)。`base_ability` は触らない。
+    pub fn replace_ability_raw(&mut self, mon: MonRef, ability: AbilityState, is_active: bool) {
+        if is_active {
+            self.unregister_ability_handlers(mon);
+        }
+        self.mon_mut(mon).ability = ability;
+        if is_active {
+            self.register_ability_handlers(mon);
         }
     }
 
