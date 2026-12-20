@@ -11,7 +11,7 @@ use super::pokemon::Pokemon;
 pub type CmdList = ArrayVec<Command, 24>;
 
 /// `baton_pass_data` (`core/switch_manager.py:70-139`)。volatile は挿入順保持。
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)] // Clone は state/pod.rs (ビット複製)
 pub struct BatonData {
     /// `None` = 空 dict (しっぽきり: ランクは引き継がない `handlers/move_status.py:1084`)。
     pub boosts: Option<[i8; 8]>,
@@ -19,7 +19,7 @@ pub struct BatonData {
 }
 
 /// `core/player_state.py:17-31`。
-#[derive(Clone, Debug)]
+#[derive(Debug)] // Clone は state/pod.rs (ビット複製)
 pub struct PlayerState {
     /// 対戦中に並び替えない (MonRef の team 添字が不変であることに依存)。
     pub team: ArrayVec<Pokemon, 6>,

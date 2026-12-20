@@ -8,7 +8,7 @@ use super::effects::MoveSlot;
 use super::enums::{BoostSource, Gender, Stat};
 
 /// `memory["turn"]` (`reset_turn_state` `model/pokemon.py:216` でクリア)。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct TurnMem {
     pub stat_lowered: bool,
     pub stat_raised: bool,
@@ -21,7 +21,7 @@ pub struct TurnMem {
 }
 
 /// `memory["switch"]` (登場時・退場時 `:175-215` でクリア)。
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)] // Clone は state/pod.rs (ビット複製)
 pub struct SwitchMem {
     pub failed_or_immobile: bool,
     pub acted: bool,
@@ -43,7 +43,7 @@ pub struct SwitchMem {
 }
 
 /// `memory["battle"]` (クリアなし)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct BattleMem {
     pub last_lost_item: Item,
     /// 既定 -1。

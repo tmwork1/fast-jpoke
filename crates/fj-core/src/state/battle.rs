@@ -31,12 +31,21 @@ impl LazyRandom {
     #[inline]
     pub fn get(&mut self) -> &mut Random {
         if let LazyRandom::Seeded(s) = *self {
-            *self = LazyRandom::Live(Box::new(Random::new(s as u64)));
+            self.materialize(s);
         }
         match self {
             LazyRandom::Live(r) => r,
             LazyRandom::Seeded(_) => unreachable!(),
         }
+    }
+}
+
+impl LazyRandom {
+    /// MT の初期化 (分岐ごとに 1 回。ホットパスから外す)。
+    #[cold]
+    #[inline(never)]
+    fn materialize(&mut self, s: u32) {
+        *self = LazyRandom::Live(Box::new(Random::new(s as u64)));
     }
 }
 
@@ -264,7 +273,7 @@ impl Battle {
     /// `b.branch_nth(k)` == (`b.advance_reseed(k)` 後の) `b.branch()` (PHASE4_5 §2.4-3, §2.5)。
     /// 走査順 (i,j) → `k = i*|opp| + j` に写せば並列でも逐次と同じ子 seed になる。
     pub fn branch_nth(&self, k: u32) -> Battle {
-        let mut new = self.clone_without_log();
+        let mut new = self.clone_without_log(); // rng / decision_rng は下で reseed
         new.log.entries = self.log.entries.as_ref().map(|_| Vec::new());
         let c = self.reseed_count + k;
         new.reseed_count = c;
@@ -275,20 +284,27 @@ impl Battle {
         new
     }
 
+    /// `branch_nth(k)` の子の seed (子の rng を事前に初期化する用: `Random::new_many`)。
+    #[inline]
+    pub fn child_seed(&self, k: u32) -> u32 {
+        reseed(self.seed, self.reseed_count + k + 1)
+    }
+
     /// `reseed_count += n` (並列分岐の後始末: `branch_nth(0..n)` を使ったら `advance_reseed(n)`)。
     #[inline]
     pub fn advance_reseed(&mut self, n: u32) {
         self.reseed_count += n;
     }
 
-    /// ログ以外を複製 (ログは空)。全文ログの Vec を複製しないため。
+    /// ログと乱数以外を複製 (ログは空、rng / decision_rng は `Seeded(0)` の仮置き)。
+    /// branch 専用: 全文ログの Vec と、子で reseed される MT 状態 (Box + 2.5 KB ×2) の複製を避ける。
     fn clone_without_log(&self) -> Battle {
         // LogSink 以外の全フィールドを clone する。entries の複製を避けるため一時的に分解する。
         let Battle {
             seed,
             reseed_count,
-            rng,
-            decision_rng,
+            rng: _,
+            decision_rng: _,
             turn,
             phase,
             winner,
@@ -325,8 +341,8 @@ impl Battle {
         Battle {
             seed: *seed,
             reseed_count: *reseed_count,
-            rng: rng.clone(),
-            decision_rng: decision_rng.clone(),
+            rng: LazyRandom::Seeded(0),
+            decision_rng: LazyRandom::Seeded(0),
             turn: *turn,
             phase: *phase,
             winner: *winner,

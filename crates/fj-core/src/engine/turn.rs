@@ -77,17 +77,17 @@ impl Battle {
             self.turn >= 0,
             "Battle is not started. Call battle.start() before step()."
         );
-        self.begin_turn();
+        crate::prof!("step.begin_turn", self.begin_turn());
         for (seat, c) in cmds.into_iter().enumerate() {
             self.states[seat].reserve_command(c);
         }
-        self.run_switch_phase();
-        self.resolve_action_order_phase();
+        crate::prof!("step.switch_phase", self.run_switch_phase());
+        crate::prof!("step.action_order", self.resolve_action_order_phase());
         self.run_terastal_phase();
-        self.run_megaevolve_phase();
-        self.run_before_move_phase();
-        self.run_move_phase();
-        self.run_end_phase();
+        crate::prof!("step.megaevolve", self.run_megaevolve_phase());
+        crate::prof!("step.before_move", self.run_before_move_phase());
+        crate::prof!("step.move_phase", self.run_move_phase());
+        crate::prof!("step.end_phase", self.run_end_phase());
         self.discard_stale_commands();
     }
 

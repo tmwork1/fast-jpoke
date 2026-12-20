@@ -14,10 +14,41 @@ const LOWER_MASK: u32 = 0x7fff_ffff;
 
 /// CPython `random.Random` 互換の乱数生成器。`Clone` で状態ごと複製できる
 /// (`getstate()`/`setstate()` 相当)。
+///
+/// 性能 (探索の分岐ごとに reseed されるため): `init_genrand(19650218)` は定数表、twist は必要な語だけ
+/// 前から順に行う (MT の twist は語 kk の新値が旧 mt[kk], mt[kk+1], mt[kk+397] か新 mt[kk-227] だけで
+/// 決まるので、順に進めれば一括 twist と同値)。`state()` は残りを twist した完全な状態を返す。
 #[derive(Clone)]
 pub struct Random {
     mt: [u32; N],
     index: usize,
+    /// 現世代で twist 済みの語数 (`index <= twisted`。`index == N` のときは `N` = 配列は一貫)。
+    twisted: usize,
+}
+
+/// `init_genrand(19650218)` の結果 (`init_by_array` の初期表)。
+const INIT_19650218: [u32; N] = {
+    let mut mt = [0u32; N];
+    mt[0] = 19_650_218;
+    let mut i = 1;
+    while i < N {
+        let prev = mt[i - 1];
+        mt[i] = 1_812_433_253u32
+            .wrapping_mul(prev ^ (prev >> 30))
+            .wrapping_add(i as u32);
+        i += 1;
+    }
+    mt
+};
+
+/// 一度に twist する語数 (1 分岐で引く乱数は数語のことが多い)。
+const TWIST_CHUNK: usize = 16;
+
+#[inline(always)]
+fn twist_word(mt: &mut [u32; N], kk: usize) {
+    let y = (mt[kk] & UPPER_MASK) | (mt[if kk + 1 == N { 0 } else { kk + 1 }] & LOWER_MASK);
+    let mag = if y & 1 != 0 { MATRIX_A } else { 0 };
+    mt[kk] = mt[if kk + M >= N { kk + M - N } else { kk + M }] ^ (y >> 1) ^ mag;
 }
 
 impl std::fmt::Debug for Random {
@@ -43,16 +74,18 @@ impl Random {
     pub fn from_u128(seed: u128) -> Self {
         // CPython: abs(seed) を 32bit 単位の little-endian 配列にして init_by_array。
         // 0 のときは長さ 1 の [0]。
-        let mut key = Vec::with_capacity(4);
+        let mut key = [0u32; 4];
+        let mut len = 0;
         let mut n = seed;
         loop {
-            key.push(n as u32);
+            key[len] = n as u32;
+            len += 1;
             n >>= 32;
             if n == 0 {
                 break;
             }
         }
-        Self::from_key(&key)
+        Self::from_key(&key[..len])
     }
 
     /// 任意長の非負整数 (32bit 単位 little-endian、上位の 0 ワードは除いておくこと)
@@ -61,6 +94,7 @@ impl Random {
         let mut r = Random {
             mt: [0; N],
             index: N,
+            twisted: N,
         };
         if key.is_empty() {
             r.init_by_array(&[0]);
@@ -70,82 +104,135 @@ impl Random {
         r
     }
 
+    /// `Random::new(seeds[l] as u64)` を `L` 個まとめて (各 seed は 32bit = 鍵長 1)。
+    /// `init_by_array` は語ごとに前の語へ依存する逐次計算 (乗算のレイテンシ律速) なので、独立な `L` 本を
+    /// 交互に進めると命令レベル並列で 1 本あたりの時間が数分の 1 になる。探索の分岐 (子ごとに reseed) 用。
+    pub fn new_many<const L: usize>(seeds: [u32; L]) -> [Box<Random>; L] {
+        let mut rs: [Box<Random>; L] = std::array::from_fn(|_| {
+            Box::new(Random {
+                mt: INIT_19650218,
+                index: N,
+                twisted: N,
+            })
+        });
+        let mut prev = [INIT_19650218[0]; L];
+        // 1 本目のループ (鍵長 1: j は常に 0)。i = 1..N-1, 折り返して i = 1 の計 N 回。
+        let mut i = 1usize;
+        for _ in 0..N {
+            for l in 0..L {
+                let v = (rs[l].mt[i] ^ (prev[l] ^ (prev[l] >> 30)).wrapping_mul(1_664_525))
+                    .wrapping_add(seeds[l]);
+                rs[l].mt[i] = v;
+                prev[l] = v;
+            }
+            i += 1;
+            if i >= N {
+                for (r, p) in rs.iter_mut().zip(prev) {
+                    r.mt[0] = p;
+                }
+                i = 1;
+            }
+        }
+        for _ in 0..N - 1 {
+            for l in 0..L {
+                let v = (rs[l].mt[i] ^ (prev[l] ^ (prev[l] >> 30)).wrapping_mul(1_566_083_941))
+                    .wrapping_sub(i as u32);
+                rs[l].mt[i] = v;
+                prev[l] = v;
+            }
+            i += 1;
+            if i >= N {
+                for (r, p) in rs.iter_mut().zip(prev) {
+                    r.mt[0] = p;
+                }
+                i = 1;
+            }
+        }
+        for r in rs.iter_mut() {
+            r.mt[0] = 0x8000_0000;
+        }
+        rs
+    }
+
     /// `setstate((3, (*mt, index), None))` 相当。
     pub fn from_state(mt: [u32; N], index: usize) -> Self {
         assert!(index <= N, "index out of range");
-        Random { mt, index }
-    }
-
-    /// `getstate()[1]` 相当 (mt 配列と index)。
-    pub fn state(&self) -> ([u32; N], usize) {
-        (self.mt, self.index)
-    }
-
-    fn init_genrand(&mut self, s: u32) {
-        self.mt[0] = s;
-        for i in 1..N {
-            let prev = self.mt[i - 1];
-            self.mt[i] = 1_812_433_253u32
-                .wrapping_mul(prev ^ (prev >> 30))
-                .wrapping_add(i as u32);
+        Random {
+            mt,
+            index,
+            twisted: N,
         }
-        self.index = N;
+    }
+
+    /// `getstate()[1]` 相当 (mt 配列と index)。twist 途中なら残りを twist した複製を返す。
+    pub fn state(&self) -> ([u32; N], usize) {
+        let mut mt = self.mt;
+        for kk in self.twisted..N {
+            twist_word(&mut mt, kk);
+        }
+        (mt, self.index)
     }
 
     fn init_by_array(&mut self, key: &[u32]) {
-        self.init_genrand(19_650_218);
+        // CPython `init_by_array` と同値。直前の語 `prev` をレジスタに保持して
+        // ストア→ロードの依存 (mt[i-1] の再読込) を避ける (分岐ごとの reseed が探索のホットパス)。
+        let mt = &mut self.mt;
+        *mt = INIT_19650218;
         let key_length = key.len();
         let mut i = 1usize;
         let mut j = 0usize;
-        let mut k = N.max(key_length);
-        while k > 0 {
-            let prev = self.mt[i - 1];
-            self.mt[i] = (self.mt[i] ^ (prev ^ (prev >> 30)).wrapping_mul(1_664_525))
+        let mut prev = mt[0];
+        for _ in 0..N.max(key_length) {
+            let v = (mt[i] ^ (prev ^ (prev >> 30)).wrapping_mul(1_664_525))
                 .wrapping_add(key[j])
                 .wrapping_add(j as u32);
+            mt[i] = v;
+            prev = v;
             i += 1;
             j += 1;
             if i >= N {
-                self.mt[0] = self.mt[N - 1];
+                mt[0] = v;
                 i = 1;
             }
             if j >= key_length {
                 j = 0;
             }
-            k -= 1;
         }
-        k = N - 1;
-        while k > 0 {
-            let prev = self.mt[i - 1];
-            self.mt[i] = (self.mt[i] ^ (prev ^ (prev >> 30)).wrapping_mul(1_566_083_941))
-                .wrapping_sub(i as u32);
+        for _ in 0..N - 1 {
+            let v =
+                (mt[i] ^ (prev ^ (prev >> 30)).wrapping_mul(1_566_083_941)).wrapping_sub(i as u32);
+            mt[i] = v;
+            prev = v;
             i += 1;
             if i >= N {
-                self.mt[0] = self.mt[N - 1];
+                mt[0] = v;
                 i = 1;
             }
-            k -= 1;
         }
-        self.mt[0] = 0x8000_0000;
+        mt[0] = 0x8000_0000;
         self.index = N;
+        self.twisted = N;
     }
 
-    #[inline]
-    fn twist(&mut self) {
-        let mt = &mut self.mt;
-        for kk in 0..N {
-            let y = (mt[kk] & UPPER_MASK) | (mt[(kk + 1) % N] & LOWER_MASK);
-            let mag = if y & 1 != 0 { MATRIX_A } else { 0 };
-            mt[kk] = mt[(kk + M) % N] ^ (y >> 1) ^ mag;
+    /// 次の語 (`index`) が未 twist なら、そこから `TWIST_CHUNK` 語ぶん twist する (世代の切替を含む)。
+    #[cold]
+    fn twist_more(&mut self) {
+        if self.index >= N {
+            self.index = 0;
+            self.twisted = 0;
         }
-        self.index = 0;
+        let end = (self.index + TWIST_CHUNK).min(N);
+        for kk in self.twisted..end {
+            twist_word(&mut self.mt, kk);
+        }
+        self.twisted = end;
     }
 
     /// MT19937 の 32bit 出力 (`genrand_uint32`)。
     #[inline]
     pub fn genrand_u32(&mut self) -> u32 {
-        if self.index >= N {
-            self.twist();
+        if self.index >= self.twisted {
+            self.twist_more();
         }
         let mut y = self.mt[self.index];
         self.index += 1;
@@ -377,6 +464,61 @@ mod tests {
         let (mt, idx) = a.state();
         let mut c = Random::from_state(mt, idx);
         assert_eq!(a.genrand_u32(), c.genrand_u32());
+    }
+
+    /// 遅延 twist = 一括 twist の素朴な MT (出力・state() が全区間で一致、世代の境界を含む)。
+    #[test]
+    fn lazy_twist_matches_naive() {
+        struct Naive {
+            mt: [u32; N],
+            index: usize,
+        }
+        impl Naive {
+            fn next(&mut self) -> u32 {
+                if self.index >= N {
+                    for kk in 0..N {
+                        let y = (self.mt[kk] & UPPER_MASK) | (self.mt[(kk + 1) % N] & LOWER_MASK);
+                        let mag = if y & 1 != 0 { MATRIX_A } else { 0 };
+                        self.mt[kk] = self.mt[(kk + M) % N] ^ (y >> 1) ^ mag;
+                    }
+                    self.index = 0;
+                }
+                let mut y = self.mt[self.index];
+                self.index += 1;
+                y ^= y >> 11;
+                y ^= (y << 7) & 0x9d2c_5680;
+                y ^= (y << 15) & 0xefc6_0000;
+                y ^ (y >> 18)
+            }
+        }
+        for seed in [0u64, 5, 0xdead_beef] {
+            let mut r = Random::new(seed);
+            let (mt, index) = r.state();
+            let mut n = Naive { mt, index };
+            for i in 0..2000 {
+                assert_eq!(r.genrand_u32(), n.next(), "seed={seed} i={i}");
+                if i % 97 == 0 || (620..630).contains(&i) {
+                    assert_eq!(r.state(), (n.mt, n.index), "state seed={seed} i={i}");
+                    let (mt, idx) = r.state();
+                    let mut c = Random::from_state(mt, idx);
+                    let mut d = r.clone();
+                    assert_eq!(c.genrand_u32(), d.genrand_u32());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn new_many_matches_new() {
+        let seeds = [0u32, 1, 0xffff_ffff, 123_456_789];
+        let rs = Random::new_many(seeds);
+        for (mut r, s) in rs.into_iter().zip(seeds) {
+            let mut e = Random::new(s as u64);
+            assert_eq!(r.state(), e.state());
+            for _ in 0..700 {
+                assert_eq!(r.genrand_u32(), e.genrand_u32());
+            }
+        }
     }
 
     include!("rng_golden.rs");

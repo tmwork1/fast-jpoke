@@ -15,7 +15,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use arrayvec::ArrayVec;
-use fj_core::{Battle, CmdList, Command, CommandType, InvalidCommand, Phase, SwitchPolicy};
+use fj_core::rng::Random;
+use fj_core::{
+    Battle, CmdList, Command, CommandType, InvalidCommand, LazyRandom, Phase, SwitchPolicy,
+};
 
 use crate::config::{Aggregate, InterruptMode, SearchConfig, Threads};
 use crate::eval::{blend, evaluate, py_min};
@@ -286,22 +289,24 @@ impl<'a> Searcher<'a> {
         match self.cfg.aggregate {
             Aggregate::Minimax => {
                 let mut worst = f64::INFINITY;
+                let mut rngs = child_rngs(b, opp.len()).into_iter();
                 for &o in opp {
                     if self.node_limit_reached()? {
                         break;
                     }
-                    let mut sim = b.branch();
+                    let mut sim = branch_with(b, rngs.next());
                     worst = py_min(worst, self.step_and_eval(&mut sim, m, o, plies)?);
                 }
                 Ok(worst)
             }
             Aggregate::Blend { w, win_value } => {
                 let mut vals = ArrayVec::<f64, 24>::new();
+                let mut rngs = child_rngs(b, opp.len()).into_iter();
                 for &o in opp {
                     if self.node_limit_reached()? {
                         break;
                     }
-                    let mut sim = b.branch();
+                    let mut sim = branch_with(b, rngs.next());
                     vals.push(self.step_and_eval(&mut sim, m, o, plies)?);
                 }
                 Ok(blend(&vals, w, win_value))
@@ -403,6 +408,48 @@ impl<'a> Searcher<'a> {
             }
         };
     }
+}
+
+/// `b` の次の `n` 個の子 (`branch` 順) の乱数を前もって初期化する (`Random::new_many` で 4 本ずつ)。
+/// 子の MT 初期化 (seed ごとの逐次計算) が探索 1 分岐の過半を占めるため。`Random::new(seed)` は seed の
+/// 純関数なので、遅延初期化 (`LazyRandom::Seeded`) と結果は同じ (子が乱数を使わなければ無駄になるだけ)。
+fn child_rngs(b: &Battle, n: usize) -> ArrayVec<Box<Random>, 24> {
+    let mut out = ArrayVec::new();
+    let n = n.min(24) as u32;
+    let mut k = 0u32;
+    while k < n {
+        let rest = n - k;
+        let s = |i: u32| b.child_seed(k + i.min(rest - 1));
+        let take = match rest {
+            1 => {
+                out.push(Box::new(Random::new(s(0) as u64)));
+                1
+            }
+            2 => {
+                out.extend(Random::new_many([s(0), s(1)]));
+                2
+            }
+            // 3 本のときは 4 本目を同じ seed で埋めて捨てる (所要時間は本数にほぼ依らない)
+            _ => {
+                let t = rest.min(4);
+                let rs = Random::new_many([s(0), s(1), s(2), s(3)]);
+                out.extend(rs.into_iter().take(t as usize));
+                t
+            }
+        };
+        k += take;
+    }
+    out
+}
+
+/// `b.branch()` に事前初期化した乱数を付ける (`child_rngs` の対応する要素)。
+#[inline]
+fn branch_with(b: &mut Battle, rng: Option<Box<Random>>) -> Battle {
+    let mut sim = b.branch();
+    if let Some(r) = rng {
+        sim.rng = LazyRandom::Live(r);
+    }
+    sim
 }
 
 /// `TreeSearchPlayer.fallback` (`tree_search_player.py:99-106`): `b.available_commands(me)` から

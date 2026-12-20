@@ -13,3 +13,5 @@ fj-data.workspace = true
 default = []
 # 未移植ハンドラ到達で panic する (移植漏れ検出用, DESIGN §8.3)。
 panic-unported = []
+# 区間計測 (`prof!`, S5-BENCH の内訳用)。
+prof = []

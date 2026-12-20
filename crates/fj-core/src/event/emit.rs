@@ -34,6 +34,8 @@ impl Battle {
 
     #[inline(never)]
     fn emit_slow<E: EventSig>(&mut self, ctx: &mut E::Ctx, v: E::Val) -> E::Val {
+        #[cfg(feature = "prof")]
+        let _g = crate::prof::guard(E::ID.name());
         self.emit_core::<E>(
             Some(ctx),
             v,
@@ -64,6 +66,8 @@ impl Battle {
         v: E::Val,
         stop_if_winner: bool,
     ) -> E::Val {
+        #[cfg(feature = "prof")]
+        let _g = crate::prof::guard(E::ID.name());
         self.emit_core::<E>(
             None,
             v,
@@ -85,7 +89,10 @@ impl Battle {
         mk_ctx: impl Fn(&Battle, &Entry) -> E::Ctx,
         speed: impl FnMut(&mut Battle, MonRef) -> i32,
     ) -> E::Val {
-        let list = self.snapshot_sorted(E::ID, E::DOMAIN, speed);
+        let list = crate::prof!(
+            "emit.snapshot_sorted",
+            self.snapshot_sorted(E::ID, E::DOMAIN, speed)
+        );
         for e in &list {
             let mut built;
             let c: &mut E::Ctx = match ctx.as_deref_mut() {

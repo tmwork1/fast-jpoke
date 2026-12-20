@@ -23,7 +23,10 @@ impl Battle {
             return spe;
         }
         self.computing_speed |= bit;
-        let v = self.emit::<ev::OnCalcSpeed>(&mut EventCtx::source(mon), spe);
+        let v = crate::prof!(
+            "calc_effective_speed",
+            self.emit::<ev::OnCalcSpeed>(&mut EventCtx::source(mon), spe)
+        );
         self.computing_speed &= !bit;
         v
     }

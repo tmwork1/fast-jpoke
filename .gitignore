@@ -8,3 +8,4 @@ python/fast_jpoke/*.pyd
 .pytest_cache/
 .claude/worktrees/
 .claude/settings.local.json
+bench/data/sim_jobs.json

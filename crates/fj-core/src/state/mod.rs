@@ -7,6 +7,7 @@ pub mod field;
 pub mod memory;
 pub mod option;
 pub mod player;
+mod pod;
 pub mod pokemon;
 pub mod refs;
 

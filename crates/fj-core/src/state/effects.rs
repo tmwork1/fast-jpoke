@@ -46,7 +46,7 @@ impl Disabled {
 }
 
 /// `model/ability.py:20-48`。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct AbilityState {
     pub id: Ability,
     pub revealed: bool,
@@ -126,7 +126,7 @@ impl AbilityState {
 }
 
 /// `model/item.py:10-80`。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct ItemState {
     pub id: Item,
     pub revealed: bool,
@@ -179,7 +179,7 @@ impl ItemState {
 }
 
 /// `model/ailment.py:12-70`。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct AilmentState {
     pub id: Ailment,
     pub disabled: Disabled,
@@ -225,7 +225,7 @@ impl AilmentState {
 }
 
 /// `model/volatile.py:12-55` (jpoke `Volatile`。ID enum と名前が衝突するため `VolatileState`)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct VolatileState {
     pub id: Volatile,
     pub revealed: bool,
@@ -259,7 +259,7 @@ impl VolatileState {
 }
 
 /// `VolatileManager.apply(..., **kwargs)` のキーワード引数 (`core/volatile_manager.py:51`)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct VolatileInit {
     pub count: Option<i16>,
     pub source: Option<MonRef>,
@@ -281,7 +281,7 @@ impl Default for VolatileInit {
 }
 
 /// 技スロット (`model/move.py:11-45`)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct MoveSlot {
     pub id: Move,
     pub pp: u8,

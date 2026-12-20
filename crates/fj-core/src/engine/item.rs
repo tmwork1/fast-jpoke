@@ -197,7 +197,7 @@ impl Battle {
     /// `force_trigger_berry(mon, *, track_loss)` (`:336-`)。
     /// jpoke の戻り値は None のため常に false を返す。
     pub fn force_trigger_berry(&mut self, mon: MonRef, track_loss: bool) -> bool {
-        let prev = self.mon(mon).mem_battle.clone();
+        let prev = self.mon(mon).mem_battle;
         let mut hp_ctx = EventCtx {
             target: Some(mon),
             source: Some(mon),

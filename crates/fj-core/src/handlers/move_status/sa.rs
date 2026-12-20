@@ -183,7 +183,7 @@ pub fn しっぽきり_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<
         hp,
         ..Default::default()
     };
-    b.apply_volatile(mon, Volatile::Substitute, init.clone());
+    b.apply_volatile(mon, Volatile::Substitute, init);
     let mut volatiles = arrayvec::ArrayVec::new();
     volatiles.push((Volatile::Substitute, init));
     let st = b.state_mut(seat);

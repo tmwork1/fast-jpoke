@@ -9,3 +9,12 @@ description = "fast-jpoke: 探索 (minimax / sim_eval)"
 fj-core.workspace = true
 arrayvec.workspace = true
 rayon.workspace = true
+
+[dev-dependencies]
+# bench_search の `sample` (簡易サンプリングプロファイラ) のシンボル解決用 (COFF シンボル表)。
+object = { version = "0.40", default-features = false, features = ["read_core", "coff", "pe", "std"] }
+rustc-demangle = "0.1"
+
+[features]
+# fj-core の区間計測 (`bench_search -- prof`)。
+prof = ["fj-core/prof"]
