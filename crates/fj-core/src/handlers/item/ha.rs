@@ -166,9 +166,9 @@ pub fn ヒメリのみ_restore_pp_if_any_move_empty(
     v: (),
 ) -> HR<()> {
     let mon = c.source.expect("ヒメリのみ: source が無い");
-    if let Some(i) = himeri_select_move_to_restore(b, mon) {
+    if let Some(r) = himeri_select_move_to_restore(b, mon) {
         let cap = himeri_pp_restore_cap(b, mon);
-        let s = &mut b.mon_mut(mon).moves[i as usize];
+        let s = b.mon_mut(mon).move_slot_mut(r);
         s.pp = cap.min(s.id.data().pp).min(u8::MAX as u32) as u8;
         _announce_and_consume_item(b, mon, true);
     }

@@ -112,8 +112,8 @@ pub fn サイコフィールド_activate_terrain(
 /// `さいはい_can_apply` (`:980`)。
 pub fn さいはい_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let d = def(c);
-    let ok = pp_consumed_slot(b, d).is_some_and(|i| {
-        let s = &b.mon(d).moves[i as usize];
+    let ok = pp_consumed_slot(b, d).is_some_and(|r| {
+        let s = b.mon(d).move_slot(r);
         !_INSTRUCT_BLOCKED_MOVES.contains(&s.id.name()) && s.pp > 0
     });
     if !ok {
@@ -126,7 +126,7 @@ pub fn さいはい_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<
 /// 相手に最後に PP を消費した技を run_move させる (終了後に登録し直す = 末尾に追加)。
 pub fn さいはい_instruct(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let d = def(c);
-    let idx = pp_consumed_slot(b, d).expect("さいはい_instruct: 技が無い");
+    let r = pp_consumed_slot(b, d).expect("さいはい_instruct: 技が無い");
     let suppressed = [EventId::OnBeforeApplyMove, EventId::OnStatusHit];
     let hs = effect_handlers(EffectRef::Move(c.mv.id));
     let subject = Subject::Mon(c.attacker);
@@ -135,7 +135,7 @@ pub fn さいはい_instruct(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<
             b.reg.off(e, k, subject);
         }
     }
-    let am = ActiveMove::from_slot(d, idx, &b.mon(d).moves[idx as usize]);
+    let am = ActiveMove::from_slot(d, r.0, b.mon(d).move_slot(r));
     b.run_move(d, am);
     for ev in suppressed {
         for &(e, k) in hs.iter().filter(|(e, _)| *e == ev) {

@@ -244,9 +244,9 @@ pub fn なげつける_apply_item_effect(b: &mut Battle, c: &mut AttackCtx, v: P
             effect_applied = b.remove_volatile(def, Volatile::Confusion, ReasonStr::Empty)
         }
         Item::LeppaBerry => {
-            if let Some(i) = himeri_select_move_to_restore(b, def).map(usize::from) {
+            if let Some(r) = himeri_select_move_to_restore(b, def) {
                 let cap = if is_ripen(b, def) { 20 } else { 10 };
-                let slot = &mut b.mon_mut(def).moves[i];
+                let slot = b.mon_mut(def).move_slot_mut(r);
                 slot.pp = (cap as u32).min(slot.id.data().pp) as u8;
                 effect_applied = true;
             }

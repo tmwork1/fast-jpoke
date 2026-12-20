@@ -408,9 +408,11 @@ pub(crate) fn toggle_move_handlers(
 }
 
 /// 最後に PP を消費した技 (`pp_consumed_move`) のスロット添字。
-pub(crate) fn pp_consumed_slot(b: &Battle, mon: MonRef) -> Option<u8> {
+/// jpoke `mon.find_move(mon.pp_consumed_move_name)`: へんしん前の技リストも探す (`Pokemon::find_move_slot`)。
+/// `ActiveMove::from_slot(mon, i, slot)` はへんしん前の技でも `active_slot` が元のスロットへ解決する。
+pub(crate) fn pp_consumed_slot(b: &Battle, mon: MonRef) -> Option<(u8, bool)> {
     let m = b.mon(mon);
-    m.pp_consumed_move.and_then(|mv| m.find_move(mv))
+    m.pp_consumed_move.and_then(|mv| m.find_move_slot(mv))
 }
 
 /// `_ability_name_to_copy` (`handlers/move_status.py`): かがくへんかガス無効中は name、それ以外は base。
@@ -476,13 +478,16 @@ pub(crate) fn himeri_pp_restore_cap(b: &Battle, mon: MonRef) -> u32 {
     }
 }
 
-/// `himeri_select_move_to_restore` (`handlers/item.py:1659`): スロット添字。
-pub(crate) fn himeri_select_move_to_restore(b: &Battle, mon: MonRef) -> Option<u8> {
+/// `himeri_select_move_to_restore` (`handlers/item.py:1659`): (スロット添字, へんしん前か)。
+pub(crate) fn himeri_select_move_to_restore(b: &Battle, mon: MonRef) -> Option<(u8, bool)> {
     let m = b.mon(mon);
-    if let Some(i) = m.pp_consumed_move.and_then(|mv| m.find_move(mv)) {
-        if m.moves[i as usize].pp == 0 {
-            return Some(i);
+    if let Some(r) = pp_consumed_slot(b, mon) {
+        if m.move_slot(r).pp == 0 {
+            return Some(r);
         }
     }
-    m.moves.iter().position(|s| s.pp == 0).map(|i| i as u8)
+    m.moves
+        .iter()
+        .position(|s| s.pp == 0)
+        .map(|i| (i as u8, false))
 }

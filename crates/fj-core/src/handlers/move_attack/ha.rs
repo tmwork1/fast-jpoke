@@ -760,15 +760,14 @@ pub fn ぶきみなじゅもん_reduce_defender_pp(
         return HR::cont(v);
     }
     let mon = c.defender.unwrap();
-    let m = b.mon(mon);
-    let Some(i) = m.pp_consumed_move.and_then(|mv| m.find_move(mv)) else {
+    let Some(r) = pp_consumed_slot(b, mon) else {
         return HR::cont(v);
     };
-    let slot = &mut b.mon_mut(mon).moves[i as usize];
+    let slot = b.mon_mut(mon).move_slot_mut(r);
     let maxpp = slot.id.data().pp as i64;
     slot.pp = (slot.pp as i64 - 3).clamp(0, maxpp) as u8;
     let pp = slot.pp as i32;
-    let am = ActiveMove::from_slot(mon, i, &b.mon(mon).moves[i as usize]);
+    let am = ActiveMove::from_slot(mon, r.0, b.mon(mon).move_slot(r));
     let mut ctx = c.derive();
     ctx.attacker = mon;
     ctx.defender = Some(b.foe(mon));

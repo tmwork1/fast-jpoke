@@ -460,3 +460,18 @@ fn copy_and_branch_seeds() {
         (reseed(c2.seed, 2), 1, 2)
     );
 }
+
+#[test]
+fn find_move_slot_falls_back_to_pre_transform_moves() {
+    // jpoke `find_move`: 現在の技に無ければへんしん前の技 (PP 消費後にへんしんした場合のうらみ等)
+    let mut p = Pokemon::new(&PokemonBuild::new(sp("メタモン")));
+    p.set_moves(&[Move::Transform]);
+    p.mem_switch.pre_transform_moves = Some(p.moves.clone());
+    p.set_moves(&[Move::Thunderbolt, Move::Surf]);
+    assert_eq!(p.find_move(Move::Transform), None); // get_move
+    assert_eq!(p.find_move_slot(Move::Surf), Some((1, false)));
+    assert_eq!(p.find_move_slot(Move::Transform), Some((0, true)));
+    p.move_slot_mut((0, true)).pp = 3;
+    assert_eq!(p.mem_switch.pre_transform_moves.as_ref().unwrap()[0].pp, 3);
+    assert_eq!(p.find_move_slot(Move::Splash), None);
+}

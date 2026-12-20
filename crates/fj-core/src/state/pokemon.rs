@@ -423,9 +423,37 @@ impl Pokemon {
     pub fn set_moves(&mut self, moves: &[Move]) {
         self.moves = moves.iter().map(|&m| MoveSlot::new(m)).collect();
     }
-    /// `find_move` / `get_move` (`:1145-1180`): スロット添字。
+    /// `get_move` (`:1145`): 現在の技リストのスロット添字。
     pub fn find_move(&self, m: Move) -> Option<u8> {
         self.moves.iter().position(|s| s.id == m).map(|i| i as u8)
+    }
+    /// `find_move` (`:1159`): 現在の技リストに無ければ、へんしん前の技リスト (`pre_transform_moves`) から探す
+    /// (PP 消費後にへんしんした場合に消費した技を引くため)。戻り値は (添字, へんしん前のリストか)。
+    pub fn find_move_slot(&self, m: Move) -> Option<(u8, bool)> {
+        if let Some(i) = self.find_move(m) {
+            return Some((i, false));
+        }
+        self.mem_switch
+            .pre_transform_moves
+            .as_ref()?
+            .iter()
+            .position(|s| s.id == m)
+            .map(|i| (i as u8, true))
+    }
+    /// `find_move_slot` の結果が指すスロット。
+    pub fn move_slot(&self, (i, pre): (u8, bool)) -> &MoveSlot {
+        if pre {
+            &self.mem_switch.pre_transform_moves.as_ref().unwrap()[i as usize]
+        } else {
+            &self.moves[i as usize]
+        }
+    }
+    pub fn move_slot_mut(&mut self, (i, pre): (u8, bool)) -> &mut MoveSlot {
+        if pre {
+            &mut self.mem_switch.pre_transform_moves.as_mut().unwrap()[i as usize]
+        } else {
+            &mut self.moves[i as usize]
+        }
     }
     /// `has_move` (`:1181`)。
     pub fn has_move(&self, m: Move) -> bool {

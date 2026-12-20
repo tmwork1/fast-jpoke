@@ -1,7 +1,7 @@
 """fast-jpoke: jpoke の Rust + PyO3 移植。
 
 主要 API (PHASE4_5 §3.2): `Battle`, `PreparedTeam`, `check_team`, `SearchConfig`, `ProbeResult`, `BotParams`,
-`BotPolicy`, `SimOutcome`, `sim_eval_many`, 例外 (`FastJpokeError` ほか)、`get_mega_base` / `get_mega_forms`、
+`BotPolicy`, `SimOutcome`, `sim_eval_many`, `calc_lethal` / `LethalHitResult`, 例外 (`FastJpokeError` ほか)、`get_mega_base` / `get_mega_forms`、
 データ問い合わせ `fast_jpoke.data`。jpoke 互換層は `fast_jpoke.compat`。
 """
 from fast_jpoke import _native
@@ -11,7 +11,7 @@ _NATIVE_NAMES = (
     "FastJpokeError", "UnknownNameError", "InvalidCommandError", "EngineError", "MoveIndexError",
     "check_team", "PreparedTeam", "Battle",
     "SearchConfig", "ProbeResult", "BotParams", "BotPolicy",
-    "SimOutcome", "sim_eval_many",
+    "SimOutcome", "sim_eval_many", "calc_lethal", "LethalHitResult",
 )
 
 try:
@@ -27,7 +27,9 @@ try:
         ProbeResult,
         SearchConfig,
         SimOutcome,
+        LethalHitResult,
         UnknownNameError,
+        calc_lethal,
         check_team,
         sim_eval_many,
     )

@@ -325,8 +325,8 @@ pub fn うつしえ_change_ability(b: &mut Battle, c: &mut AttackCtx, v: PyVal) 
 /// `うらみ_can_apply` (`:505`)。
 pub fn うらみ_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let d = def(c);
-    let ok = pp_consumed_slot(b, d).is_some_and(|i| {
-        let s = &b.mon(d).moves[i as usize];
+    let ok = pp_consumed_slot(b, d).is_some_and(|r| {
+        let s = b.mon(d).move_slot(r);
         s.id != Move::Struggle && s.pp > 0
     });
     if !ok {
@@ -338,12 +338,12 @@ pub fn うらみ_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<boo
 /// `うらみ_deplete_pp` (`:526`): PP -4 → ON_PP_CONSUMED (ヒメリのみ等)。
 pub fn うらみ_deplete_pp(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let d = def(c);
-    let idx = pp_consumed_slot(b, d).expect("うらみ_deplete_pp: 技が無い");
-    let slot = &mut b.mon_mut(d).moves[idx as usize];
+    let r = pp_consumed_slot(b, d).expect("うらみ_deplete_pp: 技が無い");
+    let slot = b.mon_mut(d).move_slot_mut(r);
     let max_pp = slot.id.data().pp.min(u8::MAX as u32) as i32;
     slot.pp = (slot.pp as i32 - 4).min(max_pp).max(0) as u8;
     let pp = slot.pp as i32;
-    let am = ActiveMove::from_slot(d, idx, &b.mon(d).moves[idx as usize]);
+    let am = ActiveMove::from_slot(d, r.0, b.mon(d).move_slot(r));
     let mut c2 = c.derive();
     c2.attacker = d;
     c2.defender = Some(b.foe(d));

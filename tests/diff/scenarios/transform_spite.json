@@ -1,0 +1,17 @@
+{
+ "note": "へんしん後のうらみ: 最後に PP を消費した技 (へんしん) はへんしん前の技リストから引く (jpoke Pokemon.find_move)。fuzzc-10997 の最小化",
+ "seed": 3,
+ "teams": [
+  [
+   {"name": "メタモン", "moves": ["へんしん"]}
+  ],
+  [
+   {"name": "ドラミドロ", "moves": ["うらみ", "さいはい", "ヘドロばくだん"]}
+  ]
+ ],
+ "commands": [
+  ["MOVE_0", "MOVE_0", "MOVE_0"],
+  ["MOVE_0", "MOVE_1", "MOVE_2"]
+ ],
+ "max_turns": 3
+}
