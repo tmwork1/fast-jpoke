@@ -54,12 +54,14 @@ pub fn on_begin_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) 
 
 pub fn on_end_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        1490 => crate::handlers::volatile::めいちゅうアップ_clear_after_move(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_try_blow(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1470 => crate::handlers::volatile::ねをはる_block_blow(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -107,6 +109,7 @@ pub fn on_switch_in(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) ->
         16 => crate::handlers::ability::いかく_lower_foe_atk(b, c, v),
         49 => crate::handlers::ability::announce_ability_triggered(b, c, v),
         97 => crate::handlers::ability::announce_ability_triggered(b, c, v),
+        1430 => crate::handlers::volatile::さわぐ_apply_to_new_opponent(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -131,12 +134,25 @@ pub fn on_field_deactivate(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v:
 
 pub fn on_switch_out(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
+        1465 => crate::handlers::volatile::にげられない_remove_on_foe_switch(b, c, v),
+        1473 => crate::handlers::volatile::バインド_remove(b, c, v),
+        1498 => crate::handlers::volatile::ロックオン_remove_volatile(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_modify_command_options(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: CmdList) -> HR<CmdList> {
     match key.0 {
+        1394 => crate::handlers::volatile::force_command(b, c, v),
+        1400 => crate::handlers::volatile::アンコール_restrict_commands(b, c, v),
+        1403 => crate::handlers::volatile::いちゃもん_modify_command_options(b, c, v),
+        1408 => crate::handlers::volatile::かいふくふうじ_modify_command_options(b, c, v),
+        1411 => crate::handlers::volatile::かなしばり_modify_command_options(b, c, v),
+        1421 => crate::handlers::volatile::こだわり_restrict_commands(b, c, v),
+        1436 => crate::handlers::volatile::じごくづき_restrict_commands(b, c, v),
+        1456 => crate::handlers::volatile::ちょうはつ_modify_command_options(b, c, v),
+        1461 => crate::handlers::volatile::デカハンマー_modify_command_options(b, c, v),
+        1478 => crate::handlers::volatile::ブラッドムーン_modify_command_options(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -161,6 +177,7 @@ pub fn on_before_move(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) 
 
 pub fn on_modify_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Option<ActiveMove>) -> HR<Option<ActiveMove>> {
     match key.0 {
+        1401 => crate::handlers::volatile::アンコール_modify_move(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -179,6 +196,19 @@ pub fn on_modify_hit_check_each_time(key: HandlerKey, b: &mut Battle, c: &mut At
 
 pub fn on_try_action(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1405 => crate::handlers::volatile::おんねん_remove_volatile(b, c, v),
+        1409 => crate::handlers::volatile::かいふくふうじ_try_action(b, c, v),
+        1412 => crate::handlers::volatile::かなしばり_try_action(b, c, v),
+        1417 => crate::handlers::volatile::きょけんとつげき_remove(b, c, v),
+        1419 => crate::handlers::volatile::くちばしキャノン_end_heating__ON_TRY_ACTION(b, c, v),
+        1426 => crate::handlers::volatile::こんらん_try_action(b, c, v),
+        1437 => crate::handlers::volatile::じごくづき_try_action(b, c, v),
+        1457 => crate::handlers::volatile::ちょうはつ_try_action(b, c, v),
+        1474 => crate::handlers::volatile::ひるみ_block_action(b, c, v),
+        1476 => crate::handlers::volatile::ふういん_try_action(b, c, v),
+        1488 => crate::handlers::volatile::みちづれ_remove(b, c, v),
+        1491 => crate::handlers::volatile::メロメロ_try_action(b, c, v),
+        1494 => crate::handlers::volatile::リチャージ_block_action(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -201,6 +231,18 @@ pub fn on_move_charge(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: boo
 pub fn on_try_move_1(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
         983 => crate::handlers::common::gravity_restricted_fail(b, c, v),
+        1396 => crate::handlers::volatile::あなをほる_can_hit_hidden_target(b, c, v),
+        1433 => crate::handlers::volatile::シャドーダイブ_can_hit_hidden_target(b, c, v),
+        1443 => crate::handlers::volatile::そらをとぶ_can_hit_hidden_target(b, c, v),
+        1452 => crate::handlers::volatile::ダイビング_can_hit_hidden_target(b, c, v),
+        1499 => crate::handlers::volatile::まもる_protect(b, c, v),
+        1501 => crate::handlers::volatile::かえんのまもり_protect(b, c, v),
+        1503 => crate::handlers::volatile::キングシールド_protect(b, c, v),
+        1505 => crate::handlers::volatile::スレッドトラップ_protect(b, c, v),
+        1507 => crate::handlers::volatile::トーチカ_protect(b, c, v),
+        1509 => crate::handlers::volatile::ニードルガード_protect(b, c, v),
+        1511 => crate::handlers::volatile::ファストガード_protect(b, c, v),
+        1513 => crate::handlers::volatile::ワイドガード_protect(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -213,6 +255,7 @@ pub fn on_try_move_2(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool
 
 pub fn on_before_apply_move(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1485 => crate::handlers::volatile::みがわり_immune(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -237,6 +280,7 @@ pub fn on_protect_success(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v:
 
 pub fn on_check_reflect(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1482 => crate::handlers::volatile::マジックコート_reflect(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -250,6 +294,7 @@ pub fn on_status_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
 pub fn on_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     match key.0 {
         661 => crate::handlers::move_attack::わるあがき_self_damage(b, c, v),
+        1398 => crate::handlers::volatile::あばれる_tick(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -265,6 +310,8 @@ pub fn on_modify_move_damage(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
         708 => crate::handlers::move_attack::half_damage(b, c, v),
         947 => crate::handlers::move_attack::ohko_damage(b, c, v),
         1017 => crate::handlers::move_attack::level_fixed_damage(b, c, v),
+        1424 => crate::handlers::volatile::こらえる_endure(b, c, v),
+        1486 => crate::handlers::volatile::みがわり_block_damage(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -291,6 +338,7 @@ pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
     match key.0 {
         669 => crate::handlers::move_attack::アイアンテール_lower_defender_def(b, c, v),
         786 => crate::handlers::move_attack::かえんほうしゃ_apply_burn_to_defender(b, c, v),
+        1418 => crate::handlers::volatile::くちばしキャノン_burn_on_contact(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -303,6 +351,17 @@ pub fn on_miss(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<
 
 pub fn on_move_end(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
     match key.0 {
+        1397 => crate::handlers::volatile::あなをほる_remove_volatile(b, c, v),
+        1427 => crate::handlers::volatile::コールドフレア_remove_volatile(b, c, v),
+        1434 => crate::handlers::volatile::シャドーダイブ_remove_volatile(b, c, v),
+        1444 => crate::handlers::volatile::そらをとぶ_remove_volatile(b, c, v),
+        1445 => crate::handlers::volatile::ソーラービーム_remove_volatile(b, c, v),
+        1446 => crate::handlers::volatile::ソーラーブレード_remove_volatile(b, c, v),
+        1447 => crate::handlers::volatile::ゴッドバード_remove_volatile(b, c, v),
+        1448 => crate::handlers::volatile::メテオビーム_remove_volatile(b, c, v),
+        1449 => crate::handlers::volatile::エレクトロビーム_remove_volatile(b, c, v),
+        1453 => crate::handlers::volatile::ダイビング_remove_volatile(b, c, v),
+        1477 => crate::handlers::volatile::フリーズボルト_remove_volatile(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -327,6 +386,8 @@ pub fn on_berry_consumed(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: (
 
 pub fn on_move_ko(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     match key.0 {
+        1406 => crate::handlers::volatile::おんねん_deplete_attacking_move_pp(b, c, v),
+        1487 => crate::handlers::volatile::みちづれ_faint(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -340,6 +401,40 @@ pub fn on_after_action_resolved(key: HandlerKey, b: &mut Battle, c: &mut EventCt
 pub fn on_turn_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
         535 => crate::handlers::item::たべのこし_heal(b, c, v),
+        1392 => crate::handlers::volatile::アクアリング_self_heal(b, c, v),
+        1402 => crate::handlers::volatile::アンコール_tick_volatile(b, c, v),
+        1410 => crate::handlers::volatile::かいふくふうじ_tick_volatile(b, c, v),
+        1413 => crate::handlers::volatile::かなしばり_tick_volatile(b, c, v),
+        1420 => crate::handlers::volatile::くちばしキャノン_end_heating__ON_TURN_END(b, c, v),
+        1423 => crate::handlers::volatile::ころがる_check_interrupt(b, c, v),
+        1425 => crate::handlers::volatile::こらえる_remove_volatile(b, c, v),
+        1431 => crate::handlers::volatile::さわぐ_tick_volatile(b, c, v),
+        1435 => crate::handlers::volatile::しおづけ_damage(b, c, v),
+        1438 => crate::handlers::volatile::じごくづき_tick_volatile(b, c, v),
+        1441 => crate::handlers::volatile::そうでん_turn_end(b, c, v),
+        1458 => crate::handlers::volatile::ちょうはつ_tick_volatile(b, c, v),
+        1460 => crate::handlers::volatile::でんじふゆう_tick_volatile(b, c, v),
+        1462 => crate::handlers::volatile::デカハンマー_tick_volatile(b, c, v),
+        1466 => crate::handlers::volatile::ねむけ_tick_volatile(b, c, v),
+        1468 => crate::handlers::volatile::ねをはる_self_heal(b, c, v),
+        1471 => crate::handlers::volatile::のろい_damage(b, c, v),
+        1472 => crate::handlers::volatile::バインド_damage(b, c, v),
+        1475 => crate::handlers::volatile::ひるみ_remove_volatile(b, c, v),
+        1479 => crate::handlers::volatile::ブラッドムーン_tick_volatile(b, c, v),
+        1480 => crate::handlers::volatile::ほろびのうた_tick_volatile(b, c, v),
+        1483 => crate::handlers::volatile::マジックコート_turn_end(b, c, v),
+        1493 => crate::handlers::volatile::やどりぎのタネ_drain_hp(b, c, v),
+        1495 => crate::handlers::volatile::れんぞくぎり_reset_on_turn_end(b, c, v),
+        1497 => crate::handlers::volatile::ロックオン_tick_volatile(b, c, v),
+        1500 => crate::handlers::volatile::まもる_remove_volatile(b, c, v),
+        1502 => crate::handlers::volatile::かえんのまもり_remove_volatile(b, c, v),
+        1504 => crate::handlers::volatile::キングシールド_remove_volatile(b, c, v),
+        1506 => crate::handlers::volatile::スレッドトラップ_remove_volatile(b, c, v),
+        1508 => crate::handlers::volatile::トーチカ_remove_volatile(b, c, v),
+        1510 => crate::handlers::volatile::ニードルガード_remove_volatile(b, c, v),
+        1512 => crate::handlers::volatile::ファストガード_remove_volatile(b, c, v),
+        1514 => crate::handlers::volatile::ワイドガード_remove_volatile(b, c, v),
+        1518 => crate::handlers::volatile::はねやすめ_restore_flying(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -352,6 +447,7 @@ pub fn on_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()
 
 pub fn on_modify_heal(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1407 => crate::handlers::volatile::かいふくふうじ_block_heal(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -363,6 +459,7 @@ pub fn on_before_apply_ailment(key: HandlerKey, b: &mut Battle, c: &mut EventCtx
         160 => crate::handlers::ability::prevent_sleep_ailment(b, c, v),
         306 => crate::handlers::ability::prevent_poison_ailment(b, c, v),
         370 => crate::handlers::ability::prevent_freeze_ailment(b, c, v),
+        1432 => crate::handlers::volatile::さわぐ_prevent_sleep(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -381,12 +478,27 @@ pub fn on_before_apply_volatile(key: HandlerKey, b: &mut Battle, c: &mut EventCt
 
 pub fn on_volatile_start(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
     match key.0 {
+        1428 => crate::handlers::volatile::さわぐ_start(b, c, v),
+        1463 => crate::handlers::volatile::とくせいなし_disable_ability(b, c, v),
+        1515 => crate::handlers::volatile::ハロウィン_add_type(b, c, v),
+        1517 => crate::handlers::volatile::はねやすめ_remove_flying(b, c, v),
+        1519 => crate::handlers::volatile::まほうのこな_set_type(b, c, v),
+        1521 => crate::handlers::volatile::みずびたし_set_type(b, c, v),
+        1523 => crate::handlers::volatile::もりののろい_add_type(b, c, v),
         _ => unported(b, key, v),
     }
 }
 
 pub fn on_volatile_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
     match key.0 {
+        1429 => crate::handlers::volatile::さわぐ_remove_さわがしい(b, c, v),
+        1464 => crate::handlers::volatile::とくせいなし_enable_ability(b, c, v),
+        1467 => crate::handlers::volatile::ねむけ_remove_and_apply_sleep(b, c, v),
+        1481 => crate::handlers::volatile::ほろびのうた_faint(b, c, v),
+        1516 => crate::handlers::volatile::ハロウィン_remove_type(b, c, v),
+        1520 => crate::handlers::volatile::まほうのこな_clear_type(b, c, v),
+        1522 => crate::handlers::volatile::みずびたし_clear_type(b, c, v),
+        1524 => crate::handlers::volatile::もりののろい_remove_type(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -454,6 +566,9 @@ pub fn on_check_weather_immune(key: HandlerKey, b: &mut Battle, c: &mut EventCtx
 
 pub fn on_check_floating(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1404 => crate::handlers::volatile::うちおとす_check_floating(b, c, v),
+        1459 => crate::handlers::volatile::でんじふゆう_check_floating(b, c, v),
+        1469 => crate::handlers::volatile::ねをはる_check_floating(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -466,6 +581,7 @@ pub fn on_check_hazard_immune(key: HandlerKey, b: &mut Battle, c: &mut EventCtx,
 
 pub fn on_check_trapped(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1393 => crate::handlers::volatile::check_trapped_not_ghost(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -490,6 +606,7 @@ pub fn on_check_item_change(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v
 
 pub fn on_modify_move_type(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Type) -> HR<Type> {
     match key.0 {
+        1440 => crate::handlers::volatile::そうでん_move_type(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -502,6 +619,8 @@ pub fn on_modify_move_category(key: HandlerKey, b: &mut Battle, c: &mut AttackCt
 
 pub fn on_modify_base_power(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
     match key.0 {
+        1422 => crate::handlers::volatile::ころがる_boost_power(b, c, v),
+        1484 => crate::handlers::volatile::まるくなる_boost_power(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -526,6 +645,10 @@ pub fn on_check_contact_reaction(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_modify_accuracy(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
     match key.0 {
+        1415 => crate::handlers::volatile::きょけんとつげき_guaranteed_hit(b, c, v),
+        1454 => crate::handlers::volatile::ちいさくなる_guaranteed_hit(b, c, v),
+        1489 => crate::handlers::volatile::めいちゅうアップ_boost_accuracy(b, c, v),
+        1496 => crate::handlers::volatile::ロックオン_guarantee_hit(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -544,6 +667,7 @@ pub fn on_modify_bind_damage(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
 
 pub fn on_calc_critical_rank(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1414 => crate::handlers::volatile::きゅうしょアップ_boost_critical_rank(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -556,6 +680,12 @@ pub fn on_modify_critical_rate(key: HandlerKey, b: &mut Battle, c: &mut AttackCt
 
 pub fn on_calc_power_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1395 => crate::handlers::volatile::あなをほる_boost_power(b, c, v),
+        1439 => crate::handlers::volatile::じゅうでん_boost_electric(b, c, v),
+        1442 => crate::handlers::volatile::そらをとぶ_boost_power(b, c, v),
+        1451 => crate::handlers::volatile::ダイビング_boost_power(b, c, v),
+        1455 => crate::handlers::volatile::ちいさくなる_boost_power(b, c, v),
+        1492 => crate::handlers::volatile::もらいび_modify_power(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -592,6 +722,7 @@ pub fn on_calc_atk_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_calc_def_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1450 => crate::handlers::volatile::タールショット_boost_fire(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -605,6 +736,7 @@ pub fn on_calc_burn_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx,
 pub fn on_calc_damage_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
         690 => crate::handlers::move_attack::reduce_damage_in_double_battle(b, c, v),
+        1416 => crate::handlers::volatile::きょけんとつげき_double_damage(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -640,7 +772,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
+pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0xff7f000000000000, 0xffffffffffffffff, 0x001fffffffffffff, 0x0000000000000000];
 
 /// `key` の関数が移植済みか。
 #[inline]
