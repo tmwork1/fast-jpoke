@@ -620,3 +620,37 @@ bash scripts/check.sh
   型・署名スケルトン (本体 `todo!`)。担当表は docs/CONTRACT4.md。
 - 差分: `FJ_FUZZ_N=300 -k "fuzz or fixed"` 1315 件一致、`scripts/check.sh` 緑。bench_playout: 1.44 µs/step、clone 605 ns / branch 752 ns (Battle 11,168 B)。
 
+
+## S4-SRCH (fj-search 探索)
+
+### 実施内容
+- `eval.rs`: `py_min` / `total_hp_ratio` / `evaluate` (judge_winner 副作用込み、extras は `v not in (±inf)` 判定) /
+  `eval_extras` (active 欠如で None) / `blend` (Python の 2 引数 min/max と組み込み min を再現、逐次加算)。
+- `search.rs`: `Searcher` (toplevel_commands・resolve_estimated・score_commands・score_command (minimax/blend)・
+  evaluate_node・best_command・node_limit_reached・wire_policies)、`evaluate_commands` (max_nodes は jpoke 同様この呼び出し中無効、
+  `obs.policies` は終了後に復元)、`iterative_deepening` (depth 1 は締切なし、締切超過は深さ破棄)、`probe`
+  (`resolve_command_at("action")` の前準備 → `with_observation` → 反復深化、panic は `SearchError::Engine`)。
+  - Nested: `obs.policies[me] = External(closure)`。closure は `sim.with_observation(me)` で obs2 を作り
+    `FallbackCopy` 配線の新 Searcher で `best_command(obs2, max_plies)`。closure は `'static` で `SearchCtl` を借用できないので、
+    入れ子の打ち切り・ノード数・unsupported はスレッドローカルに記録し、外側が各 `try_step` 直後に回収する
+    (方策は step と同じスレッドで同期的に呼ばれるので並列タスク間でも混ざらない)。
+- `fork.rs`: 専用 rayon プール (スレッド数ごとにキャッシュ)、`par_score_commands` = 分岐 (i,j) 単位で並列評価 →
+  i ごとに j 昇順で fold。子は `obs.branch_nth(k)`、終了後 `advance_reseed(|my|*|opp|)`。エラーは走査順で最初のもの。
+- テスト: 単体 12 件 (py_min/blend 境界、手動 branch+fold との一致、branch_nth 子 = branch 子、並列=逐次
+  (minimax/blend × Fallback/Nested × 深さ 1,2 を同じ obs で反復)、Nested の入れ子探索、不正コマンド伝播、締切で深さ破棄、
+  反復深化 = 同じ obs で depth 1→2、並列+max_nodes は Config エラー、max_nodes 打ち切り、probe が phase を戻す)。
+- パリティ: `tests/search/core_parity_gen.py` (jpoke で `_ProbePlayer` 相当の MinimaxPlayer。champions 6 体・先頭 3 選出・
+  open_sheet・k=0..3 ターン進めた局面、minimax/Fallback/blend(w=0.6,wv=1.5)/extras(0.05,0.1) を巡回) →
+  `crates/fj-search/tests/core_parity.rs` (`FJ_CORE_PARITY=<json>`、逐次と Rayon(4) の両方で `probe` と比較)。
+  固定セット 24 局面を `tests/search/data/core_parity.json` に置き `cargo test` で常時検査。`tests/search/test_core_parity.py` (slow) は生成→cargo。
+
+### 結果
+- jpoke と scores ビット一致: **998/998 局面** (depth 1: 899, depth 2: 99。逐次・並列とも)。2 局面は jpoke 側が
+  `resolve_move_at` の IndexError で落ちる (seed 1560, 1915。探索 sim 内で技添字が範囲外。除外)。
+- 性能 (release, 逐次, `probe` 全体): depth 1 中央値 **215 µs** (p95 338 µs)、depth 2 中央値 7.4 ms (p95 72 ms)。
+
+### 判断・注意
+- PHASE4_5 §2.5 の「子 = `obs.branch_nth(base + k)`」は誤り: fj-core の `branch_nth(k)` は親の `reseed_count` からの相対なので
+  `branch_nth(k)` が正しい (base を足すと depth 2 以降 = reseed_count≠0 の obs で並列だけずれる。修正済み、テストで検出)。
+- `SearchCtl::nodes` は入れ子探索のノードも含む (診断用)。
+- 未検証: belief あり (`fill_from_belief`, S4-POL) の toplevel 経路、Nested の入れ子内で起きる不正コマンド (外側 sim の不正は検証済み)。
