@@ -2,6 +2,8 @@
 
 use pyo3::prelude::*;
 
+mod diff;
+
 // Phase 4/5 で使用する。
 use fj_search as _;
 
@@ -15,5 +17,6 @@ fn version() -> &'static str {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
+    m.add_function(wrap_pyfunction!(diff::run_diff_scenario, m)?)?;
     Ok(())
 }
