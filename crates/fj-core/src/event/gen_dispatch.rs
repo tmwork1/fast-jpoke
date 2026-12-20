@@ -12,6 +12,7 @@ use crate::state::{ActiveMove, Battle, CmdList};
 
 pub fn on_calc_speed(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1385 => crate::handlers::ailment::まひ_speed(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -179,6 +180,9 @@ pub fn on_modify_hit_check_each_time(key: HandlerKey, b: &mut Battle, c: &mut At
 
 pub fn on_try_action(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     match key.0 {
+        1386 => crate::handlers::ailment::まひ_action(b, c, v),
+        1389 => crate::handlers::ailment::ねむり_check_action(b, c, v),
+        1390 => crate::handlers::ailment::こおり_action(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -291,6 +295,7 @@ pub fn on_damage_hit(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: PyVa
     match key.0 {
         669 => crate::handlers::move_attack::アイアンテール_lower_defender_def(b, c, v),
         786 => crate::handlers::move_attack::かえんほうしゃ_apply_burn_to_defender(b, c, v),
+        1391 => crate::handlers::ailment::こおり_cure_by_thaw_move(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -340,6 +345,9 @@ pub fn on_after_action_resolved(key: HandlerKey, b: &mut Battle, c: &mut EventCt
 pub fn on_turn_end(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     match key.0 {
         535 => crate::handlers::item::たべのこし_heal(b, c, v),
+        1383 => crate::handlers::ailment::どく_damage(b, c, v),
+        1384 => crate::handlers::ailment::もうどく_damage(b, c, v),
+        1388 => crate::handlers::ailment::やけど_damage(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -598,6 +606,7 @@ pub fn on_calc_def_type_modifier(key: HandlerKey, b: &mut Battle, c: &mut Attack
 
 pub fn on_calc_burn_modifier(key: HandlerKey, b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     match key.0 {
+        1387 => crate::handlers::ailment::やけど_modifier(b, c, v),
         _ => unported(b, key, v),
     }
 }
@@ -640,7 +649,7 @@ pub fn on_calc_drain(key: HandlerKey, b: &mut Battle, c: &mut EventCtx, v: i32) 
 }
 
 /// 移植済み HandlerKey のビット集合 (bit i = `HandlerKey(i)`)。`Battle::check_supported` 用。
-pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
+pub static PORTED: [u64; 25] = [0x0006000000030000, 0x0000000200000000, 0x0000000140200000, 0x0000000000000000, 0x0004000000000000, 0x0004000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000800000, 0x0000000000000000, 0x001c000020200000, 0x0010000000000010, 0x0000000000040000, 0x000db00000000000, 0x0008000001800000, 0x0200600113800000, 0x0000300000000000, 0x0000000000000000, 0x0000000000000000, 0x000000000000000c, 0x0000400000000000, 0x0000ff8000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000];
 
 /// `key` の関数が移植済みか。
 #[inline]
