@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use fj_core::log::dump::RngTracker;
 use fj_core::log::json::J;
-use fj_core::{Battle, Command, Pokemon, SwitchPolicy};
+use fj_core::{Battle, Command, EstimateEvs, ObservationEstimate, Pokemon, SwitchPolicy};
 use pyo3::exceptions::{PyNotImplementedError, PyValueError};
 use pyo3::prelude::*;
 
@@ -54,6 +54,63 @@ impl Script {
         }
         first
     }
+}
+
+/// シナリオの `obs_estimates` (`[席0の観測 | null, 席1の観測 | null]`、各 `{"<相手 team の添字>": {nature, evs, item,
+/// ability, moves, selected}}`) → 席ごとの `(添字, ObservationEstimate)`。
+fn estimates_from_json(scenario: &J) -> PyResult<[Vec<(u8, ObservationEstimate)>; 2]> {
+    let mut out: [Vec<(u8, ObservationEstimate)>; 2] = Default::default();
+    let Some(arr) = scenario.get("obs_estimates").and_then(J::as_arr) else {
+        return Ok(out);
+    };
+    let name = |e: &J, k: &str| {
+        e.get(k)
+            .and_then(J::as_str)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    for (dst, seat_j) in out.iter_mut().zip(arr) {
+        let J::Obj(kv) = seat_j else { continue };
+        for (k, e) in kv {
+            let i: u8 = k
+                .parse()
+                .map_err(|_| bad(format!("obs_estimates: 添字 {k:?}")))?;
+            let mut x = ObservationEstimate::default();
+            if let Some(n) = name(e, "nature") {
+                x.nature = Some(crate::convert::nature(&n)?);
+            }
+            if let Some(n) = name(e, "item") {
+                x.item = Some(crate::convert::item(&n)?);
+            }
+            if let Some(n) = name(e, "ability") {
+                x.ability = Some(crate::convert::ability(&n)?);
+            }
+            match e.get("evs") {
+                Some(J::Arr(v)) => {
+                    let mut a = [0u8; 6];
+                    for (o, x) in a.iter_mut().zip(v) {
+                        *o = x.as_i64().unwrap_or(0) as u8;
+                    }
+                    x.evs = Some(EstimateEvs::Full(a));
+                }
+                Some(J::Obj(m)) => {
+                    let mut p = [None; 6];
+                    for (st, v) in m {
+                        p[crate::convert::stat(st)?.idx()] = Some(v.as_i64().unwrap_or(0) as u8);
+                    }
+                    x.evs = Some(EstimateEvs::Partial(p));
+                }
+                _ => {}
+            }
+            for m in e.get("moves").and_then(J::as_arr).unwrap_or(&[]) {
+                x.moves
+                    .push(crate::convert::move_id(m.as_str().unwrap_or(""))?);
+            }
+            x.selected = e.get("selected").and_then(J::as_bool).unwrap_or(false);
+            dst.push((i, x));
+        }
+    }
+    Ok(out)
 }
 
 fn run(scenario: &J, obs_log: Option<Arc<Mutex<Vec<J>>>>) -> PyResult<J> {
@@ -131,6 +188,9 @@ pub(crate) fn run_battle(
         }))
     };
     b.policies = [policy(0), policy(1)];
+    for (seat, est) in estimates_from_json(scenario)?.iter().enumerate() {
+        b.set_observation_estimates(seat as u8, est).map_err(bad)?;
+    }
     b.set_logging(true);
 
     let sel: Vec<u8> = (0..n_selected).collect();

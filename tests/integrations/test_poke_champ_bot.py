@@ -137,6 +137,28 @@ def test_probe_matches_bot(bot):
     assert aj == af and aj.cands == af.cands
 
 
+@pytest.mark.parametrize("full,keep", [(1, 0), (0, 1), (1, 1)])
+def test_probe_obs_estimates_match_bot(bot, monkeypatch, full, keep):
+    """bot の OBS_FULL_LINEUP / OBS_KEEP_STATS (`_register_obs_estimates`, bot 5f6f94b) を fast_jpoke でも同じに効かせる。
+    jpoke エンジンの `_probe` と scores がビット一致し、推定値なし (0, 0) とは変わる。"""
+    from fast_jpoke.integrations.poke_champ_bot import decision as fd
+    bs, dec = bot["bs"], bot["decision"]
+    if not hasattr(dec, "OBS_FULL_LINEUP"):
+        pytest.skip("bot が OBS_* 未対応")
+    st, team, builds = _state(bs), _team(bs), _builds(bs)
+    monkeypatch.setattr(dec, "ENGINE", "jpoke")
+    kw = dict(lead=None, max_depth=1, time_limit=INF, growth=None)
+    base = fd.probe(st, team, builds, params={"OBS_FULL_LINEUP": 0, "OBS_KEEP_STATS": 0}, **kw)
+    monkeypatch.setattr(dec, "OBS_FULL_LINEUP", float(full))
+    monkeypatch.setattr(dec, "OBS_KEEP_STATS", float(keep))
+    sj = dec._probe(st, team, builds, **kw)
+    sf = fd.probe(st, team, builds, **kw)     # bot の現在値 (tunables) を読む
+    assert [(k.name, v) for k, v in sj.items()] == [(k.name, v) for k, v in sf.items()]
+    assert fd.tunables()["OBS_FULL_LINEUP"] == full and fd.tunables()["OBS_KEEP_STATS"] == keep
+    if full:
+        assert [(k.name, v) for k, v in sf.items()] != [(k.name, v) for k, v in base.items()]
+
+
 def test_choose_switch_matches_bot(bot):
     from fast_jpoke.integrations.poke_champ_bot import decision as fd
     bs, dec = bot["bs"], bot["decision"]
@@ -165,9 +187,9 @@ def test_sim_play_matches_bot(bot):
 
 
 @pytest.mark.slow
-def test_depth3_move_slot_error_is_index_error_without_panic_spam(bot, capfd):
-    """depth 3 の探索 sim で技スロット範囲外 (jpoke も同局面で resolve_move_at の IndexError)。
-    MoveIndexError (EngineError + IndexError) になり、Rust の panic メッセージが stderr に出ないこと。"""
+def test_depth3_resume_step_has_no_move_slot_error(bot, capfd):
+    """depth 3 の探索 sim の技スロット範囲外 (旧 MoveIndexError。jpoke も同局面で IndexError) が、jpoke 2026-12-21 の
+    再開 step の修正 (`_filter_resume_commands` 等) の追従で起きないこと。逐次と並列で同じ結果、stderr に panic が出ない。"""
     from fast_jpoke.integrations.poke_champ_bot import decision as fd
     from poke_champ_bot.meta import Meta
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -177,10 +199,11 @@ def test_depth3_move_slot_error_is_index_error_without_panic_spam(bot, capfd):
         sys.path.remove(str(ROOT / "scripts"))
     pos = ab.generated_positions(3, 7, Meta.load(), bot["bs"])[2]   # gen:7:2 (S5-BOT の到達率計測で落ちた局面)
     assert pos["id"] == "gen:7:2"
+    outs = []
     for th in (None, 4):
-        with pytest.raises(fj.MoveIndexError) as ei:
-            fd.probe(pos["state"], pos["team"], pos["builds"], lead=None, max_depth=3, time_limit=INF,
-                     growth=None, threads=th)
-        assert isinstance(ei.value, IndexError) and isinstance(ei.value, fj.EngineError)
-        assert "move slot out of range" in str(ei.value)
+        r = fd.probe_result(pos["state"], pos["team"], pos["builds"], lead=None, max_depth=3, time_limit=INF,
+                            growth=None, threads=th)
+        assert r.depth == 3
+        outs.append(r.scores)
+    assert outs[0] == outs[1]
     assert "panicked" not in capfd.readouterr().err

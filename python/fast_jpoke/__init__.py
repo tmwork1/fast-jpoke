@@ -40,11 +40,12 @@ except ImportError:  # 古いネイティブビルド (S5-PY 未マージ等): �
     del _name
 
 from fast_jpoke import data  # noqa: E402
+from fast_jpoke.observation import ObservationEstimate  # noqa: E402
 from fast_jpoke.compat.mega import get_mega_base, get_mega_forms  # noqa: E402  (ネイティブ優先)
 
 __version__ = version()
 
 __all__ = [
-    "version", "__version__", "data", "get_mega_base", "get_mega_forms",
+    "version", "__version__", "data", "get_mega_base", "get_mega_forms", "ObservationEstimate",
     *(n for n in _NATIVE_NAMES if n in globals()),
 ]

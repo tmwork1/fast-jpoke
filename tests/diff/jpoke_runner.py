@@ -70,7 +70,18 @@ def build_battle(scenario: dict[str, Any], strict: bool | None = None) -> Battle
         for spec in team:
             ply.team.append(build_pokemon(spec))
         players.append(ply)
-    return Battle(*players, seed=scenario["seed"], **scenario["options"])
+    battle = Battle(*players, seed=scenario["seed"], **scenario["options"])
+    apply_obs_estimates(battle, scenario)
+    return battle
+
+
+def apply_obs_estimates(battle: Battle, scenario: dict[str, Any]) -> None:
+    """シナリオの `obs_estimates` を `Battle.set_observation_estimates` で登録する。"""
+    from jpoke import ObservationEstimate
+    for seat, est in enumerate(scenario.get("obs_estimates") or [None, None]):
+        if est:
+            battle.set_observation_estimates(
+                battle.players[seat], {int(k): ObservationEstimate(**v) for k, v in est.items()})
 
 
 def run_jpoke(scenario: dict[str, Any], strict: bool | None = None,

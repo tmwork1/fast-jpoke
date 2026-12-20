@@ -171,7 +171,12 @@ PYTHONPATH=$(pwd)/python ../poke-champ-bot/.venv/Scripts/python.exe scripts/ab_e
   - F1: 探索 sim 内で自分の割り込み交代 (とんぼがえり等) が要ると入れ子の完全探索 (`interrupt="nested"`)。コスト増・稀に
     InvalidCommandError (jpoke と同じ例外を同じ局面で出す)。`probe(..., interrupt="fallback")` にすると jpoke 既定の
     fallback になり速く安定するが、判断は変わる。
-  - F2: decision の探索は観測マスクで相手の性格/努力値が まじめ/0 になる (推定型の性格・努力値は `_switch_risks` にしか効かない)。
+  - **観測の推定値 (F2/F3 の切替, 2026-12-21)**: `fj.Battle.set_observation_estimates(observer, {相手 team の添字: ObservationEstimate})`
+  (jpoke `Battle.set_observation_estimates` と同じ意味。値は `fast_jpoke.ObservationEstimate`・jpoke の `ObservationEstimate`・同じキーの
+  dict のどれでもよい)。`integrations.poke_champ_bot.decision.build_battle/probe/probe_result` は bot の `OBS_FULL_LINEUP` /
+  `OBS_KEEP_STATS` (`tunables()`、既定 0 = 無効) を読んで bot `_register_obs_estimates` と同じ推定値を登録する
+  (`estimates=` で直接渡すことも可)。jpoke エンジンとの A/B はビット一致。
+- F2: decision の探索は観測マスクで相手の性格/努力値が まじめ/0 になる (推定型の性格・努力値は `_switch_risks` にしか効かない)。
   - F3: 観測は相手の未登場個体を選出から外すので、公開済みの相手が全員倒れると TOD 勝ち (+inf) と評価される。
   - 修正するかは bot 側で判断 (修正すると jpoke との A/B は一致しなくなる)。
 - **時間依存パラメータ (growth) は再調整していない**: `DEFAULT_GROWTH = 100` は jpoke の「次の深さは直前の約 100 倍」の実測値。
@@ -181,13 +186,11 @@ PYTHONPATH=$(pwd)/python ../poke-champ-bot/.venv/Scripts/python.exe scripts/ab_e
   = 時間の無駄)。判断は変わるので、切替・A/B 確認の後に別途評価 (offline_eval の自己対戦) すること。
 - **depth 3 到達率** (max_depth=3, time_limit=1.5 s, growth=100): 逐次 38%、並列 8 で 65% (上の結果)。根の手数が多い局面
   (交代 + メガ) で depth 2 が重く、growth=100 の見積もりで depth 3 を諦める局面が多い。並列 (`FJ_THREADS`) で上がる。
-- **depth 3 で探索 sim 内の技スロット範囲外** (`fast_jpoke.MoveIndexError` = `EngineError` かつ `IndexError`): jpoke のバグを
-  そのまま再現したもの。F1 の入れ子探索で割り込み交代待ちの盤面から sim が step すると、予約済みの `SWITCH_i` が交代フェーズで
-  消費されず、行動順決定で技スロット i として解決される (i ≥ 技数で例外、i < 技数は無言でスロット i の技)。
-  max_depth=3・締切なしで 193 局面中 23 局面 (記録 10 / 生成 13) が該当し、うち 4 局面を jpoke の depth 3 で突合して同じく
-  `IndexError` (`resolve_move_at`) を確認。例外は `choose_action` から出て agent の `_think` が軽量判断に落とす (jpoke と同じ)。
-  `except IndexError` でも `except fast_jpoke.EngineError` でも捕まる。Rust の panic メッセージは stderr に出さない
-  (fj-py の panic フック。調査時は `FAST_JPOKE_PANIC_TRACE=1`)。`interrupt="fallback"` (F1 の修正) では入れ子探索が無く、該当 23 局面とも正常終了する。
+- **depth 3 で探索 sim 内の技スロット範囲外 (解消済み, 2026-12-21)**: 以前は F1 の入れ子探索で割り込み交代待ちの盤面から
+  sim が step すると予約済みの `SWITCH_i` が技スロット i として解決され `fast_jpoke.MoveIndexError` (193 局面中 23) になっていた。
+  jpoke の修正 (`_filter_resume_commands`・交代フェーズでの未消費交代の実行・観測盤面の空予約スキップ・ターン末の予約破棄) に
+  追従し、同じ 193 局面 (max_depth=3・締切なし、並列 8) で例外 0。`MoveIndexError` 型は残す (エンジン内部の想定外用)。
+  bot の agent `_think` の軽量判断への退避は depth 3 でも起きなくなる。
 - **控えの攻撃側**: `fj.Battle.calc_damages` は攻撃側が場に居なければ技・持ち物によらず ValueError (jpoke 2026-12-21 以降と同じ契約・文言)。
 - **sim_eval**:
   - `FastSimulator.unevaluable` は `fj.check_team` も見る: fast_jpoke に未移植の効果を持つチームは評価不能になる (jpoke では評価できる)。

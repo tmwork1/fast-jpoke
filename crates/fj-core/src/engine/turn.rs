@@ -462,6 +462,34 @@ mod tests {
         assert_eq!(b.tc.pending_winner_log, Some((0, 1)));
     }
 
+    /// `_filter_resume_commands`: 保留中の席は交代だけ、保留中でない席は予約が空のときだけ (交代は行動順の決定前のみ)。
+    #[test]
+    fn filter_resume_commands_rules() {
+        let mut b = test_battle(vec![mon(100), mon(100)], vec![mon(100), mon(100)]);
+        b.states[0].interrupt = Interrupt::Pivot;
+        let f = |b: &crate::state::Battle, c0, c1| b.filter_resume_commands([c0, c1]);
+        assert_eq!(
+            f(&b, Command::Move(0), Command::Move(0)),
+            [None, Some(Command::Move(0))]
+        );
+        assert_eq!(
+            f(&b, Command::Switch(1), Command::Switch(1)),
+            [Some(Command::Switch(1)), Some(Command::Switch(1))]
+        );
+        // 行動順が決定済み (交代以外で行動枠に入った席がある) なら交代は捨てる
+        b.tc.action_order.push(1);
+        assert_eq!(
+            f(&b, Command::Switch(1), Command::Switch(1)),
+            [Some(Command::Switch(1)), None]
+        );
+        // 予約が残っている席は捨てる
+        b.states[1].reserve_command(Command::Move(0));
+        assert_eq!(
+            f(&b, Command::Switch(1), Command::Move(0)),
+            [Some(Command::Switch(1)), None]
+        );
+    }
+
     #[test]
     fn interrupts_and_stale_commands() {
         let mut b = test_battle(vec![mon(100), mon(100)], vec![mon(100)]);
@@ -569,6 +597,7 @@ pub(crate) mod test_util {
             test: Default::default(),
             policies: Default::default(),
             obs_stub: Default::default(),
+            obs_estimates: Default::default(),
             late_field_activation: false,
             last_used_move: None,
             round_used_turn: None,
