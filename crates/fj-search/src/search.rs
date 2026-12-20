@@ -711,7 +711,7 @@ mod tests {
         }
     }
 
-    /// branch_nth(base + k) の子 = 逐次 branch の k 番目の子 (探索 sim として同じ評価値)。
+    /// branch_nth(k) (親の reseed_count からの相対) の子 = 逐次 branch の k 番目の子 (探索 sim として同じ評価値)。
     #[test]
     fn branch_nth_children_match_branch() {
         let mut b = battle3(4);
@@ -788,6 +788,83 @@ mod tests {
             };
             assert_eq!(ic.seat, 1);
             assert!(!ic.cmd.is_switch());
+        }
+    }
+
+    /// Nested の入れ子探索の中で起きる不正コマンドが外側の evaluate_commands まで Abort::Invalid で抜ける。
+    /// 局面と期待値は jpoke 参照 `tests/search/test_nested_invalid_ref.py` (jpoke: `Invalid command type for op: SWITCH_1.`)。
+    /// 自分の とんぼがえり の交代フェーズ観測 (相手 required=Move) → 探索 sim で交代先 (HP 1) が倒れ →
+    /// 入れ子 obs2 の相手候補 (from_observation 補完の SWITCH) が required=Move と不一致。
+    #[test]
+    fn nested_inner_invalid_command() {
+        use fj_core::fj_data::Ability;
+        use fj_core::MonRef;
+        let m = |s: &str, mv: &str| {
+            let mut b = PokemonBuild::new(Species::from_name(s).unwrap());
+            b.moves = [Move::from_name(mv).unwrap()].into_iter().collect();
+            b.ability = Ability::None;
+            Pokemon::new(&b)
+        };
+        let t0 = [
+            m("ガブリアス", "とんぼがえり"),
+            m("ピカチュウ", "でんこうせっか"),
+            m("カビゴン", "のしかかり"),
+        ];
+        let t1 = [
+            m("カビゴン", "のしかかり"),
+            m("ピカチュウ", "でんこうせっか"),
+            m("ミミッキュ", "じゃれつく"),
+        ];
+        for (th, im) in [
+            (Threads::Sequential, InterruptMode::Nested),
+            (Threads::Rayon(2), InterruptMode::Nested),
+            (Threads::Sequential, InterruptMode::Fallback),
+        ] {
+            let mut b = Battle::new(
+                [
+                    t0.clone().into_iter().collect(),
+                    t1.clone().into_iter().collect(),
+                ],
+                11,
+                3,
+                BattleOption {
+                    open_sheet: true,
+                    terastal: false,
+                    mega_evolution: true,
+                    ..BattleOption::default()
+                },
+            );
+            b.start([&[0, 1, 2], &[0, 1, 2]]);
+            for i in 1..3 {
+                b.mon_mut(MonRef::new(0, i)).hp = 1;
+            }
+            type Out = Arc<Mutex<Option<Result<Scores, Abort>>>>;
+            let out: Out = Arc::default();
+            let o2 = Arc::clone(&out);
+            let c = cfg(th, im, Aggregate::Minimax);
+            b.policies[0] = SwitchPolicy::External(Arc::new(move |b: &mut Battle, seat: u8| {
+                if b.phase == Phase::Switch && o2.lock().unwrap().is_none() {
+                    let r = b.with_observation(seat, |obs| {
+                        evaluate_commands(obs, seat, 1, &c, None, &SearchCtl::new(None))
+                    });
+                    *o2.lock().unwrap() = Some(r);
+                }
+                b.state(seat).last_available[0]
+            }));
+            b.step_auto();
+            let r = out.lock().unwrap().take().expect("交代要求が来ない");
+            match im {
+                InterruptMode::Nested => assert_eq!(
+                    r,
+                    Err(Abort::Invalid(InvalidCommand {
+                        seat: 1,
+                        cmd: Command::Switch(1)
+                    })),
+                    "{th:?}"
+                ),
+                // Fallback では入れ子探索をしないので不正コマンドは起きない
+                InterruptMode::Fallback => assert!(r.is_ok(), "{r:?}"),
+            }
         }
     }
 

@@ -65,6 +65,22 @@ def test_invalid_command():
     assert b.turn == 0  # 盤面は変わらない
     b.step("MOVE_0", "MOVE_0")
     assert b.turn == 1
+    fresh = _started()
+    fresh.step("MOVE_0", "MOVE_0")
+    assert b.team(0) == fresh.team(0) and b.team(1) == fresh.team(1)  # 不正コマンドで状態が壊れていない
+
+
+def test_calc_damages_benched_attacker_is_value_error():
+    team = [PIKA, dict(name="カビゴン", moves=["のしかかり"])]
+    b = n.Battle(team, team, n_selected=2, seed=5)
+    b.start(([0, 1], [0, 1]))
+    before = (b.team(0), b.team(1))
+    with pytest.raises(ValueError, match="場に出ていない"):  # jpoke foe() の ValueError
+        b.calc_damages((0, 1), (1, 0), "のしかかり")
+    assert (b.team(0), b.team(1)) == before
+    assert b.calc_damages((0, 0), (1, 1), "10まんボルト")[0] > 0  # 防御側は控えでも可
+    b.step("MOVE_0", "MOVE_0")
+    assert b.turn == 1
 
 
 def test_engine_error_not_started_and_restart():

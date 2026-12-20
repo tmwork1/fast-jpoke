@@ -37,9 +37,11 @@ impl Battle {
     /// `Battle.step(commands)` の fallible 版: 検証 (席 0 → 1) に落ちたら盤面を変えずに
     /// `Err(InvalidCommand)` (jpoke `InvalidCommandError`, `core/battle.py:1275-1279`)。
     /// 探索 sim (Nested の入れ子交代) と PyO3 `Battle.step` が使う。開始前の呼び出しは panic のまま。
+    /// 型検査に加え、範囲外の技スロット・交代先 (`command_in_range`) も実行前に `Err` にする
+    /// (jpoke は実行途中の IndexError。fj は panic で盤面が壊れるため)。
     pub fn try_step(&mut self, cmds: [Command; 2]) -> Result<(), InvalidCommand> {
         for (seat, &cmd) in cmds.iter().enumerate() {
-            if !self.validate_command(seat as u8, cmd) {
+            if !self.validate_command(seat as u8, cmd) || !self.command_in_range(seat as u8, cmd) {
                 return Err(InvalidCommand {
                     seat: seat as u8,
                     cmd,

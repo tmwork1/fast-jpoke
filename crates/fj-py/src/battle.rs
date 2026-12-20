@@ -9,9 +9,7 @@ use std::sync::Arc;
 use fj_core::event::gen_dispatch::is_ported;
 use fj_core::event::{effect_handlers, EffectRef};
 use fj_core::fj_data::{mega, GlobalField, SideField};
-use fj_core::{
-    Battle, BattleOption, Command, InvalidCommand, MonRef, Phase, Stat, StatReason, SwitchPolicy,
-};
+use fj_core::{Battle, BattleOption, MonRef, Phase, Stat, StatReason, SwitchPolicy};
 use fj_search::policy::PolicySink;
 use fj_search::PreparedTeam;
 use pyo3::exceptions::{PyIndexError, PyTypeError, PyValueError};
@@ -169,27 +167,6 @@ impl PyBattle {
         }
         Ok(())
     }
-    /// jpoke は型 (技/交代) しか検証せず、存在しない技スロット・交代先は IndexError 等になる。
-    /// 盤面を壊さないよう、イベントを起こさない構造検査 (スロット・選出の範囲) だけ先に行う。
-    fn check_structure(&self, seat: u8, c: Command) -> PyResult<()> {
-        let st = self.inner.state(seat);
-        let ok = match c {
-            Command::Struggle | Command::Forced => true,
-            Command::Switch(i) => st.selected.contains(&i),
-            Command::Move(i)
-            | Command::Terastal(i)
-            | Command::Megaevol(i)
-            | Command::Gigamax(i)
-            | Command::Zmove(i) => st
-                .active
-                .is_some_and(|a| (i as usize) < st.team[a as usize].moves.len()),
-        };
-        if ok {
-            Ok(())
-        } else {
-            Err(errors::invalid_command(InvalidCommand { seat, cmd: c }))
-        }
-    }
     fn guard<R>(&mut self, f: impl FnOnce(&mut Battle) -> PyResult<R>) -> PyResult<R> {
         let (seed, turn) = (self.inner.seed, self.inner.turn);
         let b = &mut self.inner;
@@ -262,9 +239,7 @@ impl PyBattle {
     fn step(&mut self, py: Python<'_>, cmd0: &str, cmd1: &str) -> PyResult<()> {
         let cmds = [convert::command(cmd0)?, convert::command(cmd1)?];
         self.require_started()?;
-        for (seat, &c) in cmds.iter().enumerate() {
-            self.check_structure(seat as u8, c)?;
-        }
+        // 範囲外の技スロット・交代先も try_step が実行前に弾く (盤面不変)。
         self.guard(|b| {
             py.detach(|| b.try_step(cmds))
                 .map_err(errors::invalid_command)
@@ -566,7 +541,11 @@ impl PyBattle {
                 .ok_or_else(|| PyIndexError::new_err(format!("move slot: {slot}")))?
                 .id
         };
-        self.guard(|b| Ok(b.query_calc_damages(a, d, mv, critical).to_vec()))
+        self.guard(|b| {
+            b.try_query_calc_damages(a, d, mv, critical)
+                .map(|r| r.to_vec())
+                .map_err(PyValueError::new_err)
+        })
     }
     /// fj-search `policy::switch_risks` → `{team 添字: 被ダメ率}` (sel 順)。
     fn switch_risks(&mut self, py: Python<'_>, seat: u8, sel: Vec<u8>) -> PyResult<Py<PyAny>> {

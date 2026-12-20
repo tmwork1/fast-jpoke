@@ -205,6 +205,19 @@ impl Battle {
             t => cmd.is_type(t),
         }
     }
+    /// 構造検査 (fj 独自, イベントなし): 技スロット・交代先がチームの範囲内か。jpoke は範囲外を
+    /// 実行途中の IndexError にする (盤面は途中まで進む)。fj は `try_step` の実行前に弾いて盤面を守る。
+    /// 選出外 (チーム内) の交代先は jpoke と同じく許す (観測由来盤面の交代補完が使う)。
+    pub fn command_in_range(&self, seat: u8, cmd: Command) -> bool {
+        let st = self.state(seat);
+        match cmd {
+            Command::Struggle | Command::Forced | Command::Gigamax(_) | Command::Zmove(_) => true,
+            Command::Switch(i) => (i as usize) < st.team.len(),
+            Command::Move(i) | Command::Terastal(i) | Command::Megaevol(i) => st
+                .active
+                .is_some_and(|a| (i as usize) < st.team[a as usize].moves.len()),
+        }
+    }
     /// `_can_use_megaevol(state)` (`:252-265`)。
     pub fn can_use_megaevol(&self, seat: u8) -> bool {
         let st = self.state(seat);
@@ -245,6 +258,26 @@ mod tests {
         assert!(b.validate_command(0, Command::Switch(1)));
         b.states[0].required_command_type = Some(CommandType::Move);
         assert!(b.validate_command(0, Command::Struggle));
+    }
+
+    /// 範囲外の技スロット・交代先は try_step が実行前に弾く (盤面不変)。チーム内なら選出外でも可。
+    #[test]
+    fn try_step_rejects_out_of_range_before_mutating() {
+        let mut b = test_battle(vec![mon(100), mon(100)], vec![mon(100)]);
+        assert!(!b.command_in_range(0, Command::Move(0))); // 技 0 個
+        assert!(b.command_in_range(0, Command::Switch(1)));
+        assert!(!b.command_in_range(0, Command::Switch(2)));
+        assert!(b.command_in_range(0, Command::Struggle));
+        let turn = b.turn;
+        let e = b
+            .try_step([Command::Struggle, Command::Switch(4)])
+            .unwrap_err();
+        assert_eq!((e.seat, e.cmd), (1, Command::Switch(4)));
+        let e = b
+            .try_step([Command::Megaevol(0), Command::Struggle])
+            .unwrap_err();
+        assert_eq!(e.seat, 0);
+        assert_eq!(b.turn, turn);
     }
 
     #[test]

@@ -376,6 +376,24 @@ impl Battle {
     ) -> DamageRolls {
         self.with_query_move(att, def, mv, |b, m| b.calc_damages(att, def, m, critical))
     }
+    /// `query_calc_damages` の fallible 版 (PyO3 用)。攻撃側が場に居なければ実行前に `Err`
+    /// (jpoke は `foe(attacker)` の ValueError。fj の `foe` は panic で、技ハンドラ登録の途中で盤面が壊れる)。
+    /// jpoke との差: 道具なしの なげつける だけは jpoke が foe を引かず `[0]` を返す (fj は Err)。
+    pub fn try_query_calc_damages(
+        &mut self,
+        att: MonRef,
+        def: MonRef,
+        mv: Move,
+        critical: bool,
+    ) -> Result<DamageRolls, String> {
+        if !self.is_active(att) {
+            return Err(format!(
+                "{} は場に出ていないため、相手のポケモンを特定できません。",
+                self.mon(att).name().name()
+            ));
+        }
+        Ok(self.query_calc_damages(att, def, mv, critical))
+    }
     /// `Battle.roll_damage` (`core/battle.py:1676`)。
     pub fn query_roll_damage(&mut self, att: MonRef, def: MonRef, mv: Move, critical: bool) -> i64 {
         self.with_query_move(att, def, mv, |b, m| b.roll_damage(att, def, m, critical))
