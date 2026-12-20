@@ -2,16 +2,23 @@
 //!
 //! 逐次 (`Threads::Sequential`) は jpoke と scores ビット一致・同一 reseed 系列・同一 nodes。
 //! 探索 sim の step は `Battle::try_step` (不正コマンドは `Abort::Invalid`)。
-#![allow(unused_variables, dead_code)] // 実装時に外す
+//!
+//! Nested (§1.2.3) の入れ子探索は `SwitchPolicy::External` の closure 内で走る。closure は `'static`
+//! なので `SearchCtl` を借用できない。入れ子の打ち切り・ノード数・unsupported はスレッドローカル
+//! (`NESTED`) に記録し、外側は各 `try_step` 直後に回収する (方策は step と同じスレッドで同期的に
+//! 呼ばれるので、並列タスク間でも混ざらない)。
 
+use std::cell::Cell;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use arrayvec::ArrayVec;
-use fj_core::{Battle, CmdList, Command, InvalidCommand};
+use fj_core::{Battle, CmdList, Command, CommandType, InvalidCommand, Phase, SwitchPolicy};
 
-use crate::config::SearchConfig;
+use crate::config::{Aggregate, InterruptMode, SearchConfig, Threads};
+use crate::eval::{blend, evaluate, py_min};
 use crate::policy::Belief;
 
 /// 候補手ごとのスコア (挿入順 = my_commands 順。jpoke の dict と同順)。
@@ -59,7 +66,7 @@ pub struct SearchCtl {
     /// 0 なし / 1 締切 / 2 不正コマンド (詳細は `invalid`)。
     pub abort: AtomicU8,
     pub invalid: Mutex<Option<InvalidCommand>>,
-    /// 生成した探索ノード数 (jpoke `_nodes`。入れ子は別カウンタ)。
+    /// 生成した探索ノード数 (jpoke `nodes_expanded`。入れ子探索のノードも含む)。
     pub nodes: AtomicU64,
     /// 探索 sim で `Battle::unsupported` が立った (sim_eval の SimStatus::Unsupported 集約, §2.6)。
     pub unsupported: AtomicBool,
@@ -80,6 +87,41 @@ impl SearchCtl {
             _ => self.invalid.lock().unwrap().map(Abort::Invalid),
         }
     }
+    /// 打ち切りを記録する (締切は他の並列タスクも止める。不正コマンドは最初の 1 件を保持)。
+    pub(crate) fn record(&self, a: Abort) {
+        match a {
+            Abort::Deadline => {
+                let _ = self
+                    .abort
+                    .compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
+            }
+            Abort::Invalid(e) => {
+                let mut g = self.invalid.lock().unwrap();
+                if g.is_none() {
+                    *g = Some(e);
+                }
+                drop(g);
+                let _ = self
+                    .abort
+                    .compare_exchange(0, 2, Ordering::Relaxed, Ordering::Relaxed);
+            }
+        }
+    }
+    /// 締切の確認 (`_ProbePlayer._node_limit_reached` の前半, `decision.py:130-135`)。
+    /// 締切なしなら常に Ok (他タスクの不正コマンドでは止めない = 並列でも最初の不正が決定的)。
+    #[inline]
+    pub(crate) fn check_deadline(&self) -> Result<(), Abort> {
+        if let Some(d) = self.deadline {
+            if self.abort.load(Ordering::Relaxed) == 1 {
+                return Err(Abort::Deadline);
+            }
+            if Instant::now() > d {
+                self.record(Abort::Deadline);
+                return Err(Abort::Deadline);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// decision `_probe` の結果 (PHASE4_5 §2.3)。
@@ -93,6 +135,75 @@ pub struct ProbeResult {
     pub depth_secs: ArrayVec<f64, 8>,
     /// 締切で破棄した深さ。
     pub aborted_depth: Option<u8>,
+}
+
+/// 入れ子探索 (External closure 内) から外側への持ち出し (スレッドローカル)。
+#[derive(Clone, Copy, Default)]
+struct NestedOut {
+    abort: Option<Abort>,
+    nodes: u64,
+    unsupported: bool,
+}
+
+thread_local! {
+    static NESTED: Cell<NestedOut> = const {
+        Cell::new(NestedOut { abort: None, nodes: 0, unsupported: false })
+    };
+}
+
+/// Nested closure が捕捉する設定 (§2.4)。
+struct NestedCtx {
+    me: u8,
+    max_plies: u8,
+    cfg: SearchConfig,
+    deadline: Option<Instant>,
+}
+
+impl NestedCtx {
+    /// `TreeSearchPlayer.choose_command` (`_searching=False`) の入れ子探索:
+    /// `obs2 = sim.build_observation(me)` → `_searching=True, nodes=0` → `_best_command(obs2, max_plies)`。
+    fn choose(&self, b: &mut Battle, seat: u8) -> Command {
+        let first = b
+            .state(seat)
+            .last_available
+            .first()
+            .copied()
+            .unwrap_or(Command::Struggle);
+        // 同じ step 内の先行呼び出しの記録を退避 (入れ子の step_and_eval が NESTED を回収するため)。
+        let prev = NESTED.with(|n| n.take());
+        if prev.abort.is_some() {
+            NESTED.with(|n| n.set(prev));
+            return first; // 既に打ち切り済み (この sim は捨てられる)
+        }
+        let ctl = SearchCtl::new(self.deadline);
+        let r = b.with_observation(seat, |obs2| {
+            obs2.policies[seat as usize] = SwitchPolicy::FallbackCopy;
+            let mut s = Searcher {
+                me: self.me,
+                max_plies: self.max_plies,
+                cfg: &self.cfg,
+                ctl: &ctl,
+                belief: None,
+                searching: true,
+                nodes: 0,
+            };
+            let r = s.best_command(obs2, self.max_plies);
+            (r, s.nodes)
+        });
+        NESTED.with(|n| {
+            let mut o = prev;
+            o.nodes += r.1;
+            o.unsupported |= ctl.unsupported.load(Ordering::Relaxed);
+            if let Err(a) = r.0 {
+                o.abort.get_or_insert(a);
+            }
+            n.set(o);
+        });
+        match r.0 {
+            Ok((c, _)) => c,
+            Err(_) => first,
+        }
+    }
 }
 
 /// 1 回の探索の状態 (jpoke TreeSearchPlayer のインスタンス変数: `_max_plies`, `_nodes`, `_searching`)。
@@ -110,14 +221,40 @@ pub struct Searcher<'a> {
 }
 
 impl<'a> Searcher<'a> {
+    #[inline]
+    fn op(&self) -> u8 {
+        1 - self.me
+    }
+
     /// `toplevel_commands(b)` (`tree_search_player.py:363-396`)。
     pub fn toplevel_commands(&mut self, b: &mut Battle) -> (CmdList, CmdList) {
-        todo!("S4-SRCH")
+        let (me, op) = (self.me, self.op());
+        let my = b.available_commands(me);
+        let mut opp = b.available_commands(op);
+        if let Some(by) = self.belief {
+            crate::policy::fill_from_belief(b, op, by);
+            for c in self.resolve_estimated(b, op) {
+                if !opp.contains(&c) {
+                    opp.push(c);
+                }
+            }
+        }
+        (my, opp)
     }
+
     /// `_resolve_estimated_commands(b, s)` (`tree_search_player.py:424-444`)。
     pub fn resolve_estimated(&mut self, b: &mut Battle, seat: u8) -> CmdList {
-        todo!("S4-SRCH")
+        let req = b.state(seat).required_command_type;
+        if req == Some(CommandType::Switch) {
+            return b.available_switch_commands(seat, false);
+        }
+        let mut cs = b.available_action_commands(seat);
+        if !matches!(req, None | Some(CommandType::Any)) {
+            cs.retain(|c| c.is_type(req));
+        }
+        cs
     }
+
     /// `_score_commands` (`tree_search_player.py:300-329`)。
     pub fn score_commands(
         &mut self,
@@ -127,8 +264,17 @@ impl<'a> Searcher<'a> {
         plies: u8,
         respect_node_limit: bool,
     ) -> Result<Scores, Abort> {
-        todo!("S4-SRCH")
+        let mut scores = Scores::default();
+        for &m in my {
+            if respect_node_limit && self.node_limit_reached()? {
+                break;
+            }
+            let s = self.score_command(b, m, opp, plies)?;
+            scores.0.push((m, s));
+        }
+        Ok(scores)
     }
+
     /// `_score_command` (`minimax_player.py:19-50` / blend `decision.py:150-165`)。
     pub fn score_command(
         &mut self,
@@ -137,30 +283,143 @@ impl<'a> Searcher<'a> {
         opp: &[Command],
         plies: u8,
     ) -> Result<f64, Abort> {
-        todo!("S4-SRCH")
+        match self.cfg.aggregate {
+            Aggregate::Minimax => {
+                let mut worst = f64::INFINITY;
+                for &o in opp {
+                    if self.node_limit_reached()? {
+                        break;
+                    }
+                    let mut sim = b.branch();
+                    worst = py_min(worst, self.step_and_eval(&mut sim, m, o, plies)?);
+                }
+                Ok(worst)
+            }
+            Aggregate::Blend { w, win_value } => {
+                let mut vals = ArrayVec::<f64, 24>::new();
+                for &o in opp {
+                    if self.node_limit_reached()? {
+                        break;
+                    }
+                    let mut sim = b.branch();
+                    vals.push(self.step_and_eval(&mut sim, m, o, plies)?);
+                }
+                Ok(blend(&vals, w, win_value))
+            }
+        }
     }
+
+    /// 分岐 1 つ: `configure_sim` → `sim.step({me: m, op: o})` → `nodes += 1` → `_evaluate_node`。
+    pub(crate) fn step_and_eval(
+        &mut self,
+        sim: &mut Battle,
+        m: Command,
+        o: Command,
+        plies: u8,
+    ) -> Result<f64, Abort> {
+        self.cfg.configure_sim(sim);
+        let cmds = if self.me == 0 { [m, o] } else { [o, m] };
+        let r = sim.try_step(cmds);
+        let nested = NESTED.with(|n| n.replace(NestedOut::default()));
+        self.nodes += nested.nodes;
+        if nested.unsupported || sim.unsupported {
+            self.ctl.unsupported.store(true, Ordering::Relaxed);
+        }
+        r.map_err(Abort::Invalid)?;
+        if let Some(a) = nested.abort {
+            self.ctl.record(a);
+            return Err(a);
+        }
+        self.nodes += 1;
+        self.evaluate_node(sim, plies)
+    }
+
     /// `_evaluate_node` (`tree_search_player.py:398-404`)。
     pub fn evaluate_node(&mut self, sim: &mut Battle, plies: u8) -> Result<f64, Abort> {
-        todo!("S4-SRCH")
+        if sim.judge_winner().is_some() || plies <= 1 {
+            return Ok(evaluate(sim, self.me, self.cfg.boost_w, self.cfg.status_w));
+        }
+        Ok(self.best_command(sim, plies - 1)?.1)
     }
+
     /// `_best_command` (`tree_search_player.py:234-298`)。plies == max_plies なら toplevel 経路。
     pub fn best_command(&mut self, b: &mut Battle, plies: u8) -> Result<(Command, f64), Abort> {
-        todo!("S4-SRCH")
+        let (me, op) = (self.me, self.op());
+        let (my, opp) = if plies == self.max_plies {
+            let (my, opp) = self.toplevel_commands(b);
+            if my.is_empty() || opp.is_empty() {
+                return Ok((fallback(b, me), f64::NAN));
+            }
+            (my, opp)
+        } else {
+            let old = b.phase;
+            b.phase = Phase::Action;
+            let my = b.available_commands(me);
+            let opp = b.available_commands(op);
+            b.state_mut(me).required_command_type = Some(CommandType::Any);
+            b.state_mut(op).required_command_type = Some(CommandType::Any);
+            b.phase = old;
+            if my.is_empty() || opp.is_empty() {
+                let v = evaluate(b, me, self.cfg.boost_w, self.cfg.status_w);
+                return Ok((Command::Struggle, v));
+            }
+            (my, opp)
+        };
+        let scores = self.score_commands(b, &my, &opp, plies, true)?;
+        let mut best = (my[0], f64::NEG_INFINITY);
+        for &(c, s) in scores.0.iter() {
+            if s > best.1 {
+                best = (c, s);
+            }
+        }
+        Ok(best)
     }
+
     /// `_node_limit_reached` (`tree_search_player.py:360` + `decision.py:130-135`)。締切超過は Err。
     pub fn node_limit_reached(&self) -> Result<bool, Abort> {
-        todo!("S4-SRCH")
+        self.ctl.check_deadline()?;
+        Ok(self.cfg.max_nodes.is_some_and(|n| self.nodes >= n))
     }
-    /// 探索開始時の方策配線 (§2.4): `obs.policies[1-me] = FirstLegal`、
-    /// `obs.policies[me] = FallbackCopy` (Fallback) / `External(nested)` (Nested)。
+
+    /// 探索開始時の方策配線 (§2.4): `obs.policies[1-me] = FirstLegal` (観測由来なら `obs_stub` 由来の
+    /// 代役のまま)、`obs.policies[me] = FallbackCopy` (Fallback) / `External(nested)` (Nested)。
     pub fn wire_policies(&self, obs: &mut Battle) {
-        todo!("S4-SRCH")
+        let (me, op) = (self.me as usize, self.op() as usize);
+        if !obs.from_observation {
+            obs.policies[op] = SwitchPolicy::FirstLegal;
+        }
+        obs.policies[me] = match self.cfg.interrupt {
+            InterruptMode::Fallback => SwitchPolicy::FallbackCopy,
+            InterruptMode::Nested => {
+                let ctx = Arc::new(NestedCtx {
+                    me: self.me,
+                    max_plies: self.max_plies,
+                    cfg: self.cfg.clone(),
+                    deadline: self.ctl.deadline,
+                });
+                SwitchPolicy::External(Arc::new(move |b: &mut Battle, seat: u8| {
+                    ctx.choose(b, seat)
+                }))
+            }
+        };
     }
+}
+
+/// `TreeSearchPlayer.fallback` (`tree_search_player.py:99-106`): `b.available_commands(me)` から
+/// `b.decision_rng` で choice。候補が空なら STRUGGLE (jpoke は IndexError)。
+fn fallback(b: &mut Battle, me: u8) -> Command {
+    let cmds = b.available_commands(me);
+    if cmds.is_empty() {
+        return Command::Struggle;
+    }
+    let i = b.decision_rng().choice_index(cmds.len());
+    cmds[i]
 }
 
 /// jpoke `evaluate_commands(obs)` (`tree_search_player.py:446-475`)。`obs` は観測済み盤面。
 /// 呼び出しで `obs.reseed_count` と推定記入 (belief あり時) が進む = jpoke と同じ。
 /// `cfg.threads` が Rayon ならトップのみ並列 (`fork::par_score_commands`)。
+/// `max_nodes` は jpoke 同様この呼び出し中 (入れ子含む) 無効。`obs.policies` は呼び出し後に元へ戻す。
 pub fn evaluate_commands(
     obs: &mut Battle,
     me: u8,
@@ -169,7 +428,48 @@ pub fn evaluate_commands(
     belief: Option<&Belief>,
     ctl: &SearchCtl,
 ) -> Result<Scores, Abort> {
-    todo!("S4-SRCH")
+    let mut c = cfg.clone();
+    c.max_nodes = None;
+    let cfg = &c;
+    let mut s = Searcher {
+        me,
+        max_plies,
+        cfg,
+        ctl,
+        belief,
+        searching: false,
+        nodes: 0,
+    };
+    let (my, opp) = s.toplevel_commands(obs);
+    if opp.is_empty() {
+        return Ok(Scores::default());
+    }
+    let saved = obs.policies.clone();
+    s.wire_policies(obs);
+    let r = match cfg.threads {
+        Threads::Sequential => s.score_commands(obs, &my, &opp, max_plies, false),
+        Threads::Rayon(_) => {
+            let eval_child = |mut child: Battle, i: usize, j: usize| -> Result<f64, Abort> {
+                let mut cs = Searcher {
+                    me,
+                    max_plies,
+                    cfg,
+                    ctl,
+                    belief,
+                    searching: false,
+                    nodes: 0,
+                };
+                let v = cs.step_and_eval(&mut child, my[i], opp[j], max_plies);
+                ctl.nodes.fetch_add(cs.nodes, Ordering::Relaxed);
+                v
+            };
+            crate::fork::par_score_commands(obs, &my, &opp, cfg, ctl, eval_child)
+                .map(|v| Scores(v.into_iter().collect()))
+        }
+    };
+    obs.policies = saved;
+    ctl.nodes.fetch_add(s.nodes, Ordering::Relaxed);
+    r
 }
 
 /// `_ProbePlayer.choose_command` の反復深化 (`decision.py:171-195`)。`obs` は観測済み盤面。
@@ -179,12 +479,426 @@ pub fn iterative_deepening(
     me: u8,
     cfg: &SearchConfig,
 ) -> Result<ProbeResult, SearchError> {
-    todo!("S4-SRCH")
+    if matches!(cfg.threads, Threads::Rayon(_)) && cfg.max_nodes.is_some() {
+        return Err(SearchError::Config(
+            "threads (並列) と max_nodes は併用できない".into(),
+        ));
+    }
+    let t0 = Instant::now();
+    let mut res = ProbeResult::default();
+    let mut last = 0.0f64;
+    for depth in 1..=cfg.max_depth {
+        if depth > 1 {
+            if let Some(tl) = cfg.time_limit {
+                if t0.elapsed().as_secs_f64() + last * cfg.growth > tl.as_secs_f64() {
+                    break;
+                }
+            }
+        }
+        let t1 = Instant::now();
+        let deadline = if depth == 1 {
+            None
+        } else {
+            cfg.time_limit.map(|tl| t0 + tl)
+        };
+        let ctl = SearchCtl::new(deadline);
+        let r = evaluate_commands(obs, me, depth, cfg, None, &ctl);
+        res.nodes += ctl.nodes.load(Ordering::Relaxed);
+        match r {
+            Ok(s) => {
+                res.scores = s;
+                res.depth_done = depth;
+                last = t1.elapsed().as_secs_f64();
+                let _ = res.depth_secs.try_push(last);
+            }
+            Err(Abort::Deadline) => {
+                res.aborted_depth = Some(depth);
+                break;
+            }
+            Err(Abort::Invalid(e)) => return Err(e.into()),
+        }
+    }
+    Ok(res)
 }
 
 /// decision `_probe` の `battle.step()` 以降 (`decision.py:357-401`): `resolve_command_at("action")` の
 /// 前準備 (両席 `last_available` / `required=Any`, phase=Action) → `build_observation(me)` → 反復深化。
-/// `b` は同期済みの本物の盤面 (b 自体の状態は jpoke と同じだけ変わる)。
+/// `b` は同期済みの本物の盤面 (b 自体の状態は jpoke と同じだけ変わる)。エンジンの panic は `Engine`。
 pub fn probe(b: &mut Battle, me: u8, cfg: &SearchConfig) -> Result<ProbeResult, SearchError> {
-    todo!("S4-SRCH")
+    catch_unwind(AssertUnwindSafe(|| {
+        let old = b.phase;
+        b.phase = Phase::Action;
+        for i in 0..2u8 {
+            let cmds = b.available_commands(i);
+            let st = b.state_mut(i);
+            st.last_available = cmds;
+            st.required_command_type = Some(CommandType::Any);
+        }
+        let r = b.with_observation(me, |obs| iterative_deepening(obs, me, cfg));
+        b.phase = old;
+        r
+    }))
+    .unwrap_or_else(|e| {
+        let msg = e
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_else(|| "panic".into());
+        Err(SearchError::Engine(msg))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use fj_core::fj_data::{Move, Species};
+    use fj_core::{BattleOption, Pokemon, PokemonBuild};
+
+    use super::*;
+
+    fn mon(species: &str, moves: &[&str]) -> Pokemon {
+        let mut b = PokemonBuild::new(Species::from_name(species).unwrap());
+        b.moves = moves.iter().map(|m| Move::from_name(m).unwrap()).collect();
+        Pokemon::new(&b)
+    }
+
+    /// 3v3 (ハンドラなし攻撃技 + とんぼがえり)。start 済み、phase=Action・両席 last_available 設定済み。
+    fn battle3(seed: u32) -> Battle {
+        let t0 = [
+            mon("ガブリアス", &["じしん", "ドラゴンクロー", "かげうち"]),
+            mon("カイリュー", &["しんそく", "ドラゴンクロー"]),
+            mon("メタグロス", &["ボディプレス", "サイコショック"]),
+        ];
+        let t1 = [
+            mon(
+                "ハッサム",
+                &["とんぼがえり", "シザークロス", "アクセルロック"],
+            ),
+            mon("ドサイドン", &["イカサマ", "ドリルライナー"]),
+            mon("ミミッキュ", &["かげうち", "つじぎり"]),
+        ];
+        let mut b = Battle::new(
+            [t0.into_iter().collect(), t1.into_iter().collect()],
+            seed,
+            3,
+            BattleOption {
+                open_sheet: true,
+                terastal: false,
+                ..BattleOption::default()
+            },
+        );
+        b.start([&[0, 1, 2], &[0, 1, 2]]);
+        prep(&mut b);
+        b
+    }
+
+    /// `resolve_command_at("action")` の前準備 (probe と同じ)。
+    fn prep(b: &mut Battle) {
+        b.phase = Phase::Action;
+        for i in 0..2u8 {
+            let c = b.available_commands(i);
+            b.state_mut(i).last_available = c;
+            b.state_mut(i).required_command_type = Some(CommandType::Any);
+        }
+    }
+
+    fn cfg(threads: Threads, interrupt: InterruptMode, aggregate: Aggregate) -> SearchConfig {
+        SearchConfig {
+            threads,
+            interrupt,
+            aggregate,
+            time_limit: None,
+            ..SearchConfig::default()
+        }
+    }
+
+    fn bits(s: &Scores) -> Vec<(Command, u64)> {
+        s.0.iter().map(|(c, v)| (*c, v.to_bits())).collect()
+    }
+
+    /// 自分の先頭が瀕死寸前 (相手の攻撃で倒れ、ターン途中の交代 = Nested の入れ子探索が起こる)。
+    fn low_hp(mut b: Battle) -> Battle {
+        let a = b.active(0).unwrap();
+        b.mon_mut(a).hp = 1;
+        b
+    }
+
+    fn run(b: &Battle, depth: u8, c: &SearchConfig) -> (Scores, u32, u64) {
+        let mut obs = b.clone();
+        let ctl = SearchCtl::new(None);
+        // 反復深化と同じく depth 1.. を同じ obs で順に
+        let mut s = Scores::default();
+        for d in 1..=depth {
+            s = evaluate_commands(&mut obs, 0, d, c, None, &ctl).unwrap();
+        }
+        (s, obs.reseed_count, ctl.nodes.load(Ordering::Relaxed))
+    }
+
+    /// 並列 = 逐次 (scores ビット一致・reseed_count・nodes)。minimax / blend、Fallback / Nested、深さ 1/2。
+    #[test]
+    fn parallel_matches_sequential() {
+        let aggs = [
+            Aggregate::Minimax,
+            Aggregate::Blend {
+                w: 0.5,
+                win_value: 2.0,
+            },
+        ];
+        for (seed, b) in [(1, battle3(1)), (2, low_hp(battle3(2)))] {
+            for agg in aggs {
+                for im in [InterruptMode::Fallback, InterruptMode::Nested] {
+                    for depth in 1..=2 {
+                        let seq = run(&b, depth, &cfg(Threads::Sequential, im, agg));
+                        let par = run(&b, depth, &cfg(Threads::Rayon(4), im, agg));
+                        assert_eq!(
+                            bits(&seq.0),
+                            bits(&par.0),
+                            "seed={seed} {agg:?} {im:?} d={depth}"
+                        );
+                        assert_eq!((seq.1, seq.2), (par.1, par.2));
+                        assert!(!seq.0 .0.is_empty());
+                    }
+                }
+            }
+        }
+    }
+
+    /// 逐次の分岐順: depth 1 は |my|*|opp| 回 branch。depth 2 は obs の reseed_count が depth 1 の続き。
+    #[test]
+    fn reseed_sequence_and_node_count() {
+        let b = battle3(3);
+        let mut obs = b.clone();
+        let (nm, no) = (
+            obs.clone().available_commands(0).len(),
+            obs.clone().available_commands(1).len(),
+        );
+        let c = cfg(
+            Threads::Sequential,
+            InterruptMode::Fallback,
+            Aggregate::Minimax,
+        );
+        let ctl = SearchCtl::new(None);
+        evaluate_commands(&mut obs, 0, 1, &c, None, &ctl).unwrap();
+        assert_eq!(obs.reseed_count as usize, nm * no);
+        assert_eq!(ctl.nodes.load(Ordering::Relaxed) as usize, nm * no);
+        // 手動で branch して evaluate した値と一致 (py_min fold)
+        let mut obs2 = b.clone();
+        let my = obs2.available_commands(0);
+        let opp = obs2.available_commands(1);
+        let ctl2 = SearchCtl::new(None);
+        let s = Searcher {
+            me: 0,
+            max_plies: 1,
+            cfg: &c,
+            ctl: &ctl2,
+            belief: None,
+            searching: false,
+            nodes: 0,
+        };
+        s.wire_policies(&mut obs2);
+        let mut obs3 = b.clone();
+        let r = evaluate_commands(&mut obs3, 0, 1, &c, None, &SearchCtl::new(None)).unwrap();
+        for (i, &m) in my.iter().enumerate() {
+            let mut worst = f64::INFINITY;
+            for &o in opp.iter() {
+                let mut sim = obs2.branch();
+                c.configure_sim(&mut sim);
+                sim.step([m, o]);
+                worst = py_min(worst, evaluate(&mut sim, 0, 0.0, 0.0));
+            }
+            assert_eq!(r.0[i], (m, worst));
+        }
+    }
+
+    /// branch_nth(base + k) の子 = 逐次 branch の k 番目の子 (探索 sim として同じ評価値)。
+    #[test]
+    fn branch_nth_children_match_branch() {
+        let mut b = battle3(4);
+        b.advance_reseed(7);
+        let mut seq = b.clone();
+        for k in 0..6u32 {
+            let mut x = seq.branch();
+            let mut y = b.branch_nth(k);
+            for s in [&mut x, &mut y] {
+                s.step([Command::Move(0), Command::Move(1)]);
+            }
+            assert_eq!(
+                evaluate(&mut x, 0, 0.0, 0.0).to_bits(),
+                evaluate(&mut y, 0, 0.0, 0.0).to_bits()
+            );
+            assert_eq!(x.rng.get().state(), y.rng.get().state());
+        }
+    }
+
+    /// Nested: ターン途中の自分の交代で入れ子探索が走る (Fallback よりノードが多い)。
+    #[test]
+    fn nested_runs_inner_search() {
+        let b = low_hp(battle3(5));
+        let f = run(
+            &b,
+            1,
+            &cfg(
+                Threads::Sequential,
+                InterruptMode::Fallback,
+                Aggregate::Minimax,
+            ),
+        );
+        let n = run(
+            &b,
+            1,
+            &cfg(
+                Threads::Sequential,
+                InterruptMode::Nested,
+                Aggregate::Minimax,
+            ),
+        );
+        assert_eq!(f.1, n.1, "外側の reseed 系列は同じ");
+        assert!(n.2 > f.2, "nested nodes {} > fallback {}", n.2, f.2);
+        // 方策は呼び出し後に戻る
+        let mut obs = b.clone();
+        evaluate_commands(
+            &mut obs,
+            0,
+            1,
+            &cfg(
+                Threads::Sequential,
+                InterruptMode::Nested,
+                Aggregate::Minimax,
+            ),
+            None,
+            &SearchCtl::new(None),
+        )
+        .unwrap();
+        assert!(matches!(obs.policies[0], SwitchPolicy::FirstLegal));
+    }
+
+    /// 探索 sim の不正コマンドは Abort::Invalid で伝播 (逐次・並列とも同じ)。
+    #[test]
+    fn invalid_command_propagates() {
+        let mut b = battle3(6);
+        b.states[1].required_command_type = Some(CommandType::Switch);
+        for th in [Threads::Sequential, Threads::Rayon(3)] {
+            let mut obs = b.clone();
+            let c = cfg(th, InterruptMode::Fallback, Aggregate::Minimax);
+            let ctl = SearchCtl::new(None);
+            let e = evaluate_commands(&mut obs, 0, 1, &c, None, &ctl).unwrap_err();
+            let Abort::Invalid(ic) = e else {
+                panic!("{e:?}")
+            };
+            assert_eq!(ic.seat, 1);
+            assert!(!ic.cmd.is_switch());
+        }
+    }
+
+    /// 締切超過はその深さを破棄 (Err(Deadline))。iterative_deepening の depth 1 は締切なしで完走。
+    #[test]
+    fn deadline_discards_depth() {
+        let b = battle3(7);
+        for th in [Threads::Sequential, Threads::Rayon(2)] {
+            let mut obs = b.clone();
+            let c = cfg(th, InterruptMode::Nested, Aggregate::Minimax);
+            let ctl = SearchCtl::new(Some(Instant::now() - Duration::from_millis(1)));
+            assert_eq!(
+                evaluate_commands(&mut obs, 0, 2, &c, None, &ctl),
+                Err(Abort::Deadline)
+            );
+            assert_eq!(ctl.aborted(), Some(Abort::Deadline));
+        }
+        let mut obs = b.clone();
+        let c = SearchConfig {
+            max_depth: 3,
+            time_limit: Some(Duration::from_nanos(1)),
+            growth: 0.0,
+            ..cfg(
+                Threads::Sequential,
+                InterruptMode::Nested,
+                Aggregate::Minimax,
+            )
+        };
+        let r = iterative_deepening(&mut obs, 0, &c).unwrap();
+        assert_eq!(r.depth_done, 1);
+        assert_eq!(r.depth_secs.len(), 1);
+        let d1 = run(&b, 1, &c).0;
+        assert_eq!(bits(&r.scores), bits(&d1));
+    }
+
+    /// 反復深化 (締切なし) = depth 1, 2 を同じ obs で順に evaluate_commands。
+    #[test]
+    fn iterative_deepening_reuses_obs() {
+        let b = battle3(8);
+        let c = SearchConfig {
+            max_depth: 2,
+            ..cfg(
+                Threads::Sequential,
+                InterruptMode::Nested,
+                Aggregate::Minimax,
+            )
+        };
+        let mut obs = b.clone();
+        let r = iterative_deepening(&mut obs, 0, &c).unwrap();
+        let mut obs2 = b.clone();
+        let ctl = SearchCtl::new(None);
+        evaluate_commands(&mut obs2, 0, 1, &c, None, &ctl).unwrap();
+        let d2 = evaluate_commands(&mut obs2, 0, 2, &c, None, &ctl).unwrap();
+        assert_eq!(r.depth_done, 2);
+        assert_eq!(r.aborted_depth, None);
+        assert_eq!(bits(&r.scores), bits(&d2));
+        assert_eq!(obs.reseed_count, obs2.reseed_count);
+        assert_eq!(r.nodes, ctl.nodes.load(Ordering::Relaxed));
+        // 並列 + max_nodes は設定エラー
+        let bad = SearchConfig {
+            threads: Threads::Rayon(2),
+            max_nodes: Some(10),
+            ..c.clone()
+        };
+        assert!(matches!(
+            iterative_deepening(&mut b.clone(), 0, &bad),
+            Err(SearchError::Config(_))
+        ));
+    }
+
+    /// best_command (内側): 同点は先勝ち、max_nodes で打ち切り。
+    #[test]
+    fn best_command_node_limit() {
+        let mut b = battle3(9);
+        let c = SearchConfig {
+            max_nodes: Some(1),
+            ..cfg(
+                Threads::Sequential,
+                InterruptMode::Fallback,
+                Aggregate::Minimax,
+            )
+        };
+        let ctl = SearchCtl::new(None);
+        let mut s = Searcher {
+            me: 0,
+            max_plies: 2,
+            cfg: &c,
+            ctl: &ctl,
+            belief: None,
+            searching: true,
+            nodes: 0,
+        };
+        // plies < max_plies の内側経路: 1 ノードで打ち切り → 先頭の手のみ評価 (相手 1 手)
+        let (cmd, _) = s.best_command(&mut b, 1).unwrap();
+        assert_eq!(s.nodes, 1);
+        assert_eq!(cmd, Command::Move(0));
+    }
+
+    /// probe: 本物の盤面の phase を戻し、depth 1 の結果を返す。
+    #[test]
+    fn probe_restores_phase() {
+        let mut b = battle3(10);
+        b.phase = Phase::None;
+        let c = SearchConfig {
+            max_depth: 1,
+            ..SearchConfig::default()
+        };
+        let r = probe(&mut b, 0, &c).unwrap();
+        assert_eq!(b.phase, Phase::None);
+        assert_eq!(r.depth_done, 1);
+        assert!(!r.scores.0.is_empty());
+        assert_eq!(b.reseed_count, 0, "観測側で分岐するので本物は進まない");
+    }
 }
