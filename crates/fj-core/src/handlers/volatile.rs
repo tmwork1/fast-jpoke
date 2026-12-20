@@ -210,11 +210,19 @@ pub fn アクアリング_self_heal(b: &mut Battle, c: &mut EventCtx, _v: ()) ->
 
 /// `あなをほる_boost_power` (`:165`, ON_CALC_POWER_MODIFIER)。マグニチュードは未実装技。
 pub fn あなをほる_boost_power(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
-    HR::cont(if c.mv.id == Move::Earthquake { v * 2 } else { v })
+    HR::cont(if c.mv.id == Move::Earthquake {
+        v * 2
+    } else {
+        v
+    })
 }
 
 /// `あなをほる_can_hit_hidden_target` (`:172`, ON_TRY_MOVE_1)。
-pub fn あなをほる_can_hit_hidden_target(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn あなをほる_can_hit_hidden_target(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     can_hit_hidden_target(b, c, v, Volatile::Dig)
 }
 
@@ -256,7 +264,11 @@ pub fn アンコール_modify_move(
 }
 
 /// `アンコール_restrict_commands` (`:257`, ON_MODIFY_COMMAND_OPTIONS)。
-pub fn アンコール_restrict_commands(b: &mut Battle, c: &mut EventCtx, v: CmdList) -> HR<CmdList> {
+pub fn アンコール_restrict_commands(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: CmdList,
+) -> HR<CmdList> {
     restrict_commands(b, c, v, Volatile::Encore)
 }
 
@@ -286,7 +298,11 @@ pub fn うちおとす_check_floating(_b: &mut Battle, _c: &mut EventCtx, _v: bo
 }
 
 /// `エレクトロビーム_remove_volatile` (`:302`, ON_MOVE_END)。
-pub fn エレクトロビーム_remove_volatile(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
+pub fn エレクトロビーム_remove_volatile(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: (),
+) -> HR<()> {
     remove(b, c.attacker, Volatile::ElectroShot);
     HR::cont(v)
 }
@@ -404,7 +420,11 @@ pub fn かなしばり_try_action(b: &mut Battle, c: &mut AttackCtx, _v: bool) -
 }
 
 /// `きゅうしょアップ_boost_critical_rank` (`:473`, ON_CALC_CRITICAL_RANK)。
-pub fn きゅうしょアップ_boost_critical_rank(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn きゅうしょアップ_boost_critical_rank(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     let n = b
         .mon(c.attacker)
         .get_volatile(Volatile::CritUp)
@@ -414,7 +434,11 @@ pub fn きゅうしょアップ_boost_critical_rank(b: &mut Battle, c: &mut Atta
 }
 
 /// `きょけんとつげき_double_damage` (`:488`, ON_CALC_DAMAGE_MODIFIER)。
-pub fn きょけんとつげき_double_damage(_b: &mut Battle, _c: &mut AttackCtx, v: i32) -> HR<i32> {
+pub fn きょけんとつげき_double_damage(
+    _b: &mut Battle,
+    _c: &mut AttackCtx,
+    v: i32,
+) -> HR<i32> {
     HR::cont(apply_fixed_modifier(v as i64, 8192) as i32)
 }
 
@@ -450,7 +474,11 @@ pub fn キングシールド_remove_volatile(b: &mut Battle, c: &mut EventCtx, v
 }
 
 /// `くちばしキャノン_burn_on_contact` (`:515`, ON_DAMAGE_HIT)。
-pub fn くちばしキャノン_burn_on_contact(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+pub fn くちばしキャノン_burn_on_contact(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+) -> HR<PyVal> {
     if b.is_contact_reaction(c) {
         let opts = AilmentOpts {
             source: c.defender,
@@ -472,7 +500,11 @@ pub fn くちばしキャノン_end_heating__ON_TRY_ACTION(
 }
 
 /// `くちばしキャノン_end_heating` (`:526`, ON_TURN_END)。
-pub fn くちばしキャノン_end_heating__ON_TURN_END(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+pub fn くちばしキャノン_end_heating__ON_TURN_END(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: (),
+) -> HR<()> {
     remove(b, src(c), Volatile::BeakBlast);
     HR::cont(v)
 }
@@ -503,7 +535,11 @@ pub fn こらえる_remove_volatile(b: &mut Battle, c: &mut EventCtx, v: ()) -> 
 }
 
 /// `ころがる_boost_power` (`:560`, ON_MODIFY_BASE_POWER)。
-pub fn ころがる_boost_power(b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
+pub fn ころがる_boost_power(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: Option<i32>,
+) -> HR<Option<i32>> {
     if let Some(st) = b.mon(c.attacker).get_volatile(Volatile::Rollout) {
         let n = st.count.expect("ころがる: count が無い");
         let v = v.expect("ころがる: 基礎威力が None");
@@ -596,7 +632,11 @@ pub fn さわぐ_prevent_sleep(b: &mut Battle, c: &mut EventCtx, v: Ailment) -> 
 }
 
 /// `さわぐ_remove_さわがしい` (`:680`, ON_VOLATILE_END)。
-pub fn さわぐ_remove_さわがしい(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn さわぐ_remove_さわがしい(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     if v != Volatile::Uproar {
         return HR::cont(v);
     }
@@ -649,7 +689,11 @@ pub fn しおづけ_damage(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
 }
 
 /// `シャドーダイブ_can_hit_hidden_target` (`:743`, ON_TRY_MOVE_1)。
-pub fn シャドーダイブ_can_hit_hidden_target(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn シャドーダイブ_can_hit_hidden_target(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     can_hit_hidden_target(b, c, v, Volatile::ShadowForce)
 }
 
@@ -660,7 +704,11 @@ pub fn シャドーダイブ_remove_volatile(b: &mut Battle, c: &mut AttackCtx, 
 }
 
 /// `じごくづき_restrict_commands` (`:753`)。
-pub fn じごくづき_restrict_commands(b: &mut Battle, c: &mut EventCtx, v: CmdList) -> HR<CmdList> {
+pub fn じごくづき_restrict_commands(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: CmdList,
+) -> HR<CmdList> {
     filter_move_commands(b, c, v, |s| s.id.data().has_flag(MoveFlag::Sound))
 }
 
@@ -728,7 +776,11 @@ pub fn そらをとぶ_boost_power(_b: &mut Battle, c: &mut AttackCtx, v: i32) -
 }
 
 /// `そらをとぶ_can_hit_hidden_target` (`:838`, ON_TRY_MOVE_1)。
-pub fn そらをとぶ_can_hit_hidden_target(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn そらをとぶ_can_hit_hidden_target(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     can_hit_hidden_target(b, c, v, Volatile::Fly)
 }
 
@@ -745,7 +797,11 @@ pub fn ソーラービーム_remove_volatile(b: &mut Battle, c: &mut AttackCtx, 
 }
 
 /// `ソーラーブレード_remove_volatile` (`:853`, ON_MOVE_END)。
-pub fn ソーラーブレード_remove_volatile(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
+pub fn ソーラーブレード_remove_volatile(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: (),
+) -> HR<()> {
     remove(b, c.attacker, Volatile::SolarBlade);
     HR::cont(v)
 }
@@ -765,7 +821,11 @@ pub fn ダイビング_boost_power(_b: &mut Battle, c: &mut AttackCtx, v: i32) -
 }
 
 /// `ダイビング_can_hit_hidden_target` (`:881`, ON_TRY_MOVE_1)。
-pub fn ダイビング_can_hit_hidden_target(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+pub fn ダイビング_can_hit_hidden_target(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
     can_hit_hidden_target(b, c, v, Volatile::Dive)
 }
 
@@ -846,13 +906,21 @@ pub fn でんじふゆう_tick_volatile(b: &mut Battle, c: &mut EventCtx, v: ())
 }
 
 /// `とくせいなし_disable_ability` (`:997`, ON_VOLATILE_START)。
-pub fn とくせいなし_disable_ability(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn とくせいなし_disable_ability(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     b.add_ability_disabled_reason(src(c), DisableReason::NoAbility);
     HR::cont(v)
 }
 
 /// `とくせいなし_enable_ability` (`:1003`, ON_VOLATILE_END)。
-pub fn とくせいなし_enable_ability(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn とくせいなし_enable_ability(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     if v != Volatile::NoAbility {
         return HR::cont(v);
     }
@@ -908,7 +976,11 @@ pub fn ニードルガード_remove_volatile(b: &mut Battle, c: &mut EventCtx, v
 }
 
 /// `ねむけ_remove_and_apply_sleep` (`:1074`, ON_VOLATILE_END): [R] random() < 1/3 → count 2、他 3。
-pub fn ねむけ_remove_and_apply_sleep(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn ねむけ_remove_and_apply_sleep(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     if v != Volatile::YawnState {
         return HR::cont(v);
     }
@@ -953,7 +1025,11 @@ pub fn のろい_damage(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
 }
 
 /// `はねやすめ_remove_flying` (`:1146`, ON_VOLATILE_START)。
-pub fn はねやすめ_remove_flying(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn はねやすめ_remove_flying(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     let rt = &mut b.mon_mut(src(c)).mem_switch.removed_types;
     if !rt.contains(&Type::Flying) {
         rt.push(Type::Flying);
@@ -1106,10 +1182,7 @@ pub fn ほろびのうた_tick_volatile(b: &mut Battle, c: &mut EventCtx, v: ())
 pub fn マジックコート_reflect(_b: &mut Battle, c: &mut AttackCtx, _v: bool) -> HR<bool> {
     let mv = &c.mv;
     let reflectable = mv.category == MoveCategory::Status
-        && matches!(
-            mv.id.data().target,
-            MoveTarget::Foe | MoveTarget::FoeSide
-        )
+        && matches!(mv.id.data().target, MoveTarget::Foe | MoveTarget::FoeSide)
         && !mv.has_flag(MoveFlag::Unreflectable);
     HR::cont(reflectable)
 }
@@ -1121,7 +1194,11 @@ pub fn マジックコート_turn_end(b: &mut Battle, c: &mut EventCtx, v: ()) -
 }
 
 /// `まほうのこな_clear_type` (`:1426`, ON_VOLATILE_END)。
-pub fn まほうのこな_clear_type(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn まほうのこな_clear_type(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     if v != Volatile::MagicPowder {
         return HR::cont(v);
     }
@@ -1149,7 +1226,11 @@ pub fn まもる_remove_volatile(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<
 }
 
 /// `まるくなる_boost_power` (`:1456`, ON_MODIFY_BASE_POWER)。アイスボールは未実装技。
-pub fn まるくなる_boost_power(_b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) -> HR<Option<i32>> {
+pub fn まるくなる_boost_power(
+    _b: &mut Battle,
+    c: &mut AttackCtx,
+    v: Option<i32>,
+) -> HR<Option<i32>> {
     if c.mv.id == Move::Rollout {
         let v = v.expect("まるくなる: 基礎威力が None");
         return HR::cont(Some(v * 2));
@@ -1245,7 +1326,11 @@ pub fn めいちゅうアップ_boost_accuracy(
 }
 
 /// `めいちゅうアップ_clear_after_move` (`:1568`, ON_END_MOVE)。
-pub fn めいちゅうアップ_clear_after_move(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<()> {
+pub fn めいちゅうアップ_clear_after_move(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: (),
+) -> HR<()> {
     let mon = c.attacker;
     if !b.mon(mon).has_volatile(Volatile::AccuracyUp) {
         return HR::cont(v);
@@ -1300,7 +1385,11 @@ pub fn もりののろい_add_type(b: &mut Battle, c: &mut EventCtx, v: Volatile
 }
 
 /// `もりののろい_remove_type` (`:1645`, ON_VOLATILE_END)。
-pub fn もりののろい_remove_type(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
+pub fn もりののろい_remove_type(
+    b: &mut Battle,
+    c: &mut EventCtx,
+    v: Volatile,
+) -> HR<Volatile> {
     if v != Volatile::ForestsCurse {
         return HR::cont(v);
     }
@@ -1380,4 +1469,410 @@ pub fn ワイドガード_protect(b: &mut Battle, c: &mut AttackCtx, v: bool) ->
 pub fn ワイドガード_remove_volatile(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
     remove(b, src(c), Volatile::WideGuard);
     HR::cont(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_util::*;
+
+    fn give(b: &mut Battle, m: MonRef, v: Volatile, init: VolatileInit) {
+        assert!(b.apply_volatile(m, v, init));
+    }
+
+    fn cnt(n: i16) -> VolatileInit {
+        VolatileInit {
+            count: Some(n),
+            ..Default::default()
+        }
+    }
+
+    // ---- こんらん / メロメロ / ひるみ / リチャージ (test_volatile_ka/hamayarawa) ----
+
+    #[test]
+    fn confusion_self_hit_blocks_and_damages() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::Confusion, cnt(3));
+        b.test.trigger_volatile = Some(true);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        let hp = b.mon(me).hp;
+        assert_eq!(こんらん_try_action(&mut b, &mut c, true), HR::stop(false));
+        assert!(b.mon(me).hp < hp);
+        assert_eq!(
+            b.mon(me).get_volatile(Volatile::Confusion).unwrap().count,
+            Some(2)
+        );
+        let codes = log_codes(&b);
+        let i = codes
+            .iter()
+            .rposition(|x| *x == LogCode::ActionBlocked)
+            .unwrap();
+        assert_eq!(codes[i + 1], LogCode::HpChanged);
+        // 自傷しなければ行動可
+        b.test.trigger_volatile = Some(false);
+        assert_eq!(こんらん_try_action(&mut b, &mut c, true), HR::cont(true));
+    }
+
+    #[test]
+    fn confusion_ends_without_roll() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::Confusion, cnt(1));
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        let mut r = b.clone();
+        assert_eq!(こんらん_try_action(&mut b, &mut c, true), HR::cont(true));
+        assert!(!b.mon(me).has_volatile(Volatile::Confusion));
+        // 乱数を消費しない
+        assert_eq!(b.rng().random(), r.rng().random());
+    }
+
+    #[test]
+    fn attract_and_flinch_and_recharge() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        b.test.trigger_volatile = Some(true);
+        assert_eq!(メロメロ_try_action(&mut b, &mut c, true), HR::stop(false));
+        b.test.trigger_volatile = Some(false);
+        assert_eq!(メロメロ_try_action(&mut b, &mut c, true), HR::cont(true));
+        assert_eq!(ひるみ_block_action(&mut b, &mut c, true), HR::stop(false));
+        give(&mut b, me, Volatile::Recharge, cnt(1));
+        assert_eq!(
+            リチャージ_block_action(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert!(!b.mon(me).has_volatile(Volatile::Recharge));
+    }
+
+    // ---- まもる系 ----
+
+    #[test]
+    fn protect_blocks_foe_move_and_skips_self_move() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(まもる_protect(&mut b, &mut c, true), HR::stop(false));
+        assert!(c.blocked_by_protect);
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::ProtectSucceeded);
+        let n = log_codes(&b).len();
+        let mut c = attack_ctx(&b, 0, Move::SwordsDance);
+        assert_eq!(まもる_protect(&mut b, &mut c, true), HR::cont(true));
+        assert_eq!(log_codes(&b).len(), n);
+        // キングシールド は変化技を防がない
+        let mut c = attack_ctx(&b, 0, Move::Growl);
+        assert_eq!(キングシールド_protect(&mut b, &mut c, true), HR::cont(true));
+    }
+
+    #[test]
+    fn spiky_shield_and_kings_shield_on_contact() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        let max = b.mon(me).max_hp();
+        assert_eq!(
+            ニードルガード_protect(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert_eq!(b.mon(me).hp, max - max / 8);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        キングシールド_protect(&mut b, &mut c, true);
+        assert_eq!(b.mon(me).boosts[Stat::Atk as usize], -1);
+        // 非接触は反撃なし
+        let mut c = attack_ctx(&b, 0, Move::Surf);
+        キングシールド_protect(&mut b, &mut c, true);
+        assert_eq!(b.mon(me).boosts[Stat::Atk as usize], -1);
+    }
+
+    #[test]
+    fn quick_guard_only_priority_moves() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(ファストガード_protect(&mut b, &mut c, true), HR::cont(true));
+        let mut c = attack_ctx(&b, 0, Move::QuickAttack);
+        assert_eq!(
+            ファストガード_protect(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+    }
+
+    // ---- みがわり / こらえる ----
+
+    #[test]
+    fn substitute_absorbs_damage_and_breaks() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let foe = foe_of(&b, 0);
+        give(
+            &mut b,
+            foe,
+            Volatile::Substitute,
+            VolatileInit {
+                hp: 30,
+                ..Default::default()
+            },
+        );
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(みがわり_block_damage(&mut b, &mut c, 20), HR::cont(0));
+        assert_eq!(c.substitute_damage, 20);
+        assert_eq!(
+            b.mon(foe).get_volatile(Volatile::Substitute).unwrap().hp,
+            10
+        );
+        assert_eq!(みがわり_block_damage(&mut b, &mut c, 50), HR::cont(0));
+        assert_eq!(c.substitute_damage, 10);
+        assert!(!b.mon(foe).has_volatile(Volatile::Substitute));
+        // 音技は貫通
+        give(
+            &mut b,
+            foe,
+            Volatile::Substitute,
+            VolatileInit {
+                hp: 30,
+                ..Default::default()
+            },
+        );
+        let mut c = attack_ctx(&b, 0, Move::HyperVoice);
+        assert_eq!(みがわり_block_damage(&mut b, &mut c, 20), HR::cont(20));
+        let mut c = attack_ctx(&b, 0, Move::Growl);
+        assert_eq!(みがわり_immune(&mut b, &mut c, true), HR::cont(true));
+    }
+
+    #[test]
+    fn endure_leaves_one_hp() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let foe = foe_of(&b, 0);
+        let hp = b.mon(foe).hp as i32;
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(こらえる_endure(&mut b, &mut c, 999), HR::cont(hp - 1));
+        assert_eq!(こらえる_endure(&mut b, &mut c, 1), HR::cont(1));
+        b.mon_mut(foe).hp = 1;
+        assert_eq!(こらえる_endure(&mut b, &mut c, 5), HR::cont(0));
+        assert_eq!(b.mon(foe).mem_turn.hits_taken, 1);
+    }
+
+    // ---- 潜伏 ----
+
+    #[test]
+    fn hidden_target_evades_except_allowed_moves() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let mut c = attack_ctx(&b, 0, Move::Tackle);
+        assert_eq!(
+            そらをとぶ_can_hit_hidden_target(&mut b, &mut c, true),
+            HR::stop(false)
+        );
+        assert!(c.missed_hidden_target);
+        let mut c = attack_ctx(&b, 0, Move::Gust);
+        assert_eq!(
+            そらをとぶ_can_hit_hidden_target(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        let mut c = attack_ctx(&b, 0, Move::Earthquake);
+        assert_eq!(
+            あなをほる_can_hit_hidden_target(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+        assert_eq!(あなをほる_boost_power(&mut b, &mut c, 4096), HR::cont(8192));
+        // 自分対象の技は対象外
+        let mut c = attack_ctx(&b, 0, Move::SwordsDance);
+        assert_eq!(
+            シャドーダイブ_can_hit_hidden_target(&mut b, &mut c, true),
+            HR::cont(true)
+        );
+    }
+
+    // ---- コマンド制限 ----
+
+    #[test]
+    fn command_restrictions() {
+        let mut p = mon(Species::Pikachu, Move::Tackle);
+        p.moves = [Move::Tackle, Move::Growl, Move::Recover]
+            .into_iter()
+            .collect();
+        let mut b = battle_with(p, mon(Species::Magikarp, Move::Splash));
+        let me = active(&b, 0);
+        let all: CmdList = [
+            Command::Move(0),
+            Command::Move(1),
+            Command::Move(2),
+            Command::Switch(1),
+        ]
+        .into_iter()
+        .collect();
+        let mut c = EventCtx::source(me);
+        let r = ちょうはつ_modify_command_options(&mut b, &mut c, all.clone()).value;
+        assert_eq!(r.as_slice(), &[Command::Move(0), Command::Switch(1)]);
+        let r = かいふくふうじ_modify_command_options(&mut b, &mut c, all.clone()).value;
+        assert_eq!(
+            r.as_slice(),
+            &[Command::Move(0), Command::Move(1), Command::Switch(1)]
+        );
+        give(
+            &mut b,
+            me,
+            Volatile::Encore,
+            VolatileInit {
+                count: Some(3),
+                move_name: Some(Move::Growl),
+                ..Default::default()
+            },
+        );
+        let r = アンコール_restrict_commands(&mut b, &mut c, all.clone()).value;
+        assert_eq!(r.as_slice(), &[Command::Move(1), Command::Switch(1)]);
+        give(
+            &mut b,
+            me,
+            Volatile::Disable,
+            VolatileInit {
+                count: Some(3),
+                move_name: Some(Move::Tackle),
+                ..Default::default()
+            },
+        );
+        let r = かなしばり_modify_command_options(&mut b, &mut c, all).value;
+        assert_eq!(
+            r.as_slice(),
+            &[Command::Move(1), Command::Move(2), Command::Switch(1)]
+        );
+        // アンコール: 固定技へ差し替え
+        let mut ac = attack_ctx(&b, 0, Move::Tackle);
+        let m = アンコール_modify_move(&mut b, &mut ac, None).value.unwrap();
+        assert_eq!((m.id, m.slot), (Move::Growl, Some((me, 1))));
+        // かなしばり / ちょうはつ の行動時判定
+        assert_eq!(
+            かなしばり_try_action(&mut b, &mut ac, true),
+            HR::stop(false)
+        );
+        let mut ac = attack_ctx(&b, 0, Move::Growl);
+        assert_eq!(
+            ちょうはつ_try_action(&mut b, &mut ac, true),
+            HR::stop(false)
+        );
+        assert_eq!(かなしばり_try_action(&mut b, &mut ac, true), HR::cont(true));
+    }
+
+    // ---- ターン終了系 ----
+
+    #[test]
+    fn leech_seed_drains_to_foe() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        let foe = foe_of(&b, 0);
+        b.mon_mut(foe).hp = 1;
+        let max = b.mon(me).max_hp();
+        やどりぎのタネ_drain_hp(&mut b, &mut EventCtx::source(me), ());
+        assert_eq!(b.mon(me).hp, max - max / 8);
+        assert_eq!(b.mon(foe).hp as u32, 1 + (max / 8) as u32);
+    }
+
+    #[test]
+    fn bind_ticks_then_damages_and_ends() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::PartiallyTrapped, cnt(2));
+        let max = b.mon(me).max_hp();
+        バインド_damage(&mut b, &mut EventCtx::source(me), ());
+        assert_eq!(b.mon(me).hp, max - max / 8);
+        バインド_damage(&mut b, &mut EventCtx::source(me), ());
+        assert!(!b.mon(me).has_volatile(Volatile::PartiallyTrapped));
+        assert_eq!(b.mon(me).hp, max - max / 8);
+    }
+
+    #[test]
+    fn perish_song_faints_unless_switching() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::PerishSong, cnt(1));
+        b.switching_out = Some(me);
+        b.remove_volatile(me, Volatile::PerishSong, ReasonStr::Empty);
+        assert!(b.mon(me).alive());
+        b.switching_out = None;
+        give(&mut b, me, Volatile::PerishSong, cnt(1));
+        ほろびのうた_tick_volatile(&mut b, &mut EventCtx::source(me), ());
+        assert!(b.mon(me).fainted());
+    }
+
+    #[test]
+    fn yawn_end_applies_sleep() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::YawnState, cnt(1));
+        ねむけ_tick_volatile(&mut b, &mut EventCtx::source(me), ());
+        assert_eq!(b.mon(me).ailment.id, Ailment::Sleep);
+        assert!(matches!(b.mon(me).ailment.count, Some(2 | 3)));
+    }
+
+    #[test]
+    fn uproar_wakes_and_blocks_sleep() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        let foe = foe_of(&b, 0);
+        b.apply_ailment(foe, Ailment::Sleep, AilmentOpts::default());
+        assert_eq!(b.mon(foe).ailment.id, Ailment::Sleep);
+        give(&mut b, me, Volatile::Uproar, cnt(3));
+        assert_eq!(b.mon(foe).ailment.id, Ailment::None);
+        assert_eq!(
+            b.mon(foe)
+                .get_volatile(Volatile::UproarState)
+                .unwrap()
+                .count,
+            Some(3)
+        );
+        let mut c = EventCtx {
+            target: Some(me),
+            ..Default::default()
+        };
+        assert_eq!(
+            さわぐ_prevent_sleep(&mut b, &mut c, Ailment::Sleep),
+            HR::stop(Ailment::None)
+        );
+        b.remove_volatile(me, Volatile::Uproar, ReasonStr::Empty);
+        assert!(!b.mon(foe).has_volatile(Volatile::UproarState));
+    }
+
+    #[test]
+    fn type_changing_volatiles() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::TrickOrTreat, VolatileInit::default());
+        assert!(b.mon(me).has_type(Type::Ghost));
+        give(&mut b, me, Volatile::Soak, VolatileInit::default());
+        assert_eq!(b.mon(me).types().as_slice(), &[Type::Water]);
+        // 無関係な解除では戻らない
+        give(&mut b, me, Volatile::Flinch, VolatileInit::default());
+        b.remove_volatile(me, Volatile::Flinch, ReasonStr::Empty);
+        assert_eq!(b.mon(me).types().as_slice(), &[Type::Water]);
+        b.remove_volatile(me, Volatile::Soak, ReasonStr::Empty);
+        assert_eq!(b.mon(me).types().as_slice(), &[Type::Electric]);
+    }
+
+    #[test]
+    fn grudge_zeroes_pp() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        let mut c = AttackCtx::new(
+            me,
+            Some(foe_of(&b, 0)),
+            ActiveMove::from_slot(me, 0, &b.mon(me).moves[0].clone()),
+        );
+        let pp = b.mon(me).moves[0].pp;
+        assert!(pp > 0);
+        おんねん_deplete_attacking_move_pp(&mut b, &mut c, PyVal::Bool(true));
+        assert_eq!(b.mon(me).moves[0].pp, 0);
+        assert_eq!(*log_codes(&b).last().unwrap(), LogCode::PpConsumed);
+    }
+
+    #[test]
+    fn rollout_power_doubles_per_count() {
+        let mut b = battle1(Species::Pikachu, Species::Magikarp);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::Rollout, cnt(2));
+        let mut c = attack_ctx(&b, 0, Move::Rollout);
+        assert_eq!(
+            ころがる_boost_power(&mut b, &mut c, Some(30)),
+            HR::cont(Some(120))
+        );
+        assert_eq!(
+            まるくなる_boost_power(&mut b, &mut c, Some(30)),
+            HR::cont(Some(60))
+        );
+    }
 }
