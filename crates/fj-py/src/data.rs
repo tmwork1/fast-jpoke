@@ -118,11 +118,16 @@ pub fn nature(name: &str) -> PyResult<Vec<f64>> {
 /// jpoke `get_type_effectiveness` と同値。
 #[pyfunction]
 pub fn type_effectiveness(atk: &str, defs: Vec<String>) -> PyResult<f64> {
-    let a = convert::type_id(atk)?;
-    let ds = defs
-        .iter()
-        .map(|d| convert::type_id(d))
-        .collect::<PyResult<Vec<_>>>()?;
+    // jpoke の TYPES は "" (タイプなし) を含み、相性は 1.0。
+    let tid = |n: &str| {
+        if n.is_empty() {
+            Ok(Type::None)
+        } else {
+            convert::type_id(n)
+        }
+    };
+    let a = tid(atk)?;
+    let ds = defs.iter().map(|d| tid(d)).collect::<PyResult<Vec<_>>>()?;
     Ok(type_eff(a, &ds))
 }
 
@@ -176,7 +181,9 @@ pub fn all_names(kind: &str) -> PyResult<Vec<&'static str>> {
 pub fn is_known(kind: &str, name: &str) -> PyResult<bool> {
     if name.is_empty() {
         return match kind {
-            "species" | "move" | "item" | "ability" | "nature" | "type" => Ok(false),
+            // jpoke の ITEMS / ABILITIES / TYPES は "" (なし) をキーに持つ。
+            "item" | "ability" | "type" => Ok(true),
+            "species" | "move" | "nature" => Ok(false),
             _ => Err(PyValueError::new_err(format!("kind: {kind:?}"))),
         };
     }

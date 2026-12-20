@@ -54,7 +54,8 @@ def test_type_effectiveness_vs_jpoke():
 
 def test_is_known_and_names():
     assert d.is_known("species", "ピカチュウ") and not d.is_known("species", "ピカチュ")
-    assert d.is_known("item", "こだわりスカーフ") and not d.is_known("item", "")
+    assert d.is_known("item", "こだわりスカーフ") and d.is_known("item", "")  # jpoke ITEMS は "" を持つ
+    assert not d.is_known("species", "")
     assert d.is_known("nature", "ようき") and d.is_known("ability", "いかく") and d.is_known("type", "でんき")
     with pytest.raises(ValueError):
         d.is_known("foo", "x")

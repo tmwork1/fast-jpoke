@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import time
 
-from .conftest import call_or_xfail, n
+from .conftest import n
 
 # PP 切れでもわるあがきで決着しない (ハピナス同士) ため max_turns まで回る長期戦。
 STALL = [dict(name="ハピナス", level=100, moves=["はねる", "かたくなる", "まるくなる", "からにこもる"])] * 6
@@ -63,10 +63,10 @@ def test_step_detaches():
 
 def test_probe_releases_gil():
     team = [dict(name="ガブリアス", moves=["じしん", "げきりん", "ストーンエッジ", "ほのおのキバ"])] * 3
-    b = n.Battle(team, team, seed=1)
+    b = n.Battle(team, team, seed=1, open_sheet=True)
     b.start(([0, 1, 2], [0, 1, 2]))
-    cfg = n.SearchConfig(max_depth=3, time_limit=None)
-    inside, dt = _ticks_during(lambda: call_or_xfail(b.probe, 0, cfg))
+    cfg = n.SearchConfig(max_depth=2, time_limit=None)
+    inside, dt = _ticks_during(lambda: b.probe(0, cfg))
     if dt > 0.05:
         assert inside > 0
 
@@ -76,6 +76,6 @@ def test_sim_eval_many_releases_gil():
     params = n.BotParams(switch_ohko_penalty=0.5, mega_bonus=0.0, ability_immune={})
     pol = n.BotPolicy(team, None, params)
     jobs = [(team, team, [0, 1, 2], [0, 1, 2], pol, pol, s) for s in range(64)]
-    inside, dt = _ticks_during(lambda: call_or_xfail(n.sim_eval_many, jobs, threads=1))
+    inside, dt = _ticks_during(lambda: n.sim_eval_many(jobs, threads=1))
     if dt > 0.05:
         assert inside > 0

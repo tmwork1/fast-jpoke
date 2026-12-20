@@ -306,7 +306,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "S4-SRCH の evaluate_commands 実装後に外す"]
     fn play_is_deterministic_and_thread_independent() {
         let jobs: Vec<SimJob> = (0..6)
             .map(|k| {
@@ -334,7 +333,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "S4-SRCH の evaluate_commands 実装後に外す"]
     fn choose_without_belief_is_blind_fallback_on_shared_rng() {
         // 初手: 相手の技・控えが未公開 → 相手候補が空 → fallback (本物の decision_rng を進める)
         let t = teams();
