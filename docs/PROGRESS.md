@@ -278,3 +278,29 @@ bash scripts/check.sh
 ### 注意
 - `maturin develop` はリポジトリ直下で実行すること (crates/fj-py で実行すると別名パッケージ fj-py が入り、古い `_native` が残る)。
 - 移植済み関数: 1 → 18 (lead 13 + 見本 4 + わるあがき)。
+
+## Phase 3 H-ab2: ability ta/ha/ma 行 (ブランチ完了・統合待ち)
+
+### 実施内容
+- `handlers/ability/{ta,ha,ma}.rs`: 担当 161 関数を全移植 (champions 126 / 非 champions 35)。gen_dispatch 再生成 (ported arms 223)。
+- 単体テスト 50 件 (ta 17 / ha 18 / ma 10 + 既存)。jpoke tests/abilities の該当ケースを最小化 (ハンドラ直接呼び出し + 登場時・1 ターン対戦)。
+- `tests/diff/supported/H-ab2.json`: 特性 108 件 (全ハンドラ移植済みで、未移植の状態異常・揮発・場ハンドラに到達しないもの)。
+  ファジング基本・拡張 各 2000 件 一致 (xfail 0)。`panic-unported` ビルドで各 500 件、未移植到達ゼロ。
+- 除外 (依存未移植、統合後に追記): ひでり/ひひいろのこどう/メガソーラー (はれ補正), デルタストリーム/はじまりのうみ (場), ハドロンエンジン/ミストメイカー (地形),
+  とびだすハバネロ/どくしゅ/どくのくさり/どくのトゲ/ほのおのからだ/ほうし (状態異常), どくくぐつ (こんらん), どくげしょう (どくびし),
+  ほろびのボディ (ほろびのうた), でんきにかえる/ふうりょくでんき (じゅうでん), メロメロボディ (メロメロ), もらいび (もらいび揮発)。
+
+### 共通化候補 (ストリーム内は ta.rs に `pub(super)` で置いた)
+- `_apply_type_absorb`, `_skin_modify_move_type`/`_skin_boost_power` (+ `_skin_is_exempt`), `_cure_ailment_on_enable`, `_cure_volatile_on_enable`,
+  `_apply_contact_counter_ailment`, `_deactivate_strong_weather`, `_overwrite_ability_on_contact` (ab1 の かんそうはだ/よびみず/そうしょく,
+  スカイスキン等, せいでんき, パステルベール系, とれないにおい 等でも使う)。
+- `_ignore_sandstorm_damage` は ぼうじん_block_sandstorm_damage に展開 (すながくれ等でも使う)。
+
+### 判断・注意点
+- **契約**: jpoke ムラっけ は `modify_stats(..., reason="ムラっけ")` と StatChangeReason に無い文字列を渡す (ログ display_reason に出る)。
+  `StatReason` に該当値が無いため ma.rs に `Battle::modify_stats` と同手順の private 版 `_modify_stats_moody` を置いた。
+  `StatReason::Moody` (="ムラっけ") を契約に追加すれば置換可能 → 指揮者へ依頼。
+- メガソーラー: 天候スロットの handler を直接 register/unregister し `weather.current` を書き換える (change_version は進めない, jpoke どおり)。
+- `set_form` の戻り値が要る箇所 (てんきや・マイティチェンジ) は `Pokemon::set_form_ex` (pub(crate)) を使用。
+- しぜんのめぐみ・マルチアタック は fj-data に技が無い (スキン系の除外リストから省略、到達しない)。
+- jpoke 側の疑義: `マルチタイプ_block_item_change` / ARシステム は防がない場合も値を True に置き換える (前段の False を上書き)。そのまま再現。
