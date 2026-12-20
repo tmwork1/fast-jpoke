@@ -1,0 +1,262 @@
+"""fj-py の PyO3 面 (データ・Battle・設定クラス)。最小の手作りチームで検証する。"""
+from __future__ import annotations
+
+import pytest
+
+from .conftest import GARCHOMP, PIKA, SNORLAX, n
+
+d = n.data
+
+
+# ---------------------------------------------------------------- data
+
+def test_species_move_dicts():
+    s = d.species("ピカチュウ")
+    assert s["types"] == ["でんき"] and s["base"] == [35, 55, 40, 50, 50, 90] and s["weight"] == 6.0
+    m = d.move("10まんボルト")
+    assert (m["type"], m["category"], m["power"], m["accuracy"], m["priority"]) == ("でんき", "special", 90, 100, 0)
+    assert d.move("つるぎのまい")["power"] is None
+    assert d.move("つるぎのまい")["category"] == "status"
+
+
+def test_data_matches_jpoke_samples():
+    jd = pytest.importorskip("jpoke.data")
+    for name in ("ピカチュウ", "ガブリアス", "メガリザードンX"):
+        p = jd.POKEDEX[name]
+        s = d.species(name)
+        assert s["types"] == list(p.types) and s["base"] == list(p.base) and s["weight"] == p.weight
+        assert s["abilities"] == list(p.abilities)
+    for name in ("10まんボルト", "じしん", "でんこうせっか"):
+        mv = jd.MOVES[name]
+        m = d.move(name)
+        assert (m["type"], m["category"], m["power"], m["accuracy"], m["pp"], m["priority"]) == (
+            mv.type, mv.category, mv.power, mv.accuracy, mv.pp, mv.priority)
+    assert d.nature("いじっぱり") == list(jd.NATURE_MODIFIER["いじっぱり"])
+
+
+def test_type_effectiveness():
+    assert d.type_effectiveness("でんき", ["みず", "ひこう"]) == 4.0
+    assert d.type_effectiveness("じめん", ["ひこう"]) == 0.0
+    assert d.type_chart()["ほのお"]["くさ"] == 2.0
+    with pytest.raises(n.UnknownNameError):
+        d.type_effectiveness("ないタイプ", ["みず"])
+
+
+def test_type_effectiveness_vs_jpoke():
+    jd = pytest.importorskip("jpoke.data")
+    get = jd.get_type_effectiveness
+    types = d.all_names("type")
+    assert types == [t for t in jd.TYPES if t]
+    for a in types:
+        for x in types:
+            assert d.type_effectiveness(a, [x]) == get(a, [x]), (a, x)
+
+
+def test_is_known_and_names():
+    assert d.is_known("species", "ピカチュウ") and not d.is_known("species", "ピカチュ")
+    assert d.is_known("item", "こだわりスカーフ") and not d.is_known("item", "")
+    assert d.is_known("nature", "ようき") and d.is_known("ability", "いかく") and d.is_known("type", "でんき")
+    with pytest.raises(ValueError):
+        d.is_known("foo", "x")
+    names = d.all_names("species")
+    assert names[0] == next(iter(pytest.importorskip("jpoke.data").POKEDEX))
+    assert "" not in d.all_names("item")
+
+
+def test_resolve_species():
+    assert d.resolve_species("ピカチュウ") == "ピカチュウ"
+    assert d.resolve_species("ピカチュウ(なにか)") == "ピカチュウ"
+    assert d.resolve_species("まったく無い名前") == "まったく無い名前"
+    # 括弧なしの種族名が無いフォルム違い (POKEDEX 順で最初のフォルム)
+    forms = [s for s in d.all_names("species") if "(" in s]
+    base = forms[0].split("(")[0]
+    if not d.is_known("species", base):
+        assert d.resolve_species(base) == forms[0]
+
+
+# ---------------------------------------------------------------- PreparedTeam / check_team
+
+def test_prepared_team_same_as_spec(team):
+    pt = n.PreparedTeam(team)
+    assert len(pt) == 3 and pt.names == ["ピカチュウ", "カビゴン", "ガブリアス"]
+    a = n.Battle(team, team, seed=3)
+    b = n.Battle(pt, pt, seed=3)
+    for x in (a, b):
+        x.start(([0, 1, 2], [0, 1, 2]))
+        x.play_out(30)
+    assert a.team(0) == b.team(0) and a.team(1) == b.team(1) and a.turn == b.turn
+
+
+def test_evs_ivs_forms():
+    base = n.Battle([dict(name="ピカチュウ")], [dict(name="ピカチュウ")], n_selected=1).team(0)[0]["stats"]
+    for evs in ({"spe": 32}, {"S": 32}, [0, 0, 0, 0, 0, 32]):
+        st = n.Battle([dict(name="ピカチュウ", evs=evs)], [dict(name="ピカチュウ")], n_selected=1).team(0)[0]["stats"]
+        assert st[5] > base[5] and st[:5] == base[:5]
+    st = n.Battle([dict(name="ピカチュウ", ivs={"atk": 0})], [dict(name="ピカチュウ")], n_selected=1).team(0)[0]
+    assert st["stats"][1] < base[1] and st["hp"] == st["max_hp"]
+
+
+def test_stats_match_jpoke():
+    jpoke = pytest.importorskip("jpoke")
+    spec = dict(name="ガブリアス", nature="ようき", level=50, evs={"atk": 32, "spe": 32}, ivs={"spa": 0},
+                moves=["じしん"], ability="さめはだ", item="こだわりスカーフ")
+    p = jpoke.Player("a")
+    mon = p.add_pokemon(**spec)
+    t = n.Battle([spec], [spec], n_selected=1).team(0)[0]
+    stats = list(mon.stats.values()) if isinstance(mon.stats, dict) else list(mon.stats)
+    assert t["stats"] == stats and t["max_hp"] == mon.max_hp
+
+
+def test_check_team():
+    assert n.check_team([PIKA, SNORLAX]) == []
+    errs = n.check_team([dict(name="ピカチュウ", moves=["はねる"] * 5), dict(name="x"), dict(name="ピカチュウ", foo=1)])
+    assert len(errs) == 3 and errs[0].startswith("0:") and "4 個まで" in errs[0]
+    assert "不明な種族名" in errs[1] and "未知のキー" in errs[2]
+    assert n.check_team([]) == ["team: 1〜6 体 (0 体)"]
+
+
+# ---------------------------------------------------------------- Battle
+
+def test_start_step_state(battle):
+    assert battle.turn == 0 and battle.phase == "" and not battle.finished and battle.winner is None
+    assert battle.selected(0) == [0, 1, 2] and battle.active_index(0) == 0
+    assert battle.available_commands(0) == ["MOVE_0", "MOVE_1", "SWITCH_1", "SWITCH_2"]
+    hp0 = battle.team(1)[0]["hp"]
+    battle.step("MOVE_0", "MOVE_1")
+    assert battle.turn == 1 and battle.team(1)[0]["hp"] < hp0
+    logs = battle.event_logs()
+    assert logs and all(e["turn"] == 1 for e in logs) and {"seq", "idx", "log", "payload", "pokemon"} <= set(logs[0])
+    mon = battle.team(0)[0]
+    assert set(mon) >= {"name", "hp", "max_hp", "ailment", "boosts", "moves", "item", "ability",
+                        "megaevolved", "revealed", "stats"}
+    assert mon["moves"][0]["name"] == "10まんボルト" and mon["moves"][0]["pp"] < d.move("10まんボルト")["pp"]
+
+
+def test_step_matches_jpoke(team):
+    jpoke = pytest.importorskip("jpoke")
+    players = []
+    for nm in ("a", "b"):
+        p = jpoke.Player(nm)
+        for spec in team:
+            p.add_pokemon(**spec)
+        players.append(p)
+    jb = jpoke.Battle(*players, seed=11, n_selected=3, terastal=False)
+    jb.start()
+    fb = n.Battle(team, team, seed=11)
+    fb.start(([0, 1, 2], [0, 1, 2]))
+    for c0, c1 in (("MOVE_0", "MOVE_0"), ("MOVE_1", "SWITCH_2"), ("SWITCH_1", "MOVE_0")):
+        jb.step({players[0]: jpoke.Command[c0], players[1]: jpoke.Command[c1]})
+        fb.step(c0, c1)
+        for seat, p in enumerate(players):
+            assert [m.hp for m in jb.get_team(p)] == [m["hp"] for m in fb.team(seat)]
+    att, dfn = jb.get_active(players[0]), jb.get_active(players[1])
+    ai = jb.get_team(players[0]).index(att)
+    di = jb.get_team(players[1]).index(dfn)
+    for mv in att.moves:
+        assert fb.calc_damages((0, ai), (1, di), mv.name) == jb.calc_damages(att, dfn, mv.name)
+
+
+def test_calc_damages_slot_and_name(battle):
+    assert battle.calc_damages((0, 0), (1, 0), 0) == battle.calc_damages((0, 0), (1, 0), "10まんボルト")
+    assert battle.calc_damages((0, 0), (1, 0), "10まんボルト", critical=True)[0] > \
+        battle.calc_damages((0, 0), (1, 0), "10まんボルト")[0]
+    # 控え (防御側) への問い合わせ (bot _switch_risks の用途)
+    assert battle.calc_damages((1, 0), (0, 2), "でんこうせっか")[0] > 0
+    with pytest.raises(IndexError):
+        battle.calc_damages((0, 0), (1, 0), 7)
+
+
+def test_sync_setters(battle):
+    battle.set_hp(0, 1, 10)
+    assert battle.team(0)[1]["hp"] == 10
+    battle.set_hp(0, 1, 10**6)
+    assert battle.team(0)[1]["hp"] == battle.team(0)[1]["max_hp"]
+    battle.set_pp(0, 0, 0, 3)
+    assert battle.team(0)[0]["moves"][0]["pp"] == 3
+    assert battle.set_ailment(0, 1, "まひ") and battle.team(0)[1]["ailment"] == "まひ"
+    assert battle.set_ailment(0, 1, "") and battle.team(0)[1]["ailment"] == ""
+    assert battle.modify_stats(0, 0, {"atk": 2, "spe": -1, "def": 0})
+    assert battle.team(0)[0]["boosts"]["atk"] == 2 and battle.team(0)[0]["boosts"]["spe"] == -1
+    assert not battle.modify_stats(0, 0, {})
+    assert battle.set_weather("あめ", 3) and battle.set_terrain("エレキフィールド", 4)
+    assert battle.activate_side_field(1, "リフレクター", 5) and battle.activate_global_field("トリックルーム", 5)
+    f = battle.field()
+    assert f["weather"] == ("あめ", 3) and f["terrain"] == ("エレキフィールド", 4)
+    assert f["sides"] == [{}, {"リフレクター": 5}] and f["global"] == {"トリックルーム": 5}
+    with pytest.raises(IndexError):
+        battle.set_hp(2, 0, 1)
+    with pytest.raises(IndexError):
+        battle.set_hp(0, 5, 1)
+
+
+def test_copy_is_independent_and_deterministic(battle):
+    c = battle.copy()
+    battle.play_out(50)
+    c.play_out(50)
+    assert c.team(0) == battle.team(0) and c.winner == battle.winner and c.turn == battle.turn
+    c2 = n.Battle([PIKA], [GARCHOMP], n_selected=1)
+    c2.start(([0], [0]))
+    c3 = c2.copy()
+    c3.step("MOVE_0", "MOVE_0")
+    assert c2.turn == 0 and c3.turn == 1
+
+
+def test_play_out_policies(team):
+    res = []
+    for _ in range(2):
+        b = n.Battle(team, team, seed=5)
+        b.start(([0, 1, 2], [0, 1, 2]))
+        b.play_out(100, policies=("random", "first"))
+        res.append((b.turn, b.winner, b.team(0)))
+    assert res[0] == res[1] and res[0][1] is not None
+    b = n.Battle(team, team, seed=5)
+    b.start(([0, 1, 2], [0, 1, 2]))
+    with pytest.raises(ValueError):
+        b.play_out(10, policies=("first",))
+    with pytest.raises(ValueError):
+        b.play_out(10, policies=("first", "best"))
+    with pytest.raises(TypeError):
+        b.play_out(10, policies=("first", 3))
+
+
+def test_options_and_repr(team):
+    b = n.Battle(team, team, seed=9, n_selected=2, open_sheet=True)
+    assert b.seed == 9 and b.n_selected == 2 and "seed=9" in repr(b)
+    b.start(([0, 1], [1, 2]))
+    assert b.team(1)[2]["item_revealed"] is True
+    assert not n.Battle(team, team).unsupported
+    with pytest.raises(ValueError):
+        n.Battle(team, team, n_selected=0)
+    with pytest.raises(ValueError):
+        b2 = n.Battle(team, team)
+        b2.start(([0, 0], [1]))
+
+
+# ---------------------------------------------------------------- 設定クラス
+
+def test_search_config():
+    c = n.SearchConfig()
+    assert (c.max_depth, c.time_limit, c.growth, c.interrupt, c.threads) == (2, 1.5, 100.0, "nested", None)
+    c = n.SearchConfig(max_depth=1, time_limit=None, interrupt="fallback", threads=4)
+    assert c.time_limit is None and c.threads == 4 and c.interrupt == "fallback"
+    for kw in (dict(max_depth=0), dict(interrupt="x"), dict(damage_roll="x"), dict(threads=0),
+               dict(threads=2, max_nodes=10), dict(time_limit=-1.0)):
+        with pytest.raises(ValueError):
+            n.SearchConfig(**kw)
+    with pytest.raises(TypeError):
+        n.SearchConfig(2)  # キーワード専用
+
+
+def test_bot_policy_construction(team):
+    p = n.BotParams(switch_ohko_penalty=0.5, mega_bonus=0.1, ability_immune={"ふゆう": "じめん", "ちょすい": "みず"})
+    assert p.switch_ohko_penalty == 0.5
+    pol = n.BotPolicy(team, {"カビゴン": {"moves": ["のしかかり"], "item": "たべのこし", "nature": "", "evs": {"hp": 32}}}, p)
+    assert pol.kind == "bot"
+    pol2 = n.BotPolicy(n.PreparedTeam(team), None, p, n.SearchConfig(max_depth=1), kind="minimax")
+    assert pol2.kind == "minimax"
+    with pytest.raises(ValueError):
+        n.BotPolicy(team, None, p, kind="x")
+    with pytest.raises(n.UnknownNameError):
+        n.BotParams(switch_ohko_penalty=0, mega_bonus=0, ability_immune={"ないとくせい": "みず"})
+    with pytest.raises(n.UnknownNameError):
+        n.BotPolicy(team, {"ないポケモン": {}}, p)

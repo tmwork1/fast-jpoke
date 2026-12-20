@@ -8,134 +8,16 @@
 
 use std::sync::{Arc, Mutex};
 
-use fj_core::fj_data::{Ability, Item, Move, Nature, Species, Type};
 use fj_core::log::dump::RngTracker;
 use fj_core::log::json::J;
-use fj_core::{Battle, BattleOption, Command, CriticalMode, DamageRoll, Gender, HpPolicy};
-use fj_core::{Pokemon, PokemonBuild, SwitchPolicy};
+use fj_core::{Battle, Command, Pokemon, SwitchPolicy};
 use pyo3::exceptions::{PyNotImplementedError, PyValueError};
 use pyo3::prelude::*;
 
+use crate::convert::{mon_from_json as build_pokemon, option_from_json as build_option};
+
 fn bad(msg: impl Into<String>) -> PyErr {
     PyValueError::new_err(msg.into())
-}
-
-fn name_of<T>(j: Option<&J>, key: &str, f: impl Fn(&str) -> Option<T>, default: T) -> PyResult<T> {
-    match j {
-        None | Some(J::Null) => Ok(default),
-        Some(J::Str(s)) => f(s).ok_or_else(|| bad(format!("{key}: 不明な名前 {s:?}"))),
-        Some(v) => Err(bad(format!("{key}: 文字列でない {v:?}"))),
-    }
-}
-
-fn six(j: &J, key: &str) -> PyResult<[u8; 6]> {
-    let a = j
-        .as_arr()
-        .filter(|a| a.len() == 6)
-        .ok_or_else(|| bad(format!("{key}: 6 要素のリストが必要")))?;
-    let mut out = [0u8; 6];
-    for (o, v) in out.iter_mut().zip(a) {
-        *o = v
-            .as_i64()
-            .and_then(|x| u8::try_from(x).ok())
-            .ok_or_else(|| bad(format!("{key}: 整数が必要")))?;
-    }
-    Ok(out)
-}
-
-/// MonSpec → Pokemon (jpoke `build_pokemon`: 構築 → set_evs → set_ivs, いずれも keep_absolute)。
-fn build_pokemon(spec: &J) -> PyResult<Pokemon> {
-    let species = name_of(
-        spec.get("name"),
-        "name",
-        |s| Species::from_name(s).map(Some),
-        None,
-    )?
-    .ok_or_else(|| bad("MonSpec.name が必要"))?;
-    let mut b = PokemonBuild::new(species);
-    b.gender = match spec.get("gender").and_then(J::as_str).unwrap_or("") {
-        "" => Gender::None,
-        "male" => Gender::Male,
-        "female" => Gender::Female,
-        g => return Err(bad(format!("gender: {g:?}"))),
-    };
-    b.nature = name_of(spec.get("nature"), "nature", Nature::from_name, b.nature)?;
-    if let Some(l) = spec.get("level").and_then(J::as_i64) {
-        b.level = u8::try_from(l).map_err(|_| bad("level"))?;
-    }
-    b.ability = name_of(
-        spec.get("ability"),
-        "ability",
-        Ability::from_name,
-        Ability::None,
-    )?;
-    b.item = name_of(spec.get("item"), "item", Item::from_name, Item::None)?;
-    if let Some(ms) = spec.get("moves").filter(|m| !m.is_null()) {
-        let ms = ms.as_arr().ok_or_else(|| bad("moves: リストが必要"))?;
-        if ms.len() > 4 {
-            return Err(bad("moves: 5 個以上"));
-        }
-        let mut v = Vec::new();
-        for m in ms {
-            let id = name_of(Some(m), "moves", |s| Move::from_name(s).map(Some), None)?;
-            v.push(id.ok_or_else(|| bad("moves: 空"))?);
-        }
-        b.moves = v.into_iter().collect();
-    }
-    b.tera_type = match spec.get("tera_type") {
-        None | Some(J::Null) => None,
-        t => Some(name_of(t, "tera_type", Type::from_name, Type::None)?),
-    };
-    let mut mon = Pokemon::new(&b);
-    if let Some(e) = spec.get("evs") {
-        mon.set_evs(six(e, "evs")?, HpPolicy::KeepAbsolute);
-    }
-    if let Some(i) = spec.get("ivs") {
-        mon.set_ivs(six(i, "ivs")?, HpPolicy::KeepAbsolute);
-    }
-    Ok(mon)
-}
-
-fn build_option(o: Option<&J>) -> PyResult<BattleOption> {
-    let mut opt = BattleOption::default();
-    let Some(o) = o.filter(|o| !o.is_null()) else {
-        return Ok(opt);
-    };
-    let J::Obj(kv) = o else {
-        return Err(bad("options: dict が必要"));
-    };
-    for (k, v) in kv {
-        let b = || v.as_bool().ok_or_else(|| bad(format!("options.{k}: bool")));
-        match k.as_str() {
-            "n_selected" => {}
-            "mega_evolution" => opt.mega_evolution = b()?,
-            "terastal" => opt.terastal = b()?,
-            "double_battle" => opt.double_battle = b()?,
-            "open_sheet" => opt.open_sheet = b()?,
-            "critical_mode" => {
-                opt.critical_mode = match v.as_str() {
-                    Some("normal") => CriticalMode::Normal,
-                    Some("always") => CriticalMode::Always,
-                    _ => return Err(bad(format!("options.critical_mode: {v:?}"))),
-                }
-            }
-            "damage_roll" => {
-                opt.damage_roll = match v.as_str() {
-                    Some("normal") => DamageRoll::Normal,
-                    Some("average") => DamageRoll::Average,
-                    Some("max") => DamageRoll::Max,
-                    Some("min") => DamageRoll::Min,
-                    _ => return Err(bad(format!("options.damage_roll: {v:?}"))),
-                }
-            }
-            "accuracy_fix_threshold" => {
-                opt.accuracy_fix_threshold = v.as_i64().map(|x| x as i32);
-            }
-            "effect_chance_threshold" => opt.effect_chance_threshold = v.as_f64(),
-            _ => return Err(bad(format!("options: 未対応のキー {k:?}"))),
-        }
-    }
-    Ok(opt)
 }
 
 /// 席ごとの決定列と消費位置 (方策コールバックと行動選択で共有)。
