@@ -159,10 +159,10 @@ impl Battle {
         out
     }
 
-    /// `player.choose_command(build_observation(...))` 相当。自席の合法手は観測でも本体と同じなので
-    /// 直前に記録した `last_available` を使う (再計算でイベントを二重発火させない)。
+    /// `player.choose_command(build_observation(...))` 相当。方策が見る合法手は観測上の
+    /// `available_commands` (`policy_commands`: 相手の未公開特性で変わりえない局面は `last_available`)。
     fn choose_by_policy(&mut self, seat: u8) -> Command {
-        let cmds = self.state(seat).last_available.clone();
+        let cmds = self.policy_commands(seat);
         match &mut self.policies[seat as usize] {
             SwitchPolicy::FirstLegal => *cmds.first().expect("合法手が無い"),
             SwitchPolicy::Scripted(script) => {
@@ -189,8 +189,12 @@ impl Battle {
                 cmds[r.choice_index(cmds.len())]
             }
             SwitchPolicy::External(f) => {
+                // External は `state.last_available` を合法手として読む: 呼び出し中だけ観測の合法手に差し替える。
                 let f = f.clone();
-                f(self, seat)
+                let real = std::mem::replace(&mut self.states[seat as usize].last_available, cmds);
+                let c = f(self, seat);
+                self.states[seat as usize].last_available = real;
+                c
             }
         }
     }
