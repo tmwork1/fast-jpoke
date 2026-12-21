@@ -1123,3 +1123,9 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 | 3 | c-fv1 | 0.204 | 0.091 | 1.500 | 1.501 | 0 | 251/42 | 63 |
 - Φ 自体の増分は約 2% (obs → c-fv1)。増分の大半は OBS_FULL_LINEUP (相手の控えの分岐)。§3.4 (平均 1 s 以下・5 s 超 0) を満たす。
 - depth 3 は c-fv1 だと depth 2 が重く到達率が下がる (growth=100 の見積もり)。T8 で growth の較正が要る。
+
+## 根の利得行列・混合均衡・枝刈り (branch root-matrix、2026-12-21)
+- `SearchConfig.collect_matrix` → `ProbeResult.matrix`: 根の 自分の手×相手の手 の評価値。scores は不変。
+- `solve_matrix_game` (RM+、相手の型が複数の世界なら世界ごとに別戦略) と `inner_nash_k` (内部ノードの値を混合均衡に)。既定オフ。
+- `SearchConfig.prune`: 内部ノードの αβ。子の乱数は (i, j) の番号で決まるので、根の scores・行列・Φ の増分・reseed 系列は枝刈りなしとビット一致。
+  bot の実ログ 477 判断で手・評価値が一致、約 4 倍速い。統合側は `SUPPORTED` の "PRUNE" / "ROOT_MATRIX" で対応を知らせる。

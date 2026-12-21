@@ -45,7 +45,7 @@ DEFAULTS: dict[str, float] = {
 FV_KEYS = ("FV_HORIZON", "FV_BOOST_W", "FV_STATUS_W", "FV_YAWN_W", "FV_YAWN_STAY", "FV_HAZARD_W", "FV_HAZARD_SWITCHES",
            "FV_SCREEN_W", "FV_TAUNT_W", "FV_SPEED_VALUE", "FV_COUNTER_DISC", "FV_ALIVE_W")
 # bot `decision._fast_unsupported` が見る「fast_jpoke が対応している jpoke 専用の TUNABLE」(DEFAULTS にもある)
-SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS, "ROOT_MATRIX", "ROOT_INNER")
+SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS, "ROOT_MATRIX", "ROOT_INNER", "PRUNE")
 
 # 内部ノードの αβ 枝刈り (根の評価値・利得行列は枝刈りなしとビット一致。探索ノード数だけ減る)
 PRUNE = False
@@ -278,13 +278,14 @@ def probe(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *, lea
           max_depth: int, time_limit: float, growth: float | None,
           risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
           threads: int | None = None, interrupt: str = "nested",
-          estimates: Mapping[int, Any] | None = None, fv_out: dict[str, float] | None = None) -> dict:
+          estimates: Mapping[int, Any] | None = None, fv_out: dict[str, float] | None = None,
+          prune: bool | None = None) -> dict:
     """bot `decision._probe` の差し替え (同じ引数・戻り値)。``threads`` は根の並列数 (None = 逐次。結果は同じ)。
     ``estimates`` は `build_battle` 参照 (None = bot の OBS_* に従う)。``fv_out`` には FV_W > 0 のとき
     depth 1 の根の子での Φ の増分 (Command 名 -> 値、bot jpoke 経路の ``fv_out`` と同じ) を入れる。"""
     res = probe_result(state, own_team, builds, lead=lead, max_depth=max_depth, time_limit=time_limit,
                        growth=growth, risks_out=risks_out, params=params, threads=threads, interrupt=interrupt,
-                       estimates=estimates)
+                       estimates=estimates, prune=prune)
     if fv_out is not None:
         fv_out.update(res.fv_delta)
     cmd = _command_cls()
