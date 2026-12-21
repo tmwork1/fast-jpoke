@@ -22,9 +22,10 @@ use fj_core::{
 
 use crate::config::{Aggregate, InnerValue, InterruptMode, SearchConfig, Threads};
 use crate::eval::{blend, evaluate, py_min};
-use crate::future_value::{future_value, FvCtx};
+use crate::future_value::{future_value_terms, FvCtx};
 use crate::matrix_game::node_value;
 use crate::policy::Belief;
+use crate::value_net::{self, SideX};
 
 /// 候補手ごとのスコア (挿入順 = my_commands 順。jpoke の dict と同順)。
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -91,6 +92,8 @@ pub struct SearchCtl {
     pub fv_delta: Mutex<ArrayVec<(Command, f64), 24>>,
     /// `cfg.collect_matrix` のとき、完走した根の利得行列。
     pub matrix: Mutex<Option<RootMatrix>>,
+    /// 1 つ浅い深さの利得行列 (根の枝刈り `cfg.root_adj` の順番決めにだけ使う)。
+    pub hint: Option<RootMatrix>,
 }
 
 impl SearchCtl {
@@ -330,6 +333,8 @@ impl<'a> Searcher<'a> {
     ) -> Result<f64, Abort> {
         match self.cfg.aggregate {
             Aggregate::Minimax => {
+                // 応手ごとの値が要らなければ、これまでの最小以上と分かった応手は途中で切ってよい (最小は変わらない)
+                let cut = row.is_none() && plies > 1 && self.can_prune();
                 let mut worst = f64::INFINITY;
                 let mut rngs = child_rngs(b, opp.len()).into_iter();
                 for &o in opp {
@@ -337,7 +342,8 @@ impl<'a> Searcher<'a> {
                         break;
                     }
                     let mut sim = branch_with(b, rngs.next());
-                    let v = self.step_and_eval(&mut sim, m, o, plies)?;
+                    let hi = if cut { worst } else { f64::INFINITY };
+                    let v = self.step_and_eval_in(&mut sim, m, o, plies, (FULL.0, hi))?;
                     if let Some(r) = row.as_deref_mut() {
                         r.push(v);
                     }
@@ -420,8 +426,14 @@ impl<'a> Searcher<'a> {
         let mut v = evaluate(b, self.me, self.cfg.boost_w, self.cfg.status_w);
         if let Some(fv) = self.ctl.fv.as_deref() {
             if !v.is_infinite() {
-                let phi = future_value(b, &fv.tables);
+                let (phi, terms) = future_value_terms(b, &fv.tables);
                 v += fv.w * phi;
+                if self.cfg.use_vf() {
+                    // 学習した価値関数 (HP 割合差の単位)。決着 (±inf) は上のまま。
+                    let net = self.cfg.vf.as_deref().unwrap();
+                    let w = self.cfg.vf_w;
+                    v = (1.0 - w) * v + w * net.value_at(b, &fv.tables, &terms);
+                }
                 if self.max_plies == 1 {
                     FV_ACC.with(|a| {
                         if let Some(acc) = a.borrow_mut().as_mut() {
@@ -485,6 +497,66 @@ impl<'a> Searcher<'a> {
         }
         b.advance_reseed((my.len() * n) as u32);
         Ok(best)
+    }
+
+    /// 根の枝刈り版 `score_commands` (`cfg.root_adj`)。`score + adj` が最大の手と、その同点の手の score は正確。
+    fn root_pruned(
+        &mut self,
+        b: &mut Battle,
+        my: &[Command],
+        opp: &[Command],
+        plies: u8,
+        adj: &[(Command, f64)],
+        hint: Option<&RootMatrix>,
+    ) -> Result<Scores, Abort> {
+        let n = opp.len();
+        let mut adj: Vec<f64> = my
+            .iter()
+            .map(|m| adj.iter().find(|(c, _)| c == m).map_or(0.0, |x| x.1))
+            .collect();
+        if adj.iter().all(|&a| a == f64::NEG_INFINITY) {
+            adj.fill(0.0);
+        }
+        let hint = hint.filter(|h| h.my == my && h.opp == opp && h.vals.len() == my.len() * n);
+        let row = |i: usize| hint.map(|h| &h.vals[i * n..(i + 1) * n]);
+        let mut order: Vec<usize> = (0..my.len()).collect();
+        if hint.is_some() {
+            let key: Vec<f64> = (0..my.len())
+                .map(|i| row(i).unwrap().iter().copied().fold(f64::INFINITY, py_min) + adj[i])
+                .collect();
+            order.sort_by(|&x, &y| key[y].total_cmp(&key[x]));
+        }
+        let mut out = vec![f64::NAN; my.len()];
+        let mut top = f64::NEG_INFINITY;
+        for &i in &order {
+            let need = if top == f64::NEG_INFINITY {
+                top
+            } else if adj[i] == f64::NEG_INFINITY {
+                f64::MAX
+            } else {
+                (top - adj[i] - 1e-9).min(f64::MAX)
+            };
+            let mut cols: ArrayVec<usize, 24> = (0..n).collect();
+            if let Some(r) = row(i) {
+                cols.sort_by(|&x, &y| r[x].total_cmp(&r[y]));
+            }
+            let mut worst = f64::INFINITY;
+            for &j in &cols {
+                self.ctl.check_deadline()?;
+                let mut sim = b.branch_nth(crate::fork::branch_index(i, j, n));
+                let v = self.step_and_eval_in(&mut sim, my[i], opp[j], plies, (need, worst))?;
+                worst = py_min(worst, v);
+                if worst <= need && need > f64::NEG_INFINITY {
+                    break;
+                }
+            }
+            out[i] = worst;
+            if worst > need {
+                top = top.max(worst + adj[i]);
+            }
+        }
+        b.advance_reseed((my.len() * n) as u32);
+        Ok(Scores(my.iter().copied().zip(out).collect()))
     }
 
     fn best_command_in(
@@ -695,6 +767,10 @@ pub fn evaluate_commands(
             }
             res.map(|_| scores)
         }
+        Threads::Sequential if cfg.root_adj.is_some() && max_plies > 1 && s.can_prune() => {
+            let adj = cfg.root_adj.as_deref().unwrap();
+            s.root_pruned(obs, &my, &opp, max_plies, adj, ctl.hint.as_ref())
+        }
         Threads::Sequential => s.score_commands(obs, &my, &opp, max_plies, false),
         Threads::Rayon(_) => {
             let n_opp = opp.len();
@@ -782,7 +858,14 @@ pub fn iterative_deepening(
     let mut res = ProbeResult::default();
     let mut last = 0.0f64;
     // Φ の表は根 (観測) で 1 回だけ作る (bot `_ProbePlayer._toplevel_commands`)。
-    let fv = (cfg.fv_w != 0.0).then(|| Arc::new(FvCtx::new(obs, me, cfg.fv_w, cfg.fv)));
+    let fv =
+        (cfg.fv_w != 0.0 || cfg.use_vf()).then(|| Arc::new(FvCtx::new(obs, me, cfg.fv_w, cfg.fv)));
+    // 根の枝刈りの順番決めに、1 つ浅い深さの行列を使う
+    let mut hint: Option<RootMatrix> = None;
+    let shallow = (cfg.root_adj.is_some() && !cfg.collect_matrix).then(|| SearchConfig {
+        collect_matrix: true,
+        ..cfg.clone()
+    });
     for depth in 1..=cfg.max_depth {
         if depth > 1 {
             if let Some(tl) = cfg.time_limit {
@@ -799,7 +882,9 @@ pub fn iterative_deepening(
         };
         let mut ctl = SearchCtl::new(deadline);
         ctl.fv = fv.clone();
-        let r = evaluate_commands(obs, me, depth, cfg, None, &ctl);
+        ctl.hint = hint.take();
+        let c = shallow.as_ref().filter(|_| depth == 1 && cfg.max_depth > 1);
+        let r = evaluate_commands(obs, me, depth, c.unwrap_or(cfg), None, &ctl);
         res.nodes += ctl.nodes.load(Ordering::Relaxed);
         match r {
             Ok(s) => {
@@ -808,6 +893,9 @@ pub fn iterative_deepening(
                 }
                 res.scores = s;
                 res.matrix = ctl.matrix.lock().unwrap().take();
+                if shallow.is_some() {
+                    hint = res.matrix.take();
+                }
                 res.depth_done = depth;
                 last = t1.elapsed().as_secs_f64();
                 let _ = res.depth_secs.try_push(last);
@@ -843,6 +931,46 @@ pub fn probe(b: &mut Battle, me: u8, cfg: &SearchConfig) -> Result<ProbeResult, 
         Some(m) => Err(SearchError::MoveSlot(*m)),
         None => Err(SearchError::Engine(fj_core::panic_message(&*e))),
     })
+}
+
+/// 学習データ用: 席 `me` の観測 (probe の根と同じ) の特徴量と、観測上で `cmds` (席順の手) を 1 手進めた子
+/// (探索の葉と同じ sim 設定) の特徴量。子は決着・不正な手なら None。`b` は変えない。
+pub fn vf_samples(
+    b: &Battle,
+    me: u8,
+    cfg: &SearchConfig,
+    cmds: Option<[Command; 2]>,
+) -> Result<([SideX; 2], Option<[SideX; 2]>), SearchError> {
+    catch_unwind(AssertUnwindSafe(|| {
+        let mut b = b.clone();
+        b.phase = Phase::Action;
+        for i in 0..2u8 {
+            let cs = b.available_commands(i);
+            let st = b.state_mut(i);
+            st.last_available = cs;
+            st.required_command_type = Some(CommandType::Any);
+        }
+        let mut obs = b.build_observation(me);
+        let t = crate::future_value::RootTables::build(&obs, me, cfg.fv);
+        let feats = |b: &Battle| value_net::features(b, &t, &future_value_terms(b, &t).1);
+        let root = feats(&obs);
+        let Some(cmds) = cmds else {
+            return (root, None);
+        };
+        obs.policies[me as usize] = SwitchPolicy::FallbackCopy;
+        obs.phase = Phase::Action;
+        if (0..2u8).any(|i| !obs.available_commands(i).contains(&cmds[i as usize])) {
+            return (root, None);
+        }
+        let mut sim = obs.branch();
+        cfg.configure_sim(&mut sim);
+        if sim.try_step(cmds).is_err() || sim.judge_winner().is_some() {
+            return (root, None);
+        }
+        let c = feats(&sim);
+        (root, Some(c))
+    }))
+    .map_err(|e| SearchError::Engine(fj_core::panic_message(&*e)))
 }
 
 #[cfg(test)]
@@ -1026,6 +1154,108 @@ mod tests {
                 assert_eq!(x.reseed_count, y.reseed_count);
                 assert!(r1.nodes < r0.nodes);
             }
+        }
+    }
+
+    /// 根の枝刈り: `score + 加点` が最大の手 (同点を含む) の score は一致、他の手は上界で最大を超えない。
+    #[test]
+    fn root_prune_keeps_the_best() {
+        for seed in 1..=8 {
+            let b = if seed % 2 == 0 {
+                low_hp(battle3(seed))
+            } else {
+                battle3(seed)
+            };
+            let adj = vec![
+                (
+                    Command::Move(0),
+                    if seed % 3 == 0 {
+                        f64::NEG_INFINITY
+                    } else {
+                        0.15
+                    },
+                ),
+                (Command::Switch(1), -3.0),
+            ];
+            let base = SearchConfig {
+                fv_w: 0.5,
+                ..cfg(
+                    Threads::Sequential,
+                    InterruptMode::Nested,
+                    Aggregate::Minimax,
+                )
+            };
+            let run = |c: SearchConfig| iterative_deepening(&mut b.clone(), 0, &c).unwrap();
+            let r0 = run(base.clone());
+            let r1 = run(SearchConfig {
+                prune: true,
+                ..base.clone()
+            });
+            let r2 = run(SearchConfig {
+                prune: true,
+                root_adj: Some(adj.clone()),
+                ..base
+            });
+            assert_eq!(bits(&r0.scores), bits(&r1.scores));
+            assert_eq!(r0.fv_delta, r2.fv_delta);
+            assert!(r2.nodes < r1.nodes && r1.nodes < r0.nodes);
+            let a = |c: Command| adj.iter().find(|x| x.0 == c).map_or(0.0, |x| x.1);
+            let top = r0
+                .scores
+                .0
+                .iter()
+                .map(|&(c, s)| s + a(c))
+                .fold(f64::NEG_INFINITY, f64::max);
+            for (&(c, s), &(_, t)) in r0.scores.0.iter().zip(&r2.scores.0) {
+                if s + a(c) == top {
+                    assert_eq!(s.to_bits(), t.to_bits());
+                } else {
+                    assert!(t >= s && t + a(c) < top, "{c:?} {s} {t} {top}");
+                }
+            }
+        }
+    }
+
+    /// 学習した価値関数の葉でも枝刈りは根の scores・行列を変えない。`vf_w = 0` なら重みがあっても従来とビット一致。
+    #[test]
+    fn prune_is_exact_with_value_net() {
+        let n = value_net::N_SIDE;
+        let mut s = format!("fjvf {} {n} 2.0 2 4 1", value_net::VERSION);
+        s += &" 1.0".repeat(n);
+        for i in 0..(2 * n * 4 + 4 + 4 + 1) {
+            s += &format!(" {}", ((i * 7919 % 1009) as f32 - 504.0) / 1000.0);
+        }
+        let net = Arc::new(value_net::ValueNet::parse(&s).unwrap());
+        for seed in 1..=4 {
+            let b = if seed % 2 == 0 {
+                low_hp(battle3(seed))
+            } else {
+                battle3(seed)
+            };
+            let mk = |vf_w, prune| SearchConfig {
+                max_depth: 2,
+                collect_matrix: true,
+                fv_w: 0.5,
+                vf_w,
+                vf: Some(net.clone()),
+                prune,
+                ..cfg(
+                    Threads::Sequential,
+                    InterruptMode::Nested,
+                    Aggregate::Minimax,
+                )
+            };
+            let run = |c: SearchConfig| iterative_deepening(&mut b.clone(), 0, &c).unwrap();
+            let (r0, r1) = (run(mk(1.0, false)), run(mk(1.0, true)));
+            assert_eq!(bits(&r0.scores), bits(&r1.scores), "seed={seed}");
+            assert_eq!(r0.matrix, r1.matrix);
+            assert!(r1.nodes < r0.nodes);
+            let base = run(SearchConfig {
+                vf: None,
+                ..mk(0.0, true)
+            });
+            assert_eq!(bits(&base.scores), bits(&run(mk(0.0, true)).scores));
+            assert_ne!(bits(&base.scores), bits(&r1.scores));
         }
     }
 

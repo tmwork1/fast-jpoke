@@ -352,17 +352,26 @@ impl PyBattle {
         })
     }
     /// jpoke `set_volatile(mon, name, count)` (シナリオ構築用)。付与できたら True。
-    #[pyo3(signature = (seat, idx, name, count = None))]
+    /// `move_name` は こだわり・アンコール・かなしばり の技、`hp` は みがわり の残り HP。
+    #[pyo3(signature = (seat, idx, name, count = None, move_name = None, hp = 0))]
     fn set_volatile(
         &mut self,
         seat: u8,
         idx: u8,
         name: &str,
         count: Option<i16>,
+        move_name: Option<&str>,
+        hp: u16,
     ) -> PyResult<bool> {
         let r = self.mon_ref(seat, idx)?;
         let v = convert::volatile(name)?;
-        self.guard(|b| Ok(b.set_volatile(r, v, count, None)))
+        let init = fj_core::VolatileInit {
+            count,
+            move_name: move_name.map(convert::move_id).transpose()?,
+            hp,
+            ..Default::default()
+        };
+        self.guard(|b| Ok(b.apply_volatile(r, v, init)))
     }
     /// jpoke `modify_stats(mon, boosts)`。イベント発火あり (0 は除く、挿入順)。実変化があれば True。
     fn modify_stats(&mut self, seat: u8, idx: u8, boosts: &Bound<'_, PyAny>) -> PyResult<bool> {
@@ -621,6 +630,99 @@ impl PyBattle {
             None => fj_search::RootTables::build(&self.inner, seat, p),
         };
         Ok(fj_search::future_value(&self.inner, &t))
+    }
+    /// 学習価値関数 (fj_search::value_net) の学習データ用。席 `seat` の観測の特徴量 `(root, child)`。
+    /// child は `cmds` (席順の Command 名) を探索と同じ設定で 1 手進めた盤面 (決着・不正な手・cmds なしは None)。
+    /// 各要素は `(自分側の特徴量, 相手側の特徴量)`。
+    #[allow(clippy::type_complexity)]
+    #[pyo3(signature = (seat, cfg, cmds = None))]
+    fn vf_samples(
+        &self,
+        seat: u8,
+        cfg: &PySearchConfig,
+        cmds: Option<(String, String)>,
+    ) -> PyResult<((Vec<f32>, Vec<f32>), Option<(Vec<f32>, Vec<f32>)>)> {
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let cmds = match cmds {
+            Some((a, b)) => Some([convert::command(&a)?, convert::command(&b)?]),
+            None => None,
+        };
+        let v = |x: [fj_search::value_net::SideX; 2]| (x[0].to_vec(), x[1].to_vec());
+        let (r, c) =
+            fj_search::vf_samples(&self.inner, seat, &cfg.inner, cmds).map_err(search_err)?;
+        Ok((v(r), c.map(v)))
+    }
+    /// 探索の葉の標本 `n` 個 (深さ 1 / 2 半々) と、そこから `k` 回最後まで続けた席 `seat` の勝率 (fj_search::playout)。
+    /// `(深さ, 自分側の特徴量, 相手側の特徴量, 生の盤面の ID, 生の盤面の数値, 勝率)` の列。
+    #[allow(clippy::type_complexity)]
+    fn leaf_samples(
+        &self,
+        py: Python<'_>,
+        seat: u8,
+        cfg: &PySearchConfig,
+        n: usize,
+        k: u32,
+        seed: u64,
+    ) -> PyResult<Vec<(u8, Vec<f32>, Vec<f32>, Vec<u16>, Vec<f32>, f32)>> {
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let (b, c) = (&self.inner, &cfg.inner);
+        let r = py
+            .detach(|| fj_search::playout::leaf_samples(b, seat, c, n, k.max(1), seed))
+            .map_err(search_err)?;
+        Ok(r.into_iter()
+            .map(|s| {
+                let (i, v) = s.raw;
+                (s.ply, s.x[0].to_vec(), s.x[1].to_vec(), i, v, s.win)
+            })
+            .collect())
+    }
+    /// 根の手の組ごとに `k` 回最後まで続けた勝率 `(自分の手, 相手の手, 行列)`。`opp` で相手の手を絞る
+    /// (`"auto"` = 相手が続きの対戦と同じ方策で選ぶ手だけ)。
+    #[allow(clippy::type_complexity)]
+    #[pyo3(signature = (seat, cfg, k, opp = None))]
+    fn rollout_matrix(
+        &self,
+        py: Python<'_>,
+        seat: u8,
+        cfg: &PySearchConfig,
+        k: u32,
+        opp: Option<Vec<String>>,
+    ) -> PyResult<(Vec<String>, Vec<String>, Vec<Vec<f64>>)> {
+        use fj_search::playout as p;
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let (b, c) = (&self.inner, &cfg.inner);
+        let opp = match opp {
+            Some(v) if v == ["auto"] => Some(vec![
+                p::playout_move(b, seat, 1 - seat, c).map_err(search_err)?
+            ]),
+            Some(v) => Some(
+                v.iter()
+                    .map(|x| convert::command(x))
+                    .collect::<PyResult<Vec<_>>>()?,
+            ),
+            None => None,
+        };
+        let (my, op, vals) = py
+            .detach(|| p::rollout_matrix(b, seat, c, k.max(1), opp.as_deref()))
+            .map_err(search_err)?;
+        let n = op.len().max(1);
+        let name = |v: Vec<fj_core::Command>| v.into_iter().map(convert::command_name).collect();
+        Ok((
+            name(my),
+            name(op),
+            vals.chunks(n).map(|r| r.to_vec()).collect(),
+        ))
+    }
+    /// この盤面から `k` 回最後まで続けた席 `seat` の勝率。
+    fn playouts(&self, py: Python<'_>, seat: u8, cfg: &PySearchConfig, k: u32) -> PyResult<f64> {
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let (b, c) = (&self.inner, &cfg.inner);
+        py.detach(|| fj_search::playout::playouts(b, seat, c, k.max(1)))
+            .map_err(search_err)
     }
     /// 盤面の完全な複製 (RNG 状態・ログ込み, jpoke `copy(reseed=False)`)。
     fn copy(&mut self) -> PyBattle {

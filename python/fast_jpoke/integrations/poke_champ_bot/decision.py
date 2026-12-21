@@ -41,11 +41,13 @@ DEFAULTS: dict[str, float] = {
     "FV_COUNTER_DISC": 0.5, "FV_ALIVE_W": 0.0,
     # 同時手番の均衡 (bot root_solver.py)。ROOT_INNER != 0 なら内部ノードの値を混合均衡で決める (既定 0 = 従来と同じ)
     "ROOT_INNER": 0.0, "ROOT_SIG_K": 1.5, "ROOT_WORST_W": 0.0,
+    # 学習した価値関数 (fj_search::value_net)。VF_W = 0 で無効。重みは bot decision.VF_DIR / f"vf{VF_MODEL}.txt"
+    "VF_W": 0.0, "VF_MODEL": 0.0,
 }
 FV_KEYS = ("FV_HORIZON", "FV_BOOST_W", "FV_STATUS_W", "FV_YAWN_W", "FV_YAWN_STAY", "FV_HAZARD_W", "FV_HAZARD_SWITCHES",
            "FV_SCREEN_W", "FV_TAUNT_W", "FV_SPEED_VALUE", "FV_COUNTER_DISC", "FV_ALIVE_W")
 # bot `decision._fast_unsupported` が見る「fast_jpoke が対応している jpoke 専用の TUNABLE」(DEFAULTS にもある)
-SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS, "ROOT_MATRIX", "ROOT_INNER", "PRUNE")
+SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS, "ROOT_MATRIX", "ROOT_INNER", "PRUNE", "ROOT_ADJ", "VF_W", "VF_MODEL")
 
 # 内部ノードの αβ 枝刈り (根の評価値・利得行列は枝刈りなしとビット一致。探索ノード数だけ減る)
 PRUNE = False
@@ -69,10 +71,21 @@ def _command_cls():
     return Command
 
 
+def _vf_path(p: Mapping[str, float]) -> str | None:
+    """学習した価値関数の重みファイル (VF_W = 0 なら None)。場所は bot `decision.VF_DIR`。"""
+    if not p["VF_W"]:
+        return None
+    dec = try_bot_module("decision")
+    if dec is None or not hasattr(dec, "VF_DIR"):
+        raise ValueError("VF_W != 0 には bot decision.VF_DIR が必要")
+    return str(dec.VF_DIR / f"vf{int(p['VF_MODEL'])}.txt")
+
+
 def search_config(*, max_depth: int, time_limit: float | None, growth: float | None,
                   params: Mapping[str, float] | None = None, threads: int | None = None,
                   interrupt: str = "nested", collect_matrix: bool = False,
-                  center: float = 0.0, prune: bool | None = None) -> Any:
+                  center: float = 0.0, prune: bool | None = None,
+                  root_adj: Mapping[str, float] | None = None) -> Any:
     """bot `_ProbePlayer` (decision.py:125-202) の設定に相当する `fj.SearchConfig`。
     time_limit が None / inf なら締切なし (深さ固定の A/B 用)。"""
     p = tunables() if params is None else {**DEFAULTS, **params}
@@ -86,7 +99,8 @@ def search_config(*, max_depth: int, time_limit: float | None, growth: float | N
         interrupt=interrupt, threads=threads,
         fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS},
         inner_nash_k=float(p["ROOT_SIG_K"]) if p["ROOT_INNER"] else None, inner_center=center, inner_worst_w=float(p["ROOT_WORST_W"]),
-        collect_matrix=collect_matrix, prune=PRUNE if prune is None else prune)
+        collect_matrix=collect_matrix, prune=PRUNE if prune is None else prune,
+        vf_w=float(p["VF_W"]), vf_path=_vf_path(p), root_adj=None if root_adj is None else dict(root_adj))
 
 
 # --------------------------------------------------------------------------- 盤面の再構築 (bot と同じ規則)
@@ -260,17 +274,19 @@ def probe_result(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any],
                  risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
                  threads: int | None = None, interrupt: str = "nested",
                  estimates: Mapping[int, Any] | None = None, collect_matrix: bool = False,
-                 prune: bool | None = None) -> Any:
+                 prune: bool | None = None, root_adj: Any = None) -> Any:
     """`probe` の `fj.ProbeResult` 版 (到達深さ・ノード数・深さごとの秒を見る用)。``collect_matrix`` で根の利得行列
-    (`ProbeResult.matrix`) も残す。``prune`` は内部ノードの αβ (結果は不変。None = `PRUNE`)。"""
+    (`ProbeResult.matrix`) も残す。``root_adj`` は根の枝刈りの加点 (`{Command 名: 値}` か、risks を受けて作る関数)。``prune`` は内部ノードの αβ (結果は不変。None = `PRUNE`)。"""
     battle, sel = build_battle(state, own_team, builds, lead=lead, params=params, estimates=estimates)
     if risks_out is not None:
         risks_out.update(battle.switch_risks(0, sel))
+    if callable(root_adj):
+        root_adj = root_adj(risks_out if risks_out is not None else {})
     # 互角の評価値: HP 割合の合計は自分の選出外の個体も数えるので、その分だけ 0 からずれている (ROOT_INNER で使う)
     center = sum(m["hp"] / m["max_hp"] for i, m in enumerate(battle.team(0)) if i not in sel and m["max_hp"])
     cfg = search_config(max_depth=max_depth, time_limit=time_limit, growth=growth, params=params,
                         threads=threads, interrupt=interrupt, collect_matrix=collect_matrix, center=center,
-                        prune=prune)
+                        prune=prune, root_adj=root_adj)
     return battle.probe(0, cfg)
 
 
@@ -279,13 +295,13 @@ def probe(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *, lea
           risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
           threads: int | None = None, interrupt: str = "nested",
           estimates: Mapping[int, Any] | None = None, fv_out: dict[str, float] | None = None,
-          prune: bool | None = None) -> dict:
+          prune: bool | None = None, root_adj: Any = None) -> dict:
     """bot `decision._probe` の差し替え (同じ引数・戻り値)。``threads`` は根の並列数 (None = 逐次。結果は同じ)。
     ``estimates`` は `build_battle` 参照 (None = bot の OBS_* に従う)。``fv_out`` には FV_W > 0 のとき
     depth 1 の根の子での Φ の増分 (Command 名 -> 値、bot jpoke 経路の ``fv_out`` と同じ) を入れる。"""
     res = probe_result(state, own_team, builds, lead=lead, max_depth=max_depth, time_limit=time_limit,
                        growth=growth, risks_out=risks_out, params=params, threads=threads, interrupt=interrupt,
-                       estimates=estimates, prune=prune)
+                       estimates=estimates, prune=prune, root_adj=root_adj)
     if fv_out is not None:
         fv_out.update(res.fv_delta)
     cmd = _command_cls()

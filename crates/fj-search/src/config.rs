@@ -1,10 +1,12 @@
 //! 探索設定 (PHASE4_5 §2.2)。所有: S4-SRCH (型は契約。フィールド変更は報告)。
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use fj_core::DamageRoll;
+use fj_core::{Command, DamageRoll};
 
 use crate::future_value::FvParams;
+use crate::value_net::ValueNet;
 
 /// 相手の手に対する集約 (bot `OPP_WORST_WEIGHT`, `decision.py:150-165, 218-229`)。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,6 +112,13 @@ pub struct SearchConfig {
     /// 内部ノードと入れ子探索の αβ 枝刈り。根の scores・行列は枝刈りなしとビット一致 (nodes だけ減る)。
     /// `InnerValue::MaxMin` + `Aggregate::Minimax` + `max_nodes` なしのときだけ効く。
     pub prune: bool,
+    /// Some なら根でも枝刈りする (深さ 2 以上・逐次・行列なしのとき)。手ごとの `scores` への加点 (無い手は 0、`-inf` = 選ばれない手)。
+    /// `score + 加点` が最大の手 (同点を含む) の score は枝刈りなしとビット一致。それ以外の手の score は上界。
+    pub root_adj: Option<Vec<(Command, f64)>>,
+    /// bot `VF_W`: 学習した価値関数の混合比 (葉 = (1-w)*従来 + w*学習。0 = 無効 = 従来とビット一致)。
+    pub vf_w: f64,
+    /// 学習した価値関数 (`vf_w != 0` のとき必須。無ければ従来の評価)。
+    pub vf: Option<Arc<ValueNet>>,
 }
 
 impl Default for SearchConfig {
@@ -131,6 +140,9 @@ impl Default for SearchConfig {
             inner: InnerValue::MaxMin,
             collect_matrix: false,
             prune: false,
+            root_adj: None,
+            vf_w: 0.0,
+            vf: None,
         }
     }
 }
@@ -143,6 +155,12 @@ impl SearchConfig {
             interrupt: InterruptMode::Fallback,
             ..SearchConfig::default()
         }
+    }
+
+    /// 学習した価値関数を葉で使うか。
+    #[inline]
+    pub fn use_vf(&self) -> bool {
+        self.vf_w != 0.0 && self.vf.is_some()
     }
 
     /// 探索 sim に上書きを適用する (bot `configure_sim`)。
