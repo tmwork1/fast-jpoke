@@ -1,5 +1,10 @@
 //! 自己対戦から学習した価値関数 (探索の葉の評価)。
 //!
+#![allow(
+    clippy::chunks_exact_to_as_chunks,
+    clippy::needless_range_loop,
+    clippy::unnecessary_cast
+)]
 //! - [`features`]: 盤面 → 陣営ごとの特徴量 `[x(自分), x(相手)]`。両陣営に同じ式を当てる。
 //!   ダメージ割合は [`dmg`] の簡易式を**葉の盤面で**計算し直す (メガシンカ・ランク・天候・壁・やけどを反映)。
 //! - [`ValueNet`]: `logit P(勝ち) = f(x自分, x相手) - f(x相手, x自分)`。席を入れ替えると必ず 1-p になる。
