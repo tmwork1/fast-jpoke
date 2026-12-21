@@ -92,6 +92,8 @@ pub struct SearchCtl {
     pub fv_delta: Mutex<ArrayVec<(Command, f64), 24>>,
     /// `cfg.collect_matrix` のとき、完走した根の利得行列。
     pub matrix: Mutex<Option<RootMatrix>>,
+    /// 1 つ浅い深さの利得行列 (根の枝刈り `cfg.root_adj` の順番決めにだけ使う)。
+    pub hint: Option<RootMatrix>,
 }
 
 impl SearchCtl {
@@ -331,6 +333,8 @@ impl<'a> Searcher<'a> {
     ) -> Result<f64, Abort> {
         match self.cfg.aggregate {
             Aggregate::Minimax => {
+                // 応手ごとの値が要らなければ、これまでの最小以上と分かった応手は途中で切ってよい (最小は変わらない)
+                let cut = row.is_none() && plies > 1 && self.can_prune();
                 let mut worst = f64::INFINITY;
                 let mut rngs = child_rngs(b, opp.len()).into_iter();
                 for &o in opp {
@@ -338,7 +342,8 @@ impl<'a> Searcher<'a> {
                         break;
                     }
                     let mut sim = branch_with(b, rngs.next());
-                    let v = self.step_and_eval(&mut sim, m, o, plies)?;
+                    let hi = if cut { worst } else { f64::INFINITY };
+                    let v = self.step_and_eval_in(&mut sim, m, o, plies, (FULL.0, hi))?;
                     if let Some(r) = row.as_deref_mut() {
                         r.push(v);
                     }
@@ -493,6 +498,66 @@ impl<'a> Searcher<'a> {
         }
         b.advance_reseed((my.len() * n) as u32);
         Ok(best)
+    }
+
+    /// 根の枝刈り版 `score_commands` (`cfg.root_adj`)。`score + adj` が最大の手と、その同点の手の score は正確。
+    fn root_pruned(
+        &mut self,
+        b: &mut Battle,
+        my: &[Command],
+        opp: &[Command],
+        plies: u8,
+        adj: &[(Command, f64)],
+        hint: Option<&RootMatrix>,
+    ) -> Result<Scores, Abort> {
+        let n = opp.len();
+        let mut adj: Vec<f64> = my
+            .iter()
+            .map(|m| adj.iter().find(|(c, _)| c == m).map_or(0.0, |x| x.1))
+            .collect();
+        if adj.iter().all(|&a| a == f64::NEG_INFINITY) {
+            adj.fill(0.0);
+        }
+        let hint = hint.filter(|h| h.my == my && h.opp == opp && h.vals.len() == my.len() * n);
+        let row = |i: usize| hint.map(|h| &h.vals[i * n..(i + 1) * n]);
+        let mut order: Vec<usize> = (0..my.len()).collect();
+        if hint.is_some() {
+            let key: Vec<f64> = (0..my.len())
+                .map(|i| row(i).unwrap().iter().copied().fold(f64::INFINITY, py_min) + adj[i])
+                .collect();
+            order.sort_by(|&x, &y| key[y].total_cmp(&key[x]));
+        }
+        let mut out = vec![f64::NAN; my.len()];
+        let mut top = f64::NEG_INFINITY;
+        for &i in &order {
+            let need = if top == f64::NEG_INFINITY {
+                top
+            } else if adj[i] == f64::NEG_INFINITY {
+                f64::MAX
+            } else {
+                (top - adj[i] - 1e-9).min(f64::MAX)
+            };
+            let mut cols: ArrayVec<usize, 24> = (0..n).collect();
+            if let Some(r) = row(i) {
+                cols.sort_by(|&x, &y| r[x].total_cmp(&r[y]));
+            }
+            let mut worst = f64::INFINITY;
+            for &j in &cols {
+                self.ctl.check_deadline()?;
+                let mut sim = b.branch_nth(crate::fork::branch_index(i, j, n));
+                let v = self.step_and_eval_in(&mut sim, my[i], opp[j], plies, (need, worst))?;
+                worst = py_min(worst, v);
+                if worst <= need && need > f64::NEG_INFINITY {
+                    break;
+                }
+            }
+            out[i] = worst;
+            if worst > need {
+                top = top.max(worst + adj[i]);
+            }
+        }
+        b.advance_reseed((my.len() * n) as u32);
+        Ok(Scores(my.iter().copied().zip(out).collect()))
     }
 
     fn best_command_in(
@@ -703,6 +768,10 @@ pub fn evaluate_commands(
             }
             res.map(|_| scores)
         }
+        Threads::Sequential if cfg.root_adj.is_some() && max_plies > 1 && s.can_prune() => {
+            let adj = cfg.root_adj.as_deref().unwrap();
+            s.root_pruned(obs, &my, &opp, max_plies, adj, ctl.hint.as_ref())
+        }
         Threads::Sequential => s.score_commands(obs, &my, &opp, max_plies, false),
         Threads::Rayon(_) => {
             let n_opp = opp.len();
@@ -792,6 +861,12 @@ pub fn iterative_deepening(
     // Φ の表は根 (観測) で 1 回だけ作る (bot `_ProbePlayer._toplevel_commands`)。
     let fv =
         (cfg.fv_w != 0.0 || cfg.use_vf()).then(|| Arc::new(FvCtx::new(obs, me, cfg.fv_w, cfg.fv)));
+    // 根の枝刈りの順番決めに、1 つ浅い深さの行列を使う
+    let mut hint: Option<RootMatrix> = None;
+    let shallow = (cfg.root_adj.is_some() && !cfg.collect_matrix).then(|| SearchConfig {
+        collect_matrix: true,
+        ..cfg.clone()
+    });
     for depth in 1..=cfg.max_depth {
         if depth > 1 {
             if let Some(tl) = cfg.time_limit {
@@ -808,7 +883,9 @@ pub fn iterative_deepening(
         };
         let mut ctl = SearchCtl::new(deadline);
         ctl.fv = fv.clone();
-        let r = evaluate_commands(obs, me, depth, cfg, None, &ctl);
+        ctl.hint = hint.take();
+        let c = shallow.as_ref().filter(|_| depth == 1 && cfg.max_depth > 1);
+        let r = evaluate_commands(obs, me, depth, c.unwrap_or(cfg), None, &ctl);
         res.nodes += ctl.nodes.load(Ordering::Relaxed);
         match r {
             Ok(s) => {
@@ -817,6 +894,9 @@ pub fn iterative_deepening(
                 }
                 res.scores = s;
                 res.matrix = ctl.matrix.lock().unwrap().take();
+                if shallow.is_some() {
+                    hint = res.matrix.take();
+                }
                 res.depth_done = depth;
                 last = t1.elapsed().as_secs_f64();
                 let _ = res.depth_secs.try_push(last);
@@ -1074,6 +1154,65 @@ mod tests {
                 assert_eq!(r0.fv_delta, r1.fv_delta);
                 assert_eq!(x.reseed_count, y.reseed_count);
                 assert!(r1.nodes < r0.nodes);
+            }
+        }
+    }
+
+    /// 根の枝刈り: `score + 加点` が最大の手 (同点を含む) の score は一致、他の手は上界で最大を超えない。
+    #[test]
+    fn root_prune_keeps_the_best() {
+        for seed in 1..=8 {
+            let b = if seed % 2 == 0 {
+                low_hp(battle3(seed))
+            } else {
+                battle3(seed)
+            };
+            let adj = vec![
+                (
+                    Command::Move(0),
+                    if seed % 3 == 0 {
+                        f64::NEG_INFINITY
+                    } else {
+                        0.15
+                    },
+                ),
+                (Command::Switch(1), -3.0),
+            ];
+            let base = SearchConfig {
+                fv_w: 0.5,
+                ..cfg(
+                    Threads::Sequential,
+                    InterruptMode::Nested,
+                    Aggregate::Minimax,
+                )
+            };
+            let run = |c: SearchConfig| iterative_deepening(&mut b.clone(), 0, &c).unwrap();
+            let r0 = run(base.clone());
+            let r1 = run(SearchConfig {
+                prune: true,
+                ..base.clone()
+            });
+            let r2 = run(SearchConfig {
+                prune: true,
+                root_adj: Some(adj.clone()),
+                ..base
+            });
+            assert_eq!(bits(&r0.scores), bits(&r1.scores));
+            assert_eq!(r0.fv_delta, r2.fv_delta);
+            assert!(r2.nodes < r1.nodes && r1.nodes < r0.nodes);
+            let a = |c: Command| adj.iter().find(|x| x.0 == c).map_or(0.0, |x| x.1);
+            let top = r0
+                .scores
+                .0
+                .iter()
+                .map(|&(c, s)| s + a(c))
+                .fold(f64::NEG_INFINITY, f64::max);
+            for (&(c, s), &(_, t)) in r0.scores.0.iter().zip(&r2.scores.0) {
+                if s + a(c) == top {
+                    assert_eq!(s.to_bits(), t.to_bits());
+                } else {
+                    assert!(t >= s && t + a(c) < top, "{c:?} {s} {t} {top}");
+                }
             }
         }
     }

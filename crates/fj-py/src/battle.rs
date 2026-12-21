@@ -352,17 +352,26 @@ impl PyBattle {
         })
     }
     /// jpoke `set_volatile(mon, name, count)` (シナリオ構築用)。付与できたら True。
-    #[pyo3(signature = (seat, idx, name, count = None))]
+    /// `move_name` は こだわり・アンコール・かなしばり の技、`hp` は みがわり の残り HP。
+    #[pyo3(signature = (seat, idx, name, count = None, move_name = None, hp = 0))]
     fn set_volatile(
         &mut self,
         seat: u8,
         idx: u8,
         name: &str,
         count: Option<i16>,
+        move_name: Option<&str>,
+        hp: u16,
     ) -> PyResult<bool> {
         let r = self.mon_ref(seat, idx)?;
         let v = convert::volatile(name)?;
-        self.guard(|b| Ok(b.set_volatile(r, v, count, None)))
+        let init = fj_core::VolatileInit {
+            count,
+            move_name: move_name.map(convert::move_id).transpose()?,
+            hp,
+            ..Default::default()
+        };
+        self.guard(|b| Ok(b.apply_volatile(r, v, init)))
     }
     /// jpoke `modify_stats(mon, boosts)`。イベント発火あり (0 は除く、挿入順)。実変化があれば True。
     fn modify_stats(&mut self, seat: u8, idx: u8, boosts: &Bound<'_, PyAny>) -> PyResult<bool> {

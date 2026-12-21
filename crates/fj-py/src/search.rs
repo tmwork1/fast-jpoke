@@ -69,7 +69,7 @@ impl PySearchConfig {
                         eval_status_w = 0.0, interrupt = "nested", threads = None,
                         fv_w = 0.0, fv_params = None, inner_nash_k = None, inner_center = 0.0, inner_worst_w = 0.0,
                         inner_iters = 100, collect_matrix = false, prune = false,
-                        vf_w = 0.0, vf_path = None))]
+                        vf_w = 0.0, vf_path = None, root_adj = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
@@ -94,6 +94,7 @@ impl PySearchConfig {
         prune: bool,
         vf_w: f64,
         vf_path: Option<&str>,
+        root_adj: Option<std::collections::HashMap<String, f64>>,
     ) -> PyResult<Self> {
         let vf = match vf_path {
             Some(p) if vf_w != 0.0 => Some(fj_search::ValueNet::load(p).map_err(bad)?),
@@ -155,6 +156,13 @@ impl PySearchConfig {
                 },
                 collect_matrix,
                 prune,
+                root_adj: root_adj
+                    .map(|d| {
+                        d.iter()
+                            .map(|(k, v)| Ok((convert::command(k)?, *v)))
+                            .collect::<PyResult<Vec<_>>>()
+                    })
+                    .transpose()?,
                 vf_w,
                 vf,
             },
