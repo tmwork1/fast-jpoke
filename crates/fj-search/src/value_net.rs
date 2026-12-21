@@ -174,6 +174,19 @@ struct Ctx {
 
 /// att の最良の技が dfn に与える期待ダメージ割合 (最大 HP 比、平均乱数・命中込み) と、先制技だけの最良値。
 fn dmg(att: &Pokemon, dfn: &Pokemon, c: &Ctx) -> (f64, f64) {
+    let (mut best, mut prio) = (0.0f64, 0.0f64);
+    dmg_slots(att, dfn, c, |_, v, p| {
+        best = best.max(v);
+        if p > 0 {
+            prio = prio.max(v);
+        }
+    });
+    (best, prio)
+}
+
+/// `dmg` の技ごとの版。攻撃技 (PP あり・無効でない) ごとに `f(スロット, 割合, 優先度)`。
+#[inline]
+fn dmg_slots(att: &Pokemon, dfn: &Pokemon, c: &Ctx, mut f_out: impl FnMut(usize, f64, i8)) {
     let ab = att.ability.name();
     let dab = dfn.ability.name();
     let item = att.item.name();
@@ -190,8 +203,7 @@ fn dmg(att: &Pokemon, dfn: &Pokemon, c: &Ctx) -> (f64, f64) {
             1.0
         }
     };
-    let (mut best, mut prio) = (0.0f64, 0.0f64);
-    for sl in att.moves.iter() {
+    for (k, sl) in att.moves.iter().enumerate() {
         let d = sl.id.data();
         let Some(p) = d.power.filter(|&p| p > 0) else {
             continue;
@@ -254,12 +266,8 @@ fn dmg(att: &Pokemon, dfn: &Pokemon, c: &Ctx) -> (f64, f64) {
         };
         let acc = d.accuracy.map_or(1.0, |a| a as f64 / 100.0);
         let v = (22.0 * p as f64 * a / df / 50.0 + 2.0) * f * hits * acc * 0.925 / max_hp;
-        best = best.max(v);
-        if d.priority > 0 {
-            prio = prio.max(v);
-        }
+        f_out(k, v, d.priority as i8);
     }
-    (best, prio)
 }
 
 fn speed(m: &Pokemon, active: bool, weather: Weather, tailwind: bool) -> f64 {
@@ -607,6 +615,171 @@ pub fn features(b: &Battle, t: &RootTables, phi: &[[f64; 6]; 2]) -> [SideX; 2] {
         x
     })
 }
+
+/// 場 (席ごとの壁) を反映した `Ctx` を作る。
+fn ctx_of(b: &Battle, att_active: bool, def_active: bool, def_seat: u8) -> Ctx {
+    let side = &b.sides[def_seat as usize];
+    let on = |f: SideField| side.slots[f as usize].count > 0;
+    let (veil, half) = (
+        on(SideField::AuroraVeil),
+        |c: bool| if c { 0.5 } else { 1.0 },
+    );
+    Ctx {
+        att_active,
+        def_active,
+        weather: b.raw_weather_id(),
+        screen: (
+            half(veil || on(SideField::Reflect)),
+            half(veil || on(SideField::LightScreen)),
+        ),
+    }
+}
+
+/// 席 `s` の個体 i の技ごとの、相手 `o` の個体 j への簡易ダメージ割合 (最大 HP 比)。
+pub fn slot_damage(b: &Battle, s: u8, i: u8, j: u8) -> [f64; 4] {
+    let o = 1 - s;
+    let c = ctx_of(
+        b,
+        b.state(s).active == Some(i),
+        b.state(o).active == Some(j),
+        o,
+    );
+    let mut out = [0.0; 4];
+    dmg_slots(
+        &b.state(s).team[i as usize],
+        &b.state(o).team[j as usize],
+        &c,
+        |k, v, _| out[k] = v,
+    );
+    out
+}
+
+/// 生の盤面 (入力形式の比較用)。陣営 (自分, 相手) ごとに 3 個体 (場の個体が先頭、以降は選出順。瀕死は空) の
+/// ID `[種族, 道具, 特性, 状態異常, タイプ1, タイプ2, 技×4, 直前の技]` と数値 [`RAW_MON`] 個、場の数値 [`RAW_GLOBAL`] 個。
+pub fn raw_board(b: &Battle, t: &RootTables) -> (Vec<u16>, Vec<f32>) {
+    let mut ids = vec![0u16; 2 * 3 * RAW_IDS];
+    let mut num = vec![0f32; 2 * 3 * RAW_MON + RAW_GLOBAL];
+    let mut idx: [arrayvec::ArrayVec<u8, 6>; 2] = Default::default();
+    for s in 0..2 {
+        let st = b.state(t.seats[s]);
+        idx[s].extend(st.active.filter(|&a| st.team[a as usize].hp > 0));
+        for &i in t.sel[s].iter() {
+            if st.team[i as usize].hp > 0 && !idx[s].contains(&i) && idx[s].len() < 3 {
+                idx[s].push(i);
+            }
+        }
+    }
+    let flag = |c: bool| if c { 1.0f32 } else { 0.0 };
+    for s in 0..2 {
+        let (seat, st) = (t.seats[s], b.state(t.seats[s]));
+        for (k, &i) in idx[s].iter().enumerate() {
+            let m = &st.team[i as usize];
+            let active = st.active == Some(i);
+            let d = &mut ids[(s * 3 + k) * RAW_IDS..][..RAW_IDS];
+            let ty = m.types();
+            d[0] = m.species as u16;
+            d[1] = m.item.name() as u16;
+            d[2] = m.ability.name() as u16;
+            d[3] = m.ailment.name() as u16;
+            d[4] = ty.first().map_or(0, |&x| x as u16);
+            d[5] = ty.get(1).map_or(0, |&x| x as u16);
+            for (q, sl) in m.moves.iter().enumerate() {
+                d[6 + q] = sl.id as u16;
+            }
+            d[10] = m.last_move.as_ref().map_or(0, |l| l.id as u16);
+            let x = &mut num[(s * 3 + k) * RAW_MON..][..RAW_MON];
+            let mut n = 0usize;
+            let mut put = |v: f32| {
+                x[n] = v;
+                n += 1;
+            };
+            put(1.0);
+            put(flag(active));
+            put(m.hp as f32 / m.max_hp() as f32);
+            put(m.max_hp() as f32 / 200.0);
+            for q in 1..6 {
+                put(m.stats[q] as f32 / 200.0);
+            }
+            for q in 1..8 {
+                put(m.boosts[q] as f32 / 2.0);
+            }
+            put(m.ailment.elapsed_turns as f32 / 4.0);
+            put(m.ailment.count.unwrap_or(0) as f32 / 4.0);
+            put(flag(m.can_megaevolve()));
+            put(flag(m.megaevolved()));
+            put(hazard_chip(b, seat as usize, m) as f32);
+            put(speed(
+                m,
+                active,
+                b.raw_weather_id(),
+                b.sides[seat as usize].slots[SideField::Tailwind as usize].count > 0,
+            ) as f32
+                / 200.0);
+            for q in 0..4 {
+                let sl = m.moves.get(q);
+                let dt = sl.map(|x| x.id.data());
+                put(sl.map_or(0.0, |x| x.pp as f32 / 16.0));
+                put(flag(sl.is_some_and(|x| x.pp == 0)));
+                put(dt.and_then(|d| d.power).unwrap_or(0) as f32 / 100.0);
+                put(dt.map_or(0.0, |d| d.priority as f32));
+                put(flag(dt.is_some_and(|d| d.category == MoveCategory::Status)));
+                put(flag(dt.is_some_and(|d| d.has_flag(MoveFlag::Heal))));
+            }
+            for q in 0..3 {
+                let dm = idx[1 - s]
+                    .get(q)
+                    .map_or([0.0; 4], |&j| slot_damage(b, seat, i, j));
+                for v in dm {
+                    put(v.min(2.0) as f32);
+                }
+            }
+            for v in RAW_VOL {
+                put(flag(m.volatiles.iter().any(|w| w.id == v)));
+            }
+            debug_assert_eq!(n, RAW_MON);
+        }
+    }
+    let g = &mut num[2 * 3 * RAW_MON..];
+    let mut n = 0usize;
+    for s in 0..2 {
+        for sl in b.sides[t.seats[s] as usize].slots.iter() {
+            g[n] = sl.count as f32 / 4.0;
+            n += 1;
+        }
+    }
+    n = 2 * RAW_SIDE;
+    g[n + (b.raw_weather_id() as usize).min(9)] = 1.0;
+    n += 10;
+    for (k, sl) in b.global.slots.iter().enumerate().take(8) {
+        g[n + k] = sl.count as f32 / 4.0;
+    }
+    g[n + 8] = b.turn as f32 / 10.0;
+    (ids, num)
+}
+
+pub const RAW_IDS: usize = 11;
+const RAW_VOL: [Volatile; 16] = [
+    Volatile::Substitute,
+    Volatile::YawnState,
+    Volatile::Taunt,
+    Volatile::Encore,
+    Volatile::Disable,
+    Volatile::LeechSeed,
+    Volatile::SaltCure,
+    Volatile::Confusion,
+    Volatile::PartiallyTrapped,
+    Volatile::Trapped,
+    Volatile::Curse,
+    Volatile::PerishSong,
+    Volatile::ChoiceLock,
+    Volatile::AquaRing,
+    Volatile::Protect,
+    Volatile::KingsShield,
+];
+pub const RAW_MON: usize = 22 + 24 + 12 + 16;
+/// 片側の場の状態の枠。
+pub const RAW_SIDE: usize = SideField::COUNT;
+pub const RAW_GLOBAL: usize = 2 * RAW_SIDE + 10 + 9;
 
 const SETUP_MOVES: [&str; 10] = [
     "つるぎのまい",
