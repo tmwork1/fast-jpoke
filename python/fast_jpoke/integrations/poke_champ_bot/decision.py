@@ -5,7 +5,7 @@
 前処理 (想定選出・kwargs・同期値) は bot と同じ規則を fast_jpoke のデータで行い、探索は `fj.Battle.probe`
 (反復深化・入れ子の割り込み交代 = Nested・相手の応手の集約・葉の補正) に任せる。
 
-TUNABLE (SWITCH_OHKO_PENALTY 以外の探索系: DEFAULT_GROWTH, OPP_WORST_WEIGHT, WIN_VALUE, ACTION_MAX_DEPTH, EVAL_*, OBS_*)
+TUNABLE (SWITCH_OHKO_PENALTY 以外の探索系: DEFAULT_GROWTH, OPP_WORST_WEIGHT, WIN_VALUE, ACTION_MAX_DEPTH, EVAL_*, OBS_*, FV_*)
 は呼び出しごとに bot の `decision` モジュールの現在値を読む (config/algorithm.json・`apply_params` が効く)。
 bot が import できない環境では bot の既定値を使う。
 

@@ -1088,3 +1088,38 @@ jpoke `core/lethal.py` (計算エンジン) と `handlers/lethal.py` の LethalF
 - step はほぼ同等。branch は 1 回あたり +150〜200 ns 程度遅く見える (Battle が 16 B 増。原因未特定)。depth 2 の増分は
   再開 step で以前は打ち切られていた入れ子探索が最後まで進む分 (InvalidCommand/MoveIndexError が無くなった) を含む。
 - depth 3 (193 局面、締切なし、並列 8): 中央値 258 ms / p90 3.6 s / max 26 s、例外 0。
+
+## T7: 状態ベースの将来価値 Φ の移植 (2026-12-21, feature/future-value)
+
+bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke の探索に移植。設計は bot
+`docs/reports/status-move-eval-design-2026-12-21.md` §3.2・§3.4・T7。
+
+### 実装
+- `fj_search::future_value`: `FvParams` (FV_* 12 個)、`RootTables::build` (簡易式のダメージ割合・素早さ・技の有無・設置の相性。
+  calc_damages は使わない)、`future_value` (Φ自分 − Φ相手)、`FvCtx`。Python の 2 引数 min/max (第 1 引数優先)・加算順まで同じ。
+- `SearchConfig.fv_w` / `fv`。`iterative_deepening` が観測 (根) で `FvCtx` を 1 回作り `SearchCtl.fv` で配る。葉の評価
+  (`Searcher::leaf_eval`、入れ子探索・合法手なしの評価も) に有限なら `fv_w * Φ`。fv_w = 0 なら何もしない (従来とビット一致)。
+- depth 1 の根の手ごとに葉の `Φ − Φ根` を積む (スレッドローカル `FV_ACC`、入れ子の葉も評価順に入る = bot `_fv_acc`)。
+  並列は分岐 (i, j) ごとに集めて j 昇順で連結 → 逐次と同じ平均。`ProbeResult.fv_delta`。
+- fj-py: `SearchConfig(fv_w=, fv_params=)`、`ProbeResult.fv_delta`、`Battle.future_value(seat, params, root)`、`Battle.set_volatile`。
+- integrations: `DEFAULTS` に FV_W + FV_* (13 個)、`SUPPORTED` (bot `_fast_unsupported` が読む)、`probe(fv_out=)`、
+  `choose_action` で bot の `fv_tiebreak` を使う。
+
+### パリティ (差 < 1e-9 が DoD、実測はすべてビット一致)
+- Φ 単体: `tests/search/fv_parity_gen.py` が bot `future_value.py` (jpoke 上) で計算した固定データ 61 局面 (手作り 16 + 乱数 45、
+  根・葉で 122 値、各項・パラメタ変種を含む) → `tests/search/test_future_value.py` 全一致。
+- probe: `tests/integrations/fv_probe_gen.py` が bot の jpoke 経路 (`decision._probe`、ENGINE=jpoke) で作った固定データ 15 実行
+  (4 局面 × {既定, blend+H2, OBS_*+EVAL+ALIVE} の depth 1 と depth 2 ×3、入れ子の割り込み交代あり) → scores 90 + fv_out 86 値が
+  逐次・並列 (3) ともビット一致、交代リスク一致、`choose_action` (fv_tiebreak 込み) の手・スコア一致。
+- FV_W = 0: 既存の core_parity / bot parity / integrations テスト緑、`scripts/ab_engine.py --quick` 不一致 0。
+
+### 判断時間 (`bench/fv_timing.py`、記録 200 + 生成 100 局面 (293 判断)、choose_action、time_limit 1.5 s、growth 100、逐次)
+| depth | 設定 | 平均 s | p50 | p95 | 最大 | 5 s 超 | 到達 (2/3) | 補助技を選んだ数 |
+|---|---|---|---|---|---|---|---|---|
+| 2 | base (FV_W=0) | 0.026 | 0.012 | 0.117 | 0.265 | 0 | 293/0 | 8 |
+| 2 | obs (OBS_* のみ) | 0.091 | 0.066 | 0.290 | 0.775 | 0 | 293/0 | 15 |
+| 2 | c-fv1 (OBS_* + FV_W=1) | 0.093 | 0.068 | 0.290 | 0.748 | 0 | 293/0 | 63 |
+| 3 | base | 0.383 | 0.050 | 1.500 | 1.500 | 0 | 179/114 | 11 |
+| 3 | c-fv1 | 0.204 | 0.091 | 1.500 | 1.501 | 0 | 251/42 | 63 |
+- Φ 自体の増分は約 2% (obs → c-fv1)。増分の大半は OBS_FULL_LINEUP (相手の控えの分岐)。§3.4 (平均 1 s 以下・5 s 超 0) を満たす。
+- depth 3 は c-fv1 だと depth 2 が重く到達率が下がる (growth=100 の見積もり)。T8 で growth の較正が要る。

@@ -165,6 +165,37 @@ PYTHONPATH=$(pwd)/python ../poke-champ-bot/.venv/Scripts/python.exe scripts/ab_e
 - depth 3 到達率 (fast_jpoke のみ、max_depth=3, time_limit=1.5 s, growth=100、記録 100 + 生成 100 局面): 逐次 38% (68/181)、
   並列 8 で 65% (112/172)。depth 2 は 100%。
 
+## 3.5 状態ベースの将来価値 Φ (FV_*、bot ffaa10f / T7、2026-12-21)
+
+bot `future_value.py` (Φ = 能力ランク・状態異常・ねむけ・設置・壁・挑発・生存数の見込み) を `fj_search::future_value` に移植した。
+`integrations.poke_champ_bot.decision` の `DEFAULTS` / `SUPPORTED` に `FV_W` と 12 個の `FV_*` が入ったので、bot の
+`_route` (`_fast_unsupported`) は FV_W > 0 でも fast_jpoke 経路 (深さ = `ACTION_MAX_DEPTH`) を選ぶ。
+
+- 葉の評価: `jpoke の評価 (+EVAL_*) + FV_W * Φ` (有限のときだけ)。根の表 (簡易式のダメージ割合・素早さ等) は観測で 1 回作る。
+  FV_W = 0 なら Φ を計算しない (従来とビット一致)。
+- `probe(..., fv_out=dict)`: depth 1 の根の子での Φ の増分 (Command 名 → 相手の応手・入れ子の葉の平均)。bot jpoke 経路の
+  `fv_out` と同じ値。`fast_jpoke` の `choose_action` は bot の `fv_tiebreak` (同点の決め手 E) まで同じ手順で動く。
+- Python API: `fj.SearchConfig(fv_w=, fv_params={"FV_HORIZON": ..})`、`ProbeResult.fv_delta`、
+  `fj.Battle.future_value(seat, params=None, root=None)` (bot `future_value(root の表)`)、`fj.Battle.set_volatile`。
+- パリティ: Φ 単体は bot 参照の固定データ 61 局面 (根・葉で 122 値) がビット一致 (`tests/search/test_future_value.py`)。
+  probe は bot jpoke 経路 `_probe` の固定データ 15 実行 (depth 1/2、blend、OBS_* 併用) で scores・`fv_out`・交代リスクが
+  ビット一致 (逐次・並列とも、`tests/integrations/test_fv_probe.py`)。
+
+### bot 側の変更 (1 行)
+
+同点の決め手 (E) を fast_jpoke 経路でも効かせるには、`decision._probe` の fast_jpoke 呼び出しに `fv_out` を渡す。
+古い wheel (fv_out 引数なし) でも FV_W = 0 なら動くよう、FV_W > 0 のときだけ渡す (FV_W > 0 で古い wheel なら `_route` が
+jpoke 経路に回すので、ここには来ない)。
+
+```diff
+             return probe(state, own_team, builds, lead=lead, max_depth=max_depth, time_limit=time_limit,
+-                         growth=growth, risks_out=risks_out, threads=FJ_THREADS)
++                         growth=growth, risks_out=risks_out, threads=FJ_THREADS,
++                         **({"fv_out": fv_out} if FV_W else {}))
+```
+
+渡さない場合も葉の評価 (Φ の項) は効く。決め手 (E) だけが従来の 0.01 のままになる。
+
 ## 4. 既知の差・注意
 
 - **F1〜F3 (bot の現挙動) はそのまま再現している** (A/B 一致を優先。PHASE4_5 §1.6):
