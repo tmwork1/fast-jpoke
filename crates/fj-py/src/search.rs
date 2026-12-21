@@ -140,6 +140,13 @@ impl PySearchConfig {
         })
     }
 
+    /// 学習した価値関数の値 (`Battle.vf_samples` の (自分, 相手) の特徴量から。検査用)。
+    fn vf_value(&self, me: Vec<f32>, op: Vec<f32>) -> PyResult<f64> {
+        let net = self.inner.vf.as_ref().ok_or_else(|| bad("vf_w = 0"))?;
+        let x = |v: Vec<f32>| v.try_into().map_err(|_| bad("特徴量の数が違う"));
+        Ok(net.value(&x(me)?, &x(op)?))
+    }
+
     #[getter]
     fn max_depth(&self) -> u8 {
         self.inner.max_depth

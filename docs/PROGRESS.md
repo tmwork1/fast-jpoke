@@ -1123,3 +1123,11 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 | 3 | c-fv1 | 0.204 | 0.091 | 1.500 | 1.501 | 0 | 251/42 | 63 |
 - Φ 自体の増分は約 2% (obs → c-fv1)。増分の大半は OBS_FULL_LINEUP (相手の控えの分岐)。§3.4 (平均 1 s 以下・5 s 超 0) を満たす。
 - depth 3 は c-fv1 だと depth 2 が重く到達率が下がる (growth=100 の見積もり)。T8 で growth の較正が要る。
+
+## 学習した価値関数 (branch value-net、2026-12-22)
+
+- `crates/fj-search/src/value_net.rs`: 陣営ごと 86 特徴量 → `logit = f(自分,相手) - f(相手,自分)` (隠れ層なし / ReLU)。重みはテキストファイル。
+  `SearchConfig(vf_w, vf_path)`、葉 = `(1-vf_w)*従来 + vf_w*logit/k`。既定 `vf_w=0` で無効 (従来どおり)。
+- `Battle.vf_samples` (学習データ用の特徴量)、`SearchConfig.vf_value` (検査用)。学習・評価の手順は bot `scripts/value_net/`。
+- bot 統合: `VF_W` / `VF_MODEL` (重みは bot `decision.VF_DIR/vf<番号>.txt`)。観測は `OBS_FULL_LINEUP`・`OBS_KEEP_STATS` = 1 が前提。
+- 特徴量の定義や順番を変えたら `VERSION` を上げる (古い重みは読み込みエラーになる)。
