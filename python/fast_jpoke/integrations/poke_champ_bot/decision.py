@@ -157,16 +157,20 @@ def _scaled_hp(st: Any, max_hp: int) -> int:
     return st.hp
 
 
-def _sync_mon(battle: Any, seat: int, idx: int, max_hp: int, hp: int, ailment: str,
-              boosts: Mapping[str, int], is_active: bool) -> None:
-    """bot `decision._sync_mon` (:303-310): hp 直接代入 → 状態異常 → (場の個体のみ) ランク。"""
+def _sync_mon(battle: Any, seat: int, idx: int, max_hp: int, hp: int, ailment: str) -> None:
+    """bot `decision._sync_mon`: hp 直接代入 → 状態異常 (特性・持ち物・タイプの判定なしでそのまま)。"""
     hp = max(0, min(max_hp, hp))
     battle.set_hp(seat, idx, hp)
-    if hp > 0:
-        if ailment:
-            battle.set_ailment(seat, idx, ailment)
-        if is_active and boosts:
-            battle.modify_stats(seat, idx, {k: v for k, v in boosts.items() if v})
+    if hp > 0 and ailment:
+        battle.set_ailment(seat, idx, ailment, force=True)
+
+
+def _sync_boosts(battle: Any, seat: int, states: Sequence[Any]) -> None:
+    """bot `decision._sync_boosts`: 場の個体のランクを観測値そのものにする (観測に無い能力は 0)。
+    start() の登場時特性や場の効果 (シード等) で動いた分を消すため、同期の最後に呼ぶ。"""
+    idx = battle.active_index(seat)
+    if idx is not None:
+        battle.set_boosts(seat, idx, states[idx].boosts)
 
 
 def _apply_field(battle: Any, state: Any) -> None:
@@ -174,9 +178,9 @@ def _apply_field(battle: Any, state: Any) -> None:
     f = state.field
     steps = []
     if f.weather:
-        steps.append(lambda: battle.set_weather(f.weather, f.weather_turns))
+        steps.append(lambda: battle.set_weather(f.weather, f.weather_turns, overwrite=True))
     if f.terrain:
-        steps.append(lambda: battle.set_terrain(f.terrain, f.terrain_turns))
+        steps.append(lambda: battle.set_terrain(f.terrain, f.terrain_turns, overwrite=True))
     steps += [(lambda n=n, c=c: battle.activate_side_field(0, n, c)) for n, c in f.own_side.items()]
     steps += [(lambda n=n, c=c: battle.activate_side_field(1, n, c)) for n, c in f.opponent_side.items()]
     steps += [(lambda n=n, c=c: battle.activate_global_field(n, c)) for n, c in f.global_fields.items()]
@@ -233,19 +237,19 @@ def build_battle(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any],
     battle.start((sel, list(range(n_sel))))
 
     mons0 = battle.team(0)
-    my_active = battle.active_index(0)
     for i in sel:
         m, st = mons0[i], own.mons[i]
-        _sync_mon(battle, 0, i, m["max_hp"], _scaled_hp(st, m["max_hp"]), st.ailment, st.boosts, i == my_active)
+        _sync_mon(battle, 0, i, m["max_hp"], _scaled_hp(st, m["max_hp"]), st.ailment)
         for slot, (_mv, pp) in enumerate(zip(m["moves"], st.pp)):
             if pp is not None:
                 battle.set_pp(0, i, slot, pp)
     mons1 = battle.team(1)
-    opp_active = battle.active_index(1)
     for j, (m, (st, _)) in enumerate(zip(mons1, lineup[:n_sel])):
         hp = 0 if st.hp_ratio <= 0 else max(1, round(m["max_hp"] * min(1.0, st.hp_ratio)))
-        _sync_mon(battle, 1, j, m["max_hp"], hp, st.ailment, st.boosts, j == opp_active)
+        _sync_mon(battle, 1, j, m["max_hp"], hp, st.ailment)
     _apply_field(battle, state)
+    _sync_boosts(battle, 0, own.mons)
+    _sync_boosts(battle, 1, [st for st, _ in lineup])
     if estimates is not None:
         battle.set_observation_estimates(0, estimates)
     else:

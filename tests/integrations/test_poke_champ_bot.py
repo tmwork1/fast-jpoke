@@ -137,6 +137,57 @@ def test_probe_matches_bot(bot):
     assert aj == af and aj.cands == af.cands
 
 
+# 同期の途中で動きうる特性・持ち物: (自分の特性, 自分の持ち物, 自分の状態異常, 自分のランク, 相手の特性, 相手のランク)
+SYNC_CASES = [
+    ("まけんき", "", "", {"def": -1}, "いかく", {"atk": 1}),
+    ("あまのじゃく", "しろいハーブ", "", {"def": -1, "eva": 1}, "いかく", {}),
+    ("たんじゅん", "", "", {"atk": 1}, "びんじょう", {"spe": -1}),
+    ("めんえき", "ラムのみ", "もうどく", {}, "クリアボディ", {"atk": -2, "acc": -1}),
+    ("かぜのり", "エレキシード", "まひ", {"spe": 1}, "ミラーアーマー", {"def": -1}),
+]
+
+
+def _sync_state(bs, case):
+    ab, item, ail, boosts, opp_ab, opp_boosts = case
+    team = _team(bs)
+    team[1] = bs.PokemonBuild("カビゴン", ["のしかかり", "じしん"], item, ab, "いじっぱり", {"hp": 32})
+    own = bs.OwnSideState([bs.OwnMonState(hp=100), bs.OwnMonState(hp=200, ailment=ail, boosts=boosts),
+                           bs.OwnMonState(hp=50)], [0, 1, 2], 1)
+    opp = bs.OpponentSideState([bs.OpponentMonState("ウインディ", 0.6, ability=opp_ab, ailment="まひ", boosts=opp_boosts)], 0,
+                               ["ウインディ", "サーフゴー"])
+    field = bs.FieldState(weather="あめ", weather_turns=2, terrain="エレキフィールド", terrain_turns=3, own_side={"おいかぜ": 2})
+    return bs.BattleState(own, opp, field, 4), team
+
+
+@pytest.mark.parametrize("case", SYNC_CASES, ids=[c[0] for c in SYNC_CASES])
+def test_build_battle_keeps_observed_values(case):
+    """同期後の盤面のランク・状態異常・天候・地形が、特性・持ち物によらず観測値そのものになる。"""
+    from fast_jpoke.integrations.poke_champ_bot import decision as fd
+    from tests.integrations import fv_states as bs
+    st, team = _sync_state(bs, case)
+    b, _ = fd.build_battle(st, team, _builds(bs), lead=None, params={})
+    names = {"acc": "accuracy", "eva": "evasion"}
+    for seat, want in ((0, case[3]), (1, case[5])):
+        got = b.team(seat)[b.active_index(seat)]["boosts"]
+        assert {k: v for k, v in got.items() if v} == {names.get(k, k): v for k, v in want.items()}
+    assert b.team(0)[1]["ailment"] == case[2] and b.team(1)[0]["ailment"] == "まひ"
+    assert b.field()["weather"] == ("あめ", 2) and b.field()["terrain"] == ("エレキフィールド", 3)
+
+
+@pytest.mark.parametrize("case", SYNC_CASES, ids=[c[0] for c in SYNC_CASES])
+def test_probe_synced_state_matches_bot(bot, monkeypatch, case):
+    from fast_jpoke.integrations.poke_champ_bot import decision as fd
+    bs, dec = bot["bs"], bot["decision"]
+    if not hasattr(dec, "_sync_boosts"):
+        pytest.skip("bot が古い (同期で特性・持ち物が発動する)")
+    monkeypatch.setattr(dec, "ENGINE", "jpoke")
+    st, team = _sync_state(bs, case)
+    kw = dict(lead=None, max_depth=1, time_limit=INF, growth=None)
+    sj = dec._probe(st, team, _builds(bs), **kw)
+    sf = fd.probe(st, team, _builds(bs), **kw)
+    assert [(k.name, v) for k, v in sj.items()] == [(k.name, v) for k, v in sf.items()]
+
+
 @pytest.mark.parametrize("full,keep", [(1, 0), (0, 1), (1, 1)])
 def test_probe_obs_estimates_match_bot(bot, monkeypatch, full, keep):
     """bot の OBS_FULL_LINEUP / OBS_KEEP_STATS (`_register_obs_estimates`, bot 5f6f94b) を fast_jpoke でも同じに効かせる。

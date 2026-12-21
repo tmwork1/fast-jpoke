@@ -93,6 +93,33 @@ impl Battle {
         true
     }
 
+    /// jpoke `AilmentManager.force` (= `Battle.set_ailment(force=True)`): 無効化の判定・イベント・ログなしで差し替える
+    /// (盤面の再現用)。`Ailment::None` で解除。
+    /// [R] ねむり (count=None) は `apply_ailment` と同じ抽選。
+    pub fn force_ailment(&mut self, target: MonRef, a: Ailment, count: Option<i8>) -> bool {
+        let m = self.mon(target);
+        if m.fainted() || a == m.ailment.name() {
+            return false;
+        }
+        let old = m.ailment.id;
+        let mut count = count;
+        if a == Ailment::Sleep && count.is_none() {
+            count = Some(if self.rng().random() < 1.0 / 3.0 {
+                2
+            } else {
+                3
+            });
+        }
+        self.unregister_effect(EffectRef::Ailment(old), Subject::Mon(target));
+        let st = AilmentState::new(a, count);
+        let enabled = st.disabled.is_empty();
+        self.mon_mut(target).ailment = st;
+        if a != Ailment::None {
+            self.register_effect(EffectRef::Ailment(a), enabled, Subject::Mon(target));
+        }
+        true
+    }
+
     /// `_can_apply_by_type` (`:146-165`)。ふしょく例外。
     /// 付与元は `opts.allow_type_immunity_bypass` が偽なら無視する (`apply` の `type_immunity_source`)。
     pub fn can_apply_ailment_by_type(

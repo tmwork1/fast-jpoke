@@ -199,6 +199,67 @@ def test_modify_stats_mirror_armor_without_source():
     assert b.team(0)[0]["boosts"]["def"] == -1 and not any(b.team(1)[0]["boosts"].values())
 
 
+@pytest.mark.parametrize("ability, item", [
+    ("まけんき", ""), ("かちき", ""), ("あまのじゃく", ""), ("たんじゅん", ""), ("クリアボディ", ""), ("ミラーアーマー", ""),
+    ("", "しろいハーブ"), ("", "だっしゅつパック"), ("", "クリアチャーム")])
+def test_set_boosts_is_absolute_and_silent(ability, item):
+    """特性・持ち物・しろいきりを働かせず、指定値がそのまま入る。無い能力は 0 に戻る。"""
+    me = {"name": "カビゴン", "ability": ability, "item": item, "moves": ["てっぺき"]}
+    b = n.Battle([me, PIKA], [{**SNORLAX, "ability": "びんじょう"}], n_selected=1)
+    b.start(([0], [0]))
+    b.activate_side_field(0, "しろいきり", 5)
+    n_logs = len(b.event_logs(None))
+    b.set_boosts(0, 0, {"spe": 3})
+    b.set_boosts(0, 0, {"def": -1, "atk": 2, "accuracy": -6, "evasion": 6})
+    m = b.team(0)[0]
+    assert m["boosts"] == {"atk": 2, "def": -1, "spa": 0, "spd": 0, "spe": 0, "accuracy": -6, "evasion": 6}
+    assert m["item"] == item and b.active_index(0) == 0 and len(b.event_logs(None)) == n_logs
+    assert not any(b.team(1)[0]["boosts"].values())
+
+
+@pytest.mark.parametrize("bad", [{"atk": 7}, {"atk": -7}, {"hp": 1}, {"xxx": 1}])
+def test_set_boosts_rejects_invalid(battle, bad):
+    battle.set_boosts(0, 0, {"def": 1})
+    with pytest.raises(ValueError):
+        battle.set_boosts(0, 0, {"spe": 1, **bad})
+    assert battle.team(0)[0]["boosts"]["def"] == 1 and battle.team(0)[0]["boosts"]["spe"] == 0
+
+
+@pytest.mark.parametrize("species, ability, item, ailment", [
+    ("カビゴン", "", "ラムのみ", "まひ"), ("カビゴン", "めんえき", "", "もうどく"), ("ハガネール", "", "", "どく")])
+def test_set_ailment_force(species, ability, item, ailment):
+    b = n.Battle([{"name": species, "ability": ability, "item": item, "moves": ["てっぺき"]}], [SNORLAX], n_selected=1)
+    b.start(([0], [0]))
+    c = b.copy()
+    n_logs = len(b.event_logs(None))
+    assert b.set_ailment(0, 0, ailment, force=True)
+    assert (b.team(0)[0]["ailment"], b.team(0)[0]["item"]) == (ailment, item) and len(b.event_logs(None)) == n_logs
+    assert not b.set_ailment(0, 0, ailment, force=True)
+    assert b.set_ailment(0, 0, "", force=True) and b.team(0)[0]["ailment"] == ""
+    c.set_ailment(0, 0, ailment)          # 既定は従来どおり: 無効化されるか、ラムのみで治る
+    assert c.team(0)[0]["ailment"] == ""
+
+
+def test_forced_ailment_works_at_turn_end():
+    b = n.Battle([{**SNORLAX, "item": "", "ability": ""}], [{**SNORLAX, "moves": ["てっぺき"]}], n_selected=1)
+    b.start(([0], [0]))
+    b.set_ailment(0, 0, "まひ", force=True)
+    b.set_ailment(0, 0, "どく", force=True)
+    hp = b.team(0)[0]["hp"]
+    b.step("MOVE_0", "MOVE_0")
+    assert b.team(0)[0]["hp"] == hp - hp // 8
+
+
+def test_set_weather_terrain_overwrite_refreshes_count(battle):
+    battle.set_weather("あめ", 5)
+    battle.set_terrain("エレキフィールド", 5)
+    assert not battle.set_weather("あめ", 2) and not battle.set_terrain("エレキフィールド", 2)
+    assert battle.set_weather("あめ", 2, overwrite=True) and battle.set_terrain("エレキフィールド", 2, overwrite=True)
+    f = battle.field()
+    assert f["weather"] == ("あめ", 2) and f["terrain"] == ("エレキフィールド", 2)
+    assert battle.set_weather("はれ", 3, overwrite=True) and battle.field()["weather"] == ("はれ", 3)
+
+
 def test_copy_is_independent_and_deterministic(battle):
     c = battle.copy()
     battle.play_out(50)

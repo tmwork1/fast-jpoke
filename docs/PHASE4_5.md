@@ -384,8 +384,9 @@ class Battle:
     # 同期 (decision._probe 用。mon = (seat, team_index))
     def set_hp(self, seat, idx, hp: int) -> None          # 直接代入 (イベントなし)
     def set_pp(self, seat, idx, slot, pp: int) -> None
-    def set_ailment(self, seat, idx, name: str) -> bool
+    def set_ailment(self, seat, idx, name: str, force: bool = False) -> bool
     def modify_stats(self, seat, idx, boosts: Mapping[str, int]) -> bool   # イベント発火あり
+def set_boosts(self, seat, idx, boosts: Mapping[str, int]) -> None     # 絶対値で設定、イベントなし (盤面同期用)
     def set_weather(self, name, count) -> bool; def set_terrain(self, name, count) -> bool
     def activate_side_field(self, seat, name, count) -> bool; def activate_global_field(self, name, count) -> bool
     # 参照
