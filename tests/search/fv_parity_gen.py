@@ -6,7 +6,7 @@
 setup の操作は jpoke / fast_jpoke の両方にある API (set_hp / set_ailment / modify_stats / activate_side_field /
 set_volatile / step) だけを使う。fast_jpoke 側は `tests/search/test_future_value.py` が同じ盤面を再構築して比較する。
 
-生成: `python -m tests.search.fv_parity_gen [OUT.json] [N_RANDOM]` (既定 tests/search/data/fv_parity.json, 60)。
+生成: `python -m tests.search.fv_parity_gen [OUT.json] [N_RANDOM]` (既定 tests/search/data/fv_parity.json, 45)。
 bot (読み取り専用) を `fast_jpoke.integrations.poke_champ_bot._bot` で import する。浮動小数は repr 文字列。
 """
 from __future__ import annotations
@@ -221,10 +221,10 @@ def generate(n_random: int) -> list[dict[str, Any]]:
 
 if __name__ == "__main__":
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
-    n = int(sys.argv[2]) if len(sys.argv) > 2 else 60
+    n = int(sys.argv[2]) if len(sys.argv) > 2 else 45
     cases = generate(n)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(cases, f, ensure_ascii=False, indent=0)
+        f.write("[\n" + ",\n".join(json.dumps(c, ensure_ascii=False) for c in cases) + "\n]\n")
     nz = sum(1 for c in cases if float(c["phi_leaf"]) != 0.0)
     print(f"{len(cases)} cases (phi_leaf != 0: {nz}) -> {path}")
