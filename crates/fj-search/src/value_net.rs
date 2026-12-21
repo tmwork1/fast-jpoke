@@ -825,9 +825,137 @@ pub struct ValueNet {
     /// 入力の尺度 (特徴量に掛ける。陣営共通なので反対称性は崩れない)。
     scale: Vec<f32>,
     layers: Vec<Layer>,
+    /// Some なら生の盤面も使う集合入力の網 (`layers` は最後の全結合 3 層)。
+    set: Option<SetNet>,
+}
+
+/// 個体の ID ごとの表 (種族・道具・特性・技・直前の技・状態異常) と集合入力の層。学習は bot `scripts/value_net/rawnet.py` の SetNet。
+#[derive(Clone, Debug, PartialEq)]
+struct SetNet {
+    w: usize,
+    /// 表ごとの ID → `w` 次元 (無い ID は 0)。
+    tab: [Vec<Option<Box<[f32]>>>; 6],
+    num: Layer,
+    mon2: Layer,
+    pa: Layer,
+    pb: Layer,
+    pd: Layer,
+    glob: Layer,
+}
+
+impl Layer {
+    fn apply(&self, x: &[f32], y: &mut [f32]) {
+        for ((o, w), b) in y
+            .iter_mut()
+            .zip(self.w.chunks_exact(self.n_in))
+            .zip(&self.b)
+        {
+            *o = dot(w, x) + b;
+        }
+    }
+}
+
+/// 集合入力の網の入力 1 本の上限 (幅 128 まで)。
+const SET_MAX: usize = 128;
+
+impl SetNet {
+    /// 個体の符号化 (ReLU 2 層)。
+    fn encode(&self, ids: &[u16], num: &[f32], out: &mut [f32]) {
+        let w = self.w;
+        let mut x = [0.0f32; SET_MAX];
+        self.num.apply(num, &mut x[..w]);
+        let mut add = |t: usize, id: u16| {
+            if let Some(Some(v)) = self.tab[t].get(id as usize) {
+                for (a, b) in x[..w].iter_mut().zip(v.iter()) {
+                    *a += b;
+                }
+            }
+        };
+        add(0, ids[0]);
+        add(1, ids[1]);
+        add(2, ids[2]);
+        add(5, ids[3].min(15));
+        for q in 0..4 {
+            if num[22 + 6 * q] > 0.0 {
+                add(3, ids[6 + q]);
+            }
+        }
+        add(4, ids[10]);
+        x[..w].iter_mut().for_each(|v| *v = v.max(0.0));
+        self.mon2.apply(&x[..w], out);
+        out.iter_mut().for_each(|v| *v = v.max(0.0));
+    }
+
+    /// 最後の全結合の入力 (先頭 7w)。`first` = 並びの先頭の陣営。
+    fn pool(
+        &self,
+        h: &[[f32; SET_MAX]; 6],
+        raw: &(Vec<u16>, Vec<f32>),
+        first: usize,
+        out: &mut [f32],
+    ) {
+        let w = self.w;
+        let num = &raw.1;
+        let on = |m: usize| num[m * RAW_MON] > 0.0;
+        let me = |i: usize| (first * 3 + i) % 6;
+        let op = |j: usize| (first * 3 + 3 + j) % 6;
+        out[..7 * w].fill(0.0);
+        let mut pa = [[0.0f32; SET_MAX]; 3];
+        let mut pb = [[0.0f32; SET_MAX]; 3];
+        for i in 0..3 {
+            for (m, base) in [(me(i), 0), (op(i), 1)] {
+                if !on(m) {
+                    continue;
+                }
+                if i == 0 {
+                    out[base * w..(base + 1) * w].copy_from_slice(&h[m][..w]);
+                }
+                for q in 0..w {
+                    out[(2 + base) * w + q] += h[m][q];
+                }
+            }
+            if on(me(i)) {
+                self.pa.apply(&h[me(i)][..w], &mut pa[i][..w]);
+            }
+            if on(op(i)) {
+                self.pb.apply(&h[op(i)][..w], &mut pb[i][..w]);
+            }
+        }
+        for i in 0..3 {
+            for j in 0..3 {
+                if !on(me(i)) || !on(op(j)) {
+                    continue;
+                }
+                let mut d = [0.0f32; 8];
+                d[..4].copy_from_slice(&num[me(i) * RAW_MON + 46 + 4 * j..][..4]);
+                d[4..].copy_from_slice(&num[op(j) * RAW_MON + 46 + 4 * i..][..4]);
+                let mut y = [0.0f32; SET_MAX];
+                self.pd.apply(&d, &mut y[..w]);
+                for q in 0..w {
+                    let v = (y[q] + pa[i][q] + pb[j][q]).max(0.0);
+                    if i == 0 && j == 0 {
+                        out[4 * w + q] = v;
+                    }
+                    out[5 * w + q] += v;
+                }
+            }
+        }
+        let mut g = [0.0f32; RAW_GLOBAL];
+        g.copy_from_slice(&num[6 * RAW_MON..]);
+        if first == 1 {
+            g[..2 * RAW_SIDE].rotate_left(RAW_SIDE);
+        }
+        self.glob.apply(&g, &mut out[6 * w..7 * w]);
+        out[6 * w..7 * w].iter_mut().for_each(|v| *v = v.max(0.0));
+    }
 }
 
 impl ValueNet {
+    /// 生の盤面 (`raw_board`) も要る網か。
+    #[inline]
+    pub fn needs_raw(&self) -> bool {
+        self.set.is_some()
+    }
     /// 重みファイル (同じパスは 1 回だけ読む)。
     pub fn load(path: &str) -> Result<Arc<ValueNet>, String> {
         static CACHE: OnceLock<Mutex<HashMap<String, Arc<ValueNet>>>> = OnceLock::new();
@@ -844,12 +972,17 @@ impl ValueNet {
     /// 空白区切りのテキスト:
     /// `fjvf <版> <陣営の特徴量数> <k> <層の数 L> <出力数 x L>`、`scale` N 個、層ごとに重み (出力×入力)・切片。
     /// 最初の層の入力は `2N` (自分, 相手)。最後の層の出力は 1。隠れ層は ReLU。
+    ///
+    /// 先頭が `fjvs` なら集合入力の網: `scale` の後に `<RAW_MON> <RAW_GLOBAL> <幅 w>`、表 6 個 (`<行数>` と行ごとの `<ID> w 個`)、
+    /// 個体の数値・2 層目・対面 (自分/相手/ダメージ)・場の層 (各 重み・切片) が入り、全結合の最初の入力は `7w + 2N`。
     pub fn parse(s: &str) -> Result<ValueNet, String> {
         let mut it = s.split_ascii_whitespace();
         let mut next = || it.next().ok_or("途中で終わっている");
-        if next()? != "fjvf" {
-            return Err("価値関数の重みではない".into());
-        }
+        let with_set = match next()? {
+            "fjvf" => false,
+            "fjvs" => true,
+            _ => return Err("価値関数の重みではない".into()),
+        };
         let int = |s: &str| s.parse::<usize>().map_err(|e| format!("{s:?}: {e}"));
         let ver = int(next()?)?;
         let n = int(next()?)?;
@@ -887,6 +1020,51 @@ impl ValueNet {
         let scale = vec(n)?;
         let mut layers = Vec::new();
         let mut n_in = 2 * n;
+        let mut set = None;
+        if with_set {
+            let dims = vec(3)?;
+            let w = dims[2] as usize;
+            if dims[0] as usize != RAW_MON
+                || dims[1] as usize != RAW_GLOBAL
+                || w == 0
+                || w > SET_MAX
+                || 7 * w + n_in > 1024
+            {
+                return Err(format!("生の盤面の形が違う: {dims:?}"));
+            }
+            let mut tab: [Vec<Option<Box<[f32]>>>; 6] = Default::default();
+            for t in tab.iter_mut() {
+                for _ in 0..vec(1)?[0] as usize {
+                    let id = vec(1)?[0] as usize;
+                    if id > 4096 {
+                        return Err("ID が不正".into());
+                    }
+                    if t.len() <= id {
+                        t.resize(id + 1, None);
+                    }
+                    t[id] = Some(vec(w)?.into_boxed_slice());
+                }
+            }
+            let mut layer = |n_in: usize| -> Result<Layer, String> {
+                Ok(Layer {
+                    n_in,
+                    n_out: w,
+                    w: vec(n_in * w)?,
+                    b: vec(w)?,
+                })
+            };
+            set = Some(SetNet {
+                w,
+                tab,
+                num: layer(RAW_MON)?,
+                mon2: layer(w)?,
+                pa: layer(w)?,
+                pb: layer(w)?,
+                pd: layer(8)?,
+                glob: layer(RAW_GLOBAL)?,
+            });
+            n_in += 7 * w;
+        }
         for o in outs {
             layers.push(Layer {
                 n_in,
@@ -899,14 +1077,21 @@ impl ValueNet {
         if it.next().is_some() {
             return Err("余分な値がある".into());
         }
-        Ok(ValueNet { k, scale, layers })
+        Ok(ValueNet {
+            k,
+            scale,
+            layers,
+            set,
+        })
     }
 
-    fn half(&self, a: &SideX, b: &SideX) -> f32 {
+    fn half(&self, a: &SideX, b: &SideX, pre: &[f32]) -> f32 {
         let mut x = [0.0f32; 1024];
-        let mut n = 2 * N_SIDE;
-        x[..N_SIDE].copy_from_slice(a);
-        x[N_SIDE..n].copy_from_slice(b);
+        let p = pre.len();
+        let mut n = p + 2 * N_SIDE;
+        x[..p].copy_from_slice(pre);
+        x[p..p + N_SIDE].copy_from_slice(a);
+        x[p + N_SIDE..n].copy_from_slice(b);
         let last = self.layers.len() - 1;
         for (q, l) in self.layers.iter().enumerate() {
             let mut y = [0.0f32; 1024];
@@ -923,19 +1108,47 @@ impl ValueNet {
 
     /// logit P(勝ち)。`logit(a, b) == -logit(b, a)`。
     pub fn logit(&self, me: &SideX, op: &SideX) -> f32 {
+        self.logit_raw(me, op, None)
+    }
+
+    /// 生の盤面つきの `logit` (`needs_raw` の網では必須。無ければ生の盤面の分は 0)。
+    pub fn logit_raw(&self, me: &SideX, op: &SideX, raw: Option<&(Vec<u16>, Vec<f32>)>) -> f32 {
         let mut a = *me;
         let mut b = *op;
         for (q, s) in self.scale.iter().enumerate() {
             a[q] *= s;
             b[q] *= s;
         }
-        self.half(&a, &b) - self.half(&b, &a)
+        let Some(net) = &self.set else {
+            return self.half(&a, &b, &[]) - self.half(&b, &a, &[]);
+        };
+        let mut pre = [[0.0f32; 1024]; 2];
+        let n = 7 * net.w;
+        if let Some(raw) = raw {
+            let mut h = [[0.0f32; SET_MAX]; 6];
+            for (m, o) in h.iter_mut().enumerate() {
+                let num = &raw.1[m * RAW_MON..(m + 1) * RAW_MON];
+                if num[0] > 0.0 {
+                    net.encode(&raw.0[m * RAW_IDS..(m + 1) * RAW_IDS], num, &mut o[..net.w]);
+                }
+            }
+            net.pool(&h, raw, 0, &mut pre[0]);
+            net.pool(&h, raw, 1, &mut pre[1]);
+        }
+        self.half(&a, &b, &pre[0][..n]) - self.half(&b, &a, &pre[1][..n])
     }
 
     /// 葉の値 (HP 割合差の単位)。
     #[inline]
     pub fn value(&self, me: &SideX, op: &SideX) -> f64 {
         (self.logit(me, op) / self.k) as f64
+    }
+
+    /// 盤面の葉の値 (HP 割合差の単位)。
+    pub fn value_at(&self, b: &Battle, t: &RootTables, phi: &[[f64; 6]; 2]) -> f64 {
+        let x = features(b, t, phi);
+        let raw = self.needs_raw().then(|| raw_board(b, t));
+        (self.logit_raw(&x[0], &x[1], raw.as_ref()) / self.k) as f64
     }
 }
 
@@ -1032,6 +1245,30 @@ mod tests {
             assert!(ValueNet::parse(&(s.clone() + " 1")).is_err());
             assert!(ValueNet::parse(&s[..s.len() - 10]).is_err());
         }
+        // 集合入力の網 (幅 8): 席の入れ替えで反対称、個体の ID の表が値に効く
+        let x = feats(&battle(), 0);
+        let set = |tab: f32| {
+            let mut c = 0usize;
+            let mut s = format!("fjvs {VERSION} {N_SIDE} 2.0 2 4 1{}", " 1.0".repeat(N_SIDE));
+            s += &format!(" {RAW_MON} {RAW_GLOBAL} 8 1 {}", Species::Garchomp as u16);
+            s += &format!(" {tab}").repeat(8);
+            s += " 0 0 0 0 0";
+            let ins = [RAW_MON, 8, 8, 8, 8, RAW_GLOBAL];
+            let n: usize =
+                ins.iter().map(|i| i * 8 + 8).sum::<usize>() + (56 + 2 * N_SIDE) * 4 + 4 + 5;
+            for _ in 0..n {
+                c += 1;
+                s += &format!(" {}", ((c * 7919 % 1009) as f32 - 454.0) / 4000.0);
+            }
+            ValueNet::parse(&s).unwrap()
+        };
+        let (a, z) = (set(0.0), set(0.5));
+        assert!(a.needs_raw());
+        let b = battle();
+        let raw = |me: u8| raw_board(&b, &RootTables::build(&b, me, FvParams::default()));
+        let l = z.logit_raw(&x[0], &x[1], Some(&raw(0)));
+        assert_eq!(l, -z.logit_raw(&x[1], &x[0], Some(&raw(1))));
+        assert_ne!(l, a.logit_raw(&x[0], &x[1], Some(&raw(0))));
         assert!(ValueNet::parse("fjvf 999 1 1 1 1").is_err());
         assert!(ValueNet::parse("x").is_err());
     }

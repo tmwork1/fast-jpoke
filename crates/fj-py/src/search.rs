@@ -169,6 +169,17 @@ impl PySearchConfig {
         })
     }
 
+    /// 学習した価値関数の logit (`Battle.leaf_samples` の特徴量と生の盤面から。検査用)。
+    fn vf_logit(&self, me: Vec<f32>, op: Vec<f32>, ids: Vec<u16>, num: Vec<f32>) -> PyResult<f32> {
+        use fj_search::value_net::{RAW_GLOBAL, RAW_IDS, RAW_MON};
+        let net = self.inner.vf.as_ref().ok_or_else(|| bad("vf_w = 0"))?;
+        let x = |v: Vec<f32>| v.try_into().map_err(|_| bad("特徴量の数が違う"));
+        if ids.len() != 6 * RAW_IDS || num.len() != 6 * RAW_MON + RAW_GLOBAL {
+            return Err(bad("生の盤面の数が違う"));
+        }
+        Ok(net.logit_raw(&x(me)?, &x(op)?, Some(&(ids, num))))
+    }
+
     /// 学習した価値関数の値 (`Battle.vf_samples` の (自分, 相手) の特徴量から。検査用)。
     fn vf_value(&self, me: Vec<f32>, op: Vec<f32>) -> PyResult<f64> {
         let net = self.inner.vf.as_ref().ok_or_else(|| bad("vf_w = 0"))?;

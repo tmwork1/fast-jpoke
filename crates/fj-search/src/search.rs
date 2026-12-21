@@ -431,9 +431,8 @@ impl<'a> Searcher<'a> {
                 if self.cfg.use_vf() {
                     // 学習した価値関数 (HP 割合差の単位)。決着 (±inf) は上のまま。
                     let net = self.cfg.vf.as_deref().unwrap();
-                    let x = value_net::features(b, &fv.tables, &terms);
                     let w = self.cfg.vf_w;
-                    v = (1.0 - w) * v + w * net.value(&x[0], &x[1]);
+                    v = (1.0 - w) * v + w * net.value_at(b, &fv.tables, &terms);
                 }
                 if self.max_plies == 1 {
                     FV_ACC.with(|a| {
