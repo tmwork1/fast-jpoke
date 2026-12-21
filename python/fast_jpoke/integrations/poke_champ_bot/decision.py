@@ -39,11 +39,13 @@ DEFAULTS: dict[str, float] = {
     "FV_W": 0.0, "FV_HORIZON": 3.0, "FV_BOOST_W": 1.0, "FV_STATUS_W": 1.0, "FV_YAWN_W": 1.0, "FV_YAWN_STAY": 0.5,
     "FV_HAZARD_W": 1.0, "FV_HAZARD_SWITCHES": 1.0, "FV_SCREEN_W": 1.0, "FV_TAUNT_W": 1.0, "FV_SPEED_VALUE": 0.5,
     "FV_COUNTER_DISC": 0.5, "FV_ALIVE_W": 0.0,
+    # 学習した価値関数 (fj_search::value_net)。VF_W = 0 で無効。重みは bot decision.VF_DIR / f"vf{VF_MODEL}.txt"
+    "VF_W": 0.0, "VF_MODEL": 0.0,
 }
 FV_KEYS = ("FV_HORIZON", "FV_BOOST_W", "FV_STATUS_W", "FV_YAWN_W", "FV_YAWN_STAY", "FV_HAZARD_W", "FV_HAZARD_SWITCHES",
            "FV_SCREEN_W", "FV_TAUNT_W", "FV_SPEED_VALUE", "FV_COUNTER_DISC", "FV_ALIVE_W")
 # bot `decision._fast_unsupported` が見る「fast_jpoke が対応している jpoke 専用の TUNABLE」(DEFAULTS にもある)
-SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS)
+SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS, "VF_W", "VF_MODEL")
 
 
 def tunables() -> dict[str, float]:
@@ -64,6 +66,16 @@ def _command_cls():
     return Command
 
 
+def _vf_path(p: Mapping[str, float]) -> str | None:
+    """学習した価値関数の重みファイル (VF_W = 0 なら None)。場所は bot `decision.VF_DIR`。"""
+    if not p["VF_W"]:
+        return None
+    dec = try_bot_module("decision")
+    if dec is None or not hasattr(dec, "VF_DIR"):
+        raise ValueError("VF_W != 0 には bot decision.VF_DIR が必要")
+    return str(dec.VF_DIR / f"vf{int(p['VF_MODEL'])}.txt")
+
+
 def search_config(*, max_depth: int, time_limit: float | None, growth: float | None,
                   params: Mapping[str, float] | None = None, threads: int | None = None,
                   interrupt: str = "nested") -> Any:
@@ -78,7 +90,8 @@ def search_config(*, max_depth: int, time_limit: float | None, growth: float | N
         opp_worst_weight=float(p["OPP_WORST_WEIGHT"]), win_value=float(p["WIN_VALUE"]),
         eval_boost_w=float(p["EVAL_BOOST_W"]), eval_status_w=float(p["EVAL_STATUS_W"]),
         interrupt=interrupt, threads=threads,
-        fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS})
+        fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS},
+        vf_w=float(p["VF_W"]), vf_path=_vf_path(p))
 
 
 # --------------------------------------------------------------------------- 盤面の再構築 (bot と同じ規則)

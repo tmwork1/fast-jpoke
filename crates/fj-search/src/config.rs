@@ -1,10 +1,12 @@
 //! 探索設定 (PHASE4_5 §2.2)。所有: S4-SRCH (型は契約。フィールド変更は報告)。
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use fj_core::DamageRoll;
 
 use crate::future_value::FvParams;
+use crate::value_net::ValueNet;
 
 /// 相手の手に対する集約 (bot `OPP_WORST_WEIGHT`, `decision.py:150-165, 218-229`)。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,6 +89,10 @@ pub struct SearchConfig {
     pub fv_w: f64,
     /// bot `FV_*` (FV_W 以外の 12 個)。`fv_w == 0` なら使わない。
     pub fv: FvParams,
+    /// bot `VF_W`: 学習した価値関数の混合比 (葉 = (1-w)*従来 + w*学習。0 = 無効 = 従来とビット一致)。
+    pub vf_w: f64,
+    /// 学習した価値関数 (`vf_w != 0` のとき必須。無ければ従来の評価)。
+    pub vf: Option<Arc<ValueNet>>,
 }
 
 impl Default for SearchConfig {
@@ -105,6 +111,8 @@ impl Default for SearchConfig {
             threads: Threads::Sequential,
             fv_w: 0.0,
             fv: FvParams::default(),
+            vf_w: 0.0,
+            vf: None,
         }
     }
 }
@@ -117,6 +125,12 @@ impl SearchConfig {
             interrupt: InterruptMode::Fallback,
             ..SearchConfig::default()
         }
+    }
+
+    /// 学習した価値関数を葉で使うか。
+    #[inline]
+    pub fn use_vf(&self) -> bool {
+        self.vf_w != 0.0 && self.vf.is_some()
     }
 
     /// 探索 sim に上書きを適用する (bot `configure_sim`)。

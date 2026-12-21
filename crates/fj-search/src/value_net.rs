@@ -1,0 +1,865 @@
+//! 自己対戦から学習した価値関数 (探索の葉の評価)。
+//!
+//! - [`features`]: 盤面 → 陣営ごとの特徴量 `[x(自分), x(相手)]`。両陣営に同じ式を当てる。
+//!   ダメージ割合は [`dmg`] の簡易式を**葉の盤面で**計算し直す (メガシンカ・ランク・天候・壁・やけどを反映)。
+//! - [`ValueNet`]: `logit P(勝ち) = f(x自分, x相手) - f(x相手, x自分)`。席を入れ替えると必ず 1-p になる。
+//!   隠れ層なし (= 特徴量の差のロジスティック回帰) と ReLU 1〜2 層。重みはテキストファイル。
+//! - 葉の値は `logit / k` (k = 従来の評価 V を 1 変数で較正した傾き)。HP 割合差と同じ単位になるので、
+//!   ±inf の決着・`SWITCH_OHKO_PENALTY`・`MEGA_BONUS` との尺度がそのまま合う。
+//!
+//! 学習は bot `scripts/value_net/`。特徴量を変えたら [`VERSION`] を上げる (古い重みは読み込みエラーになる)。
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use fj_core::fj_data::{
+    type_effectiveness, Ability, Ailment, GlobalField, Item, MoveCategory, MoveFlag, SideField,
+    Type, Volatile, Weather,
+};
+use fj_core::{Battle, Pokemon};
+
+use crate::future_value::{rank_mult, RootTables};
+
+/// 特徴量の版 (重みファイルの先頭に書く)。
+pub const VERSION: u32 = 1;
+/// 陣営あたりの特徴量の数。
+pub const N_SIDE: usize = SIDE_FEATURES.len();
+pub type SideX = [f32; N_SIDE];
+
+/// 陣営ごとの特徴量の名前 (並び = 添字)。b1/b2 は控え (対面表の平均が良い順)。
+pub const SIDE_FEATURES: [&str; 86] = [
+    // 全体
+    "alive",
+    "alive1",
+    "hp_sum",
+    "phi_boost",
+    "phi_status",
+    "phi_yawn",
+    "phi_hazard",
+    "phi_screen",
+    "phi_taunt",
+    "mega_avail", // 0-9
+    // 場の個体
+    "a_on",
+    "a_hp",
+    "a_dmg",
+    "a_ko",
+    "a_ko2",
+    "a_first",
+    "a_prio_ko",
+    "a_race",
+    "a_edge",
+    "a_shield", // 10-19
+    "a_atk",
+    "a_def",
+    "a_spa",
+    "a_spd",
+    "a_spe",
+    "a_par",
+    "a_psn",
+    "a_tox",
+    "a_brn",
+    "a_slp",
+    "a_sub",
+    "a_yawn",
+    "a_taunt",
+    "a_encore",
+    "a_seed",
+    "a_conf",
+    "a_trap",
+    "a_doom",
+    "a_lock", // 20-38
+    "a_heal",
+    "a_setup",
+    "a_status_frac",
+    "a_mega",
+    "a_leftovers",
+    "a_edge_mean",
+    "a_edge_min", // 39-45
+    // 控え 1
+    "b1_on",
+    "b1_hp",
+    "b1_dmg",
+    "b1_taken",
+    "b1_first",
+    "b1_edge",
+    "b1_mean",
+    "b1_min",
+    "b1_ail",
+    "b1_chip",
+    "b1_shield", // 46-56
+    // 控え 2
+    "b2_on",
+    "b2_hp",
+    "b2_dmg",
+    "b2_taken",
+    "b2_first",
+    "b2_edge",
+    "b2_mean",
+    "b2_min",
+    "b2_ail",
+    "b2_chip",
+    "b2_shield", // 57-67
+    // 対面表の要約
+    "edge_mean",
+    "edge_maximin",
+    "edge_cover",
+    "edge_best_vs_active",
+    "out_sum", // 68-72
+    // 場
+    "rock",
+    "spikes",
+    "tspikes",
+    "web",
+    "reflect",
+    "light",
+    "veil",
+    "tailwind", // 73-80
+    "chip_sum",
+    "team_status",
+    "team_slp",
+    "team_shield",
+    "heal_team", // 81-85
+];
+
+/// 個体 1 体の、葉で使う要約。
+struct Unit {
+    hp: f64,
+    speed: f64,
+    shield: bool,
+    ail: Ailment,
+}
+
+/// 技のタイプ (スキン系特性・場の補正は最小限) と威力倍率。
+#[inline]
+fn move_type(att: Ability, t: Type) -> (Type, f64) {
+    if t == Type::Normal {
+        match att {
+            Ability::Pixilate => return (Type::Fairy, 1.2),
+            Ability::Aerilate => return (Type::Flying, 1.2),
+            Ability::Refrigerate => return (Type::Ice, 1.2),
+            Ability::Galvanize => return (Type::Electric, 1.2),
+            _ => {}
+        }
+    }
+    (t, 1.0)
+}
+
+#[inline]
+fn ability_factor(def: Ability, t: Type, full: bool, eff: f64, phys: bool) -> f64 {
+    use Ability as A;
+    match (def, t) {
+        (A::Levitate, Type::Ground) | (A::EarthEater, Type::Ground) => 0.0,
+        (A::FlashFire, Type::Fire) | (A::WellBakedBody, Type::Fire) => 0.0,
+        (A::WaterAbsorb | A::DrySkin | A::StormDrain, Type::Water) => 0.0,
+        (A::LightningRod | A::VoltAbsorb | A::MotorDrive, Type::Electric) => 0.0,
+        (A::SapSipper, Type::Grass) => 0.0,
+        (A::ThickFat, Type::Fire | Type::Ice) => 0.5,
+        (A::Multiscale | A::ShadowShield, _) if full => 0.5,
+        (A::Filter | A::SolidRock | A::PrismArmor, _) if eff > 1.0 => 0.75,
+        (A::FurCoat, _) if phys => 0.5,
+        (A::IceScales, _) if !phys => 0.5,
+        _ => 1.0,
+    }
+}
+
+/// 攻撃側の文脈 (場の個体ならランク補正あり)。
+struct Ctx {
+    att_active: bool,
+    def_active: bool,
+    weather: Weather,
+    /// 守る側の場の壁 (物理, 特殊) の倍率。
+    screen: (f64, f64),
+}
+
+/// att の最良の技が dfn に与える期待ダメージ割合 (最大 HP 比、平均乱数・命中込み) と、先制技だけの最良値。
+fn dmg(att: &Pokemon, dfn: &Pokemon, c: &Ctx) -> (f64, f64) {
+    let ab = att.ability.name();
+    let dab = dfn.ability.name();
+    let item = att.item.name();
+    let ditem = dfn.item.name();
+    let at = att.types();
+    let dt = dfn.types();
+    let full = dfn.hp >= dfn.max_hp();
+    let max_hp = (dfn.max_hp() as f64).max(1.0);
+    let burned = att.ailment.name() == Ailment::Burn && ab != Ability::Guts;
+    let bo = |m: &Pokemon, on: bool, k: usize| {
+        if on {
+            rank_mult(m.boosts[k])
+        } else {
+            1.0
+        }
+    };
+    let (mut best, mut prio) = (0.0f64, 0.0f64);
+    for sl in att.moves.iter() {
+        let d = sl.id.data();
+        let Some(p) = d.power.filter(|&p| p > 0) else {
+            continue;
+        };
+        if d.category == MoveCategory::Status || sl.pp == 0 {
+            continue;
+        }
+        let phys = d.category == MoveCategory::Physical;
+        let (ty, mut f) = move_type(ab, d.type_);
+        let mut eff = type_effectiveness(ty, &dt);
+        if ty == Type::Ground && ditem == Item::AirBalloon {
+            eff = 0.0;
+        }
+        if eff == 0.0 {
+            continue;
+        }
+        f *= eff * ability_factor(dab, ty, full, eff, phys);
+        if at.contains(&ty) {
+            f *= if ab == Ability::Adaptability {
+                2.0
+            } else {
+                1.5
+            };
+        } else if matches!(ab, Ability::Protean | Ability::Libero) {
+            f *= 1.5;
+        }
+        match (item, phys) {
+            (Item::ChoiceBand, true) | (Item::ChoiceSpecs, false) => f *= 1.5,
+            (Item::LifeOrb, _) => f *= 1.3,
+            _ => {}
+        }
+        match (c.weather, ty) {
+            (Weather::Sun, Type::Fire) | (Weather::Rain, Type::Water) => f *= 1.5,
+            (Weather::Sun, Type::Water) | (Weather::Rain, Type::Fire) => f *= 0.5,
+            _ => {}
+        }
+        if phys {
+            if burned {
+                f *= 0.5;
+            }
+            if matches!(ab, Ability::HugePower | Ability::PurePower) {
+                f *= 2.0;
+            }
+            f *= c.screen.0;
+        } else {
+            if ditem == Item::AssaultVest {
+                f /= 1.5;
+            }
+            f *= c.screen.1;
+        }
+        if ditem == Item::Eviolite {
+            f /= 1.5;
+        }
+        let (ka, kd) = if phys { (1, 2) } else { (3, 4) };
+        let a = att.stats[ka] as f64 * bo(att, c.att_active, ka);
+        let df = (dfn.stats[kd] as f64 * bo(dfn, c.def_active, kd)).max(1.0);
+        let hits = match d.multi_hit {
+            Some(m) if m.min != 0 && m.max != 0 => (m.min as f64 + m.max as f64) / 2.0,
+            _ => 1.0,
+        };
+        let acc = d.accuracy.map_or(1.0, |a| a as f64 / 100.0);
+        let v = (22.0 * p as f64 * a / df / 50.0 + 2.0) * f * hits * acc * 0.925 / max_hp;
+        best = best.max(v);
+        if d.priority > 0 {
+            prio = prio.max(v);
+        }
+    }
+    (best, prio)
+}
+
+fn speed(m: &Pokemon, active: bool, weather: Weather, tailwind: bool) -> f64 {
+    let mut v = m.stats[5] as f64;
+    if active {
+        v *= rank_mult(m.boosts[5]);
+    }
+    if m.item.name() == Item::ChoiceScarf {
+        v *= 1.5;
+    }
+    if m.ailment.name() == Ailment::Paralysis {
+        v *= 0.5;
+    }
+    if tailwind {
+        v *= 2.0;
+    }
+    match (m.ability.name(), weather) {
+        (Ability::SwiftSwim, Weather::Rain)
+        | (Ability::Chlorophyll, Weather::Sun)
+        | (Ability::SandRush, Weather::Sandstorm)
+        | (Ability::SlushRush, Weather::Snow) => v * 2.0,
+        _ => v,
+    }
+}
+
+/// 倒すのに要る手数 (1 発の割合 d、残り hp、1 発耐える効果)。6 で頭打ち。
+#[inline]
+fn turns(hp: f64, d: f64, shield: bool) -> f64 {
+    (hp / d.max(1e-3)).min(6.0) + if shield { 1.0 } else { 0.0 }
+}
+
+/// 対面表の 1 マス: 先に倒せる側ほど +1 に近い (反対称)。
+#[inline]
+fn edge(me: &Unit, op: &Unit, out: f64, taken: f64, first: f64) -> f64 {
+    let n = turns(op.hp, out, op.shield).ceil();
+    let m = turns(me.hp, taken, me.shield).ceil();
+    (0.7 * (m - n + first)).tanh()
+}
+
+fn hazard_chip(b: &Battle, seat: usize, m: &Pokemon) -> f64 {
+    let side = &b.sides[seat];
+    let cnt = |f: SideField| side.slots[f as usize].count;
+    if m.item.name() == Item::HeavyDutyBoots || m.ability.name() == Ability::MagicGuard {
+        return 0.0;
+    }
+    let types = m.types();
+    let mut v = 0.0;
+    if cnt(SideField::StealthRock) > 0 {
+        v += type_effectiveness(Type::Rock, &types) / 8.0;
+    }
+    let sp = cnt(SideField::Spikes);
+    if sp > 0
+        && !types.contains(&Type::Flying)
+        && m.ability.name() != Ability::Levitate
+        && m.item.name() != Item::AirBalloon
+    {
+        v += match sp {
+            1 => 1.0 / 8.0,
+            2 => 1.0 / 6.0,
+            _ => 1.0 / 4.0,
+        };
+    }
+    v
+}
+
+/// 陣営ごとの特徴量 `[自分, 相手]`。`t` は根の表 (席番号と選出)、`phi` は Φ の項別の寄与。
+pub fn features(b: &Battle, t: &RootTables, phi: &[[f64; 6]; 2]) -> [SideX; 2] {
+    let weather = b.raw_weather_id();
+    let trick = b.global.slots[GlobalField::TrickRoom as usize].is_active();
+    let teams = [&b.state(t.seats[0]).team[..], &b.state(t.seats[1]).team[..]];
+    let act = [b.state(t.seats[0]).active, b.state(t.seats[1]).active];
+    // 生存個体 (場の個体を先頭に。最大 3)
+    let mut idx: [arrayvec::ArrayVec<u8, 6>; 2] = Default::default();
+    for s in 0..2 {
+        if let Some(a) = act[s].filter(|&a| teams[s][a as usize].hp > 0) {
+            idx[s].push(a);
+        }
+        for &i in t.sel[s].iter() {
+            if teams[s][i as usize].hp > 0 && !idx[s].contains(&i) && idx[s].len() < 3 {
+                idx[s].push(i);
+            }
+        }
+    }
+    let on = |s: usize, i: u8| act[s] == Some(i);
+    let mut screens = [(1.0, 1.0); 2];
+    let mut units: [arrayvec::ArrayVec<Unit, 3>; 2] = Default::default();
+    for s in 0..2 {
+        let side = &b.sides[t.seats[s] as usize];
+        let act_f = |f: SideField| side.slots[f as usize].count > 0;
+        let veil = act_f(SideField::AuroraVeil);
+        screens[s] = (
+            if veil || act_f(SideField::Reflect) {
+                0.5
+            } else {
+                1.0
+            },
+            if veil || act_f(SideField::LightScreen) {
+                0.5
+            } else {
+                1.0
+            },
+        );
+        for &i in idx[s].iter() {
+            let m = &teams[s][i as usize];
+            let full = m.hp >= m.max_hp();
+            let ab = m.ability.name();
+            units[s].push(Unit {
+                hp: m.hp as f64 / m.max_hp() as f64,
+                speed: speed(m, on(s, i), weather, act_f(SideField::Tailwind)),
+                shield: (full && (m.item.name() == Item::FocusSash || ab == Ability::Sturdy))
+                    || ab == Ability::Disguise,
+                ail: m.ailment.name(),
+            });
+        }
+    }
+    // ダメージ表・対面表 (陣営 0 の i 対 陣営 1 の j)
+    let mut d = [[[(0.0f64, 0.0f64); 3]; 3]; 2];
+    let mut e = [[0.0f64; 3]; 3];
+    let mut fst = [[0.0f64; 3]; 3];
+    for (i, &ii) in idx[0].iter().enumerate() {
+        for (j, &jj) in idx[1].iter().enumerate() {
+            let (m, o) = (&teams[0][ii as usize], &teams[1][jj as usize]);
+            let (mi, oj) = (on(0, ii), on(1, jj));
+            d[0][i][j] = dmg(
+                m,
+                o,
+                &Ctx {
+                    att_active: mi,
+                    def_active: oj,
+                    weather,
+                    screen: screens[1],
+                },
+            );
+            d[1][j][i] = dmg(
+                o,
+                m,
+                &Ctx {
+                    att_active: oj,
+                    def_active: mi,
+                    weather,
+                    screen: screens[0],
+                },
+            );
+            let (a, c) = (units[0][i].speed, units[1][j].speed);
+            let mut f = if a > c {
+                0.5
+            } else if a < c {
+                -0.5
+            } else {
+                0.0
+            };
+            if trick {
+                f = -f;
+            }
+            fst[i][j] = f;
+            e[i][j] = edge(&units[0][i], &units[1][j], d[0][i][j].0, d[1][j][i].0, f);
+        }
+    }
+    std::array::from_fn(|s| {
+        let o = 1 - s;
+        let (n, no) = (idx[s].len(), idx[o].len());
+        let sign = if s == 0 { 1.0 } else { -1.0 };
+        let ed = |i: usize, j: usize| sign * if s == 0 { e[i][j] } else { e[j][i] };
+        let first = |i: usize, j: usize| sign * if s == 0 { fst[i][j] } else { fst[j][i] };
+        let has_a = n > 0 && on(s, idx[s][0]);
+        let has_f = no > 0 && on(o, idx[o][0]);
+        let mean = |i: usize| (0..no).map(|j| ed(i, j)).sum::<f64>() / no.max(1) as f64;
+        let min = |i: usize| (0..no).map(|j| ed(i, j)).fold(1.0f64, f64::min);
+        let mut x = [0.0f32; N_SIDE];
+        let mut k = 0usize;
+        let mut put = |v: f64| {
+            x[k] = v as f32;
+            k += 1;
+        };
+        let flag = |c: bool| if c { 1.0 } else { 0.0 };
+        let hp_sum: f64 = units[s].iter().map(|u| u.hp).sum();
+        put(n as f64);
+        put(flag(n == 1));
+        put(hp_sum);
+        for v in phi[s] {
+            put(v);
+        }
+        let sel = &t.sel[s];
+        let mega_used = sel.iter().any(|&i| teams[s][i as usize].megaevolved());
+        put(flag(
+            !mega_used
+                && idx[s]
+                    .iter()
+                    .any(|&i| teams[s][i as usize].can_megaevolve()),
+        ));
+        // 場の個体
+        if has_a {
+            let m = &teams[s][idx[s][0] as usize];
+            let u = &units[s][0];
+            let (out, prio, taken, op_hp, op_sh, race) = if has_f {
+                let f = &units[o][0];
+                let (out, prio) = d[s][0][0];
+                let taken = d[o][0][0].0;
+                let race = turns(u.hp, taken, u.shield) - turns(f.hp, out, f.shield);
+                (out, prio, taken, f.hp, f.shield, race)
+            } else {
+                (0.0, 0.0, 0.0, 1.0, false, 0.0)
+            };
+            let _ = taken;
+            let vol = |v: Volatile| m.volatiles.iter().any(|w| w.id == v);
+            put(1.0);
+            put(u.hp);
+            put(out.min(1.5));
+            put(flag(has_f && out >= op_hp && !op_sh));
+            put(flag(has_f && out * 2.0 >= op_hp && !op_sh));
+            put(if has_f { first(0, 0) } else { 0.0 });
+            put(flag(has_f && prio >= op_hp && !op_sh));
+            put(race / 4.0);
+            put(if has_f { ed(0, 0) } else { 0.0 });
+            put(flag(u.shield));
+            for q in 1..=5 {
+                put(m.boosts[q] as f64 / 2.0);
+            }
+            put(flag(u.ail == Ailment::Paralysis));
+            put(flag(matches!(u.ail, Ailment::Poison | Ailment::Toxic)));
+            put(if u.ail == Ailment::Toxic {
+                (1 + m.ailment.elapsed_turns).min(6) as f64 / 6.0
+            } else {
+                0.0
+            });
+            put(flag(u.ail == Ailment::Burn));
+            put(flag(matches!(u.ail, Ailment::Sleep | Ailment::Freeze)));
+            put(flag(vol(Volatile::Substitute)));
+            put(flag(vol(Volatile::YawnState)));
+            put(flag(vol(Volatile::Taunt)));
+            put(flag(vol(Volatile::Encore) || vol(Volatile::Disable)));
+            put(flag(vol(Volatile::LeechSeed) || vol(Volatile::SaltCure)));
+            put(flag(vol(Volatile::Confusion)));
+            put(flag(
+                vol(Volatile::PartiallyTrapped) || vol(Volatile::Trapped),
+            ));
+            put(flag(vol(Volatile::Curse) || vol(Volatile::PerishSong)));
+            put(flag(vol(Volatile::ChoiceLock)));
+            let heals = m.moves.iter().any(|q| {
+                let q = q.id.data();
+                q.category == MoveCategory::Status && q.has_flag(MoveFlag::Heal)
+            });
+            let has = |names: &[&str]| m.moves.iter().any(|q| names.contains(&q.id.name()));
+            put(flag(heals));
+            put(flag(has(&SETUP_MOVES)));
+            put(t.status_frac[s][idx[s][0] as usize]);
+            put(flag(m.megaevolved()));
+            put(flag(matches!(
+                m.item.name(),
+                Item::Leftovers | Item::BlackSludge
+            )));
+            put(mean(0));
+            put(min(0));
+        } else {
+            for _ in 10..46 {
+                put(0.0);
+            }
+        }
+        // 控え (平均の対面が良い順)
+        let start = usize::from(has_a);
+        let mut bench: arrayvec::ArrayVec<(usize, f64), 3> =
+            (start..n).map(|i| (i, mean(i))).collect();
+        bench.sort_by(|p, q| q.1.total_cmp(&p.1));
+        let (mut chip_sum, mut out_sum) = (0.0, 0.0);
+        for q in 0..2 {
+            match bench.get(q) {
+                Some(&(i, mn)) => {
+                    let m = &teams[s][idx[s][i] as usize];
+                    let u = &units[s][i];
+                    let chip = hazard_chip(b, t.seats[s] as usize, m).min(u.hp);
+                    chip_sum += chip;
+                    put(1.0);
+                    put(u.hp);
+                    if has_f {
+                        put(d[s][i][0].0.min(1.5));
+                        put((d[o][0][i].0 / u.hp).min(2.0));
+                        put(first(i, 0));
+                        put(ed(i, 0));
+                    } else {
+                        for _ in 0..4 {
+                            put(0.0);
+                        }
+                    }
+                    put(mn);
+                    put(min(i));
+                    put(flag(u.ail != Ailment::None));
+                    put(chip);
+                    put(flag(u.shield));
+                }
+                None => {
+                    for _ in 0..11 {
+                        put(0.0);
+                    }
+                }
+            }
+        }
+        // 対面表の要約
+        let mut maximin = -1.0f64;
+        for i in 0..n {
+            maximin = maximin.max(min(i));
+            let best = (0..no).map(|j| d[s][i][j].0).fold(0.0f64, f64::max);
+            out_sum += best.min(1.5);
+        }
+        let cover = (0..no)
+            .map(|j| (0..n).map(|i| ed(i, j)).fold(-1.0f64, f64::max))
+            .sum::<f64>()
+            / no.max(1) as f64;
+        put((0..n).map(mean).sum::<f64>() / n.max(1) as f64);
+        put(maximin);
+        put(cover);
+        put(if has_f {
+            (0..n).map(|i| ed(i, 0)).fold(-1.0f64, f64::max)
+        } else {
+            0.0
+        });
+        put(out_sum / 3.0);
+        // 場
+        let side = &b.sides[t.seats[s] as usize];
+        let cnt = |f: SideField| side.slots[f as usize].count.max(0) as f64;
+        put(cnt(SideField::StealthRock).min(1.0));
+        put(cnt(SideField::Spikes) / 3.0);
+        put(cnt(SideField::ToxicSpikes) / 2.0);
+        put(cnt(SideField::StickyWeb).min(1.0));
+        put(cnt(SideField::Reflect).min(8.0) / 5.0);
+        put(cnt(SideField::LightScreen).min(8.0) / 5.0);
+        put(cnt(SideField::AuroraVeil).min(8.0) / 5.0);
+        put(cnt(SideField::Tailwind) / 4.0);
+        put(chip_sum);
+        let cnt_u = |f: &dyn Fn(&Unit) -> bool| units[s].iter().filter(|u| f(u)).count() as f64;
+        put(cnt_u(&|u| u.ail != Ailment::None));
+        put(cnt_u(&|u| {
+            matches!(u.ail, Ailment::Sleep | Ailment::Freeze)
+        }));
+        put(cnt_u(&|u| u.shield));
+        put(idx[s]
+            .iter()
+            .filter(|&&i| {
+                teams[s][i as usize].moves.iter().any(|q| {
+                    let q = q.id.data();
+                    q.category == MoveCategory::Status && q.has_flag(MoveFlag::Heal)
+                })
+            })
+            .count() as f64);
+        debug_assert_eq!(k, N_SIDE);
+        x
+    })
+}
+
+const SETUP_MOVES: [&str; 10] = [
+    "つるぎのまい",
+    "わるだくみ",
+    "りゅうのまい",
+    "めいそう",
+    "ちょうのまい",
+    "からをやぶる",
+    "ビルドアップ",
+    "てっぺき",
+    "とぐろをまく",
+    "こうそくいどう",
+];
+
+/// 1 層 (行優先: 出力 × 入力) と切片。
+#[derive(Clone, Debug, PartialEq)]
+struct Layer {
+    n_in: usize,
+    n_out: usize,
+    w: Vec<f32>,
+    b: Vec<f32>,
+}
+
+#[inline]
+fn dot(a: &[f32], x: &[f32]) -> f32 {
+    // 8 本に分けて足す (SSE2 の自動ベクトル化が効く形)
+    let mut acc = [0.0f32; 8];
+    let (ac, xc) = (a.chunks_exact(8), x.chunks_exact(8));
+    let (ar, xr) = (ac.remainder(), xc.remainder());
+    for (p, q) in ac.zip(xc) {
+        for k in 0..8 {
+            acc[k] += p[k] * q[k];
+        }
+    }
+    acc.iter().sum::<f32>() + ar.iter().zip(xr).map(|(p, q)| p * q).sum::<f32>()
+}
+
+/// 学習した価値関数。
+#[derive(Clone, Debug, PartialEq)]
+pub struct ValueNet {
+    /// logit → HP 割合差の単位への除数 (従来の評価を 1 変数で較正した傾き)。
+    k: f32,
+    /// 入力の尺度 (特徴量に掛ける。陣営共通なので反対称性は崩れない)。
+    scale: Vec<f32>,
+    layers: Vec<Layer>,
+}
+
+impl ValueNet {
+    /// 重みファイル (同じパスは 1 回だけ読む)。
+    pub fn load(path: &str) -> Result<Arc<ValueNet>, String> {
+        static CACHE: OnceLock<Mutex<HashMap<String, Arc<ValueNet>>>> = OnceLock::new();
+        let mut c = CACHE.get_or_init(Default::default).lock().unwrap();
+        if let Some(n) = c.get(path) {
+            return Ok(n.clone());
+        }
+        let s = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        let n = Arc::new(ValueNet::parse(&s).map_err(|e| format!("{path}: {e}"))?);
+        c.insert(path.to_string(), n.clone());
+        Ok(n)
+    }
+
+    /// 空白区切りのテキスト:
+    /// `fjvf <版> <陣営の特徴量数> <k> <層の数 L> <出力数 x L>`、`scale` N 個、層ごとに重み (出力×入力)・切片。
+    /// 最初の層の入力は `2N` (自分, 相手)。最後の層の出力は 1。隠れ層は ReLU。
+    pub fn parse(s: &str) -> Result<ValueNet, String> {
+        let mut it = s.split_ascii_whitespace();
+        let mut next = || it.next().ok_or("途中で終わっている");
+        if next()? != "fjvf" {
+            return Err("価値関数の重みではない".into());
+        }
+        let int = |s: &str| s.parse::<usize>().map_err(|e| format!("{s:?}: {e}"));
+        let ver = int(next()?)?;
+        let n = int(next()?)?;
+        if ver != VERSION as usize || n != N_SIDE {
+            return Err(format!(
+                "特徴量の版が違う (重み v{ver}/{n}、本体 v{VERSION}/{N_SIDE})"
+            ));
+        }
+        let k: f32 = next()?.parse().map_err(|_| "k が数値でない")?;
+        if !(k.is_finite() && k > 0.0) {
+            return Err("k は正の有限値".into());
+        }
+        let nl = int(next()?)?;
+        if !(1..=4).contains(&nl) {
+            return Err("層の数は 1..4".into());
+        }
+        let outs = (0..nl)
+            .map(|_| int(next()?))
+            .collect::<Result<Vec<_>, _>>()?;
+        if outs.last() != Some(&1) || outs.iter().any(|&o| o == 0 || o > 1024) {
+            return Err("層の大きさが不正 (最後の出力は 1)".into());
+        }
+        let mut vec = |m: usize| -> Result<Vec<f32>, String> {
+            (0..m)
+                .map(|_| {
+                    let v: f32 = next()?.parse().map_err(|_| "重みが数値でない")?;
+                    if v.is_finite() {
+                        Ok(v)
+                    } else {
+                        Err("重みが有限でない".to_string())
+                    }
+                })
+                .collect()
+        };
+        let scale = vec(n)?;
+        let mut layers = Vec::new();
+        let mut n_in = 2 * n;
+        for o in outs {
+            layers.push(Layer {
+                n_in,
+                n_out: o,
+                w: vec(n_in * o)?,
+                b: vec(o)?,
+            });
+            n_in = o;
+        }
+        if it.next().is_some() {
+            return Err("余分な値がある".into());
+        }
+        Ok(ValueNet { k, scale, layers })
+    }
+
+    fn half(&self, a: &SideX, b: &SideX) -> f32 {
+        let mut x = [0.0f32; 1024];
+        let mut n = 2 * N_SIDE;
+        x[..N_SIDE].copy_from_slice(a);
+        x[N_SIDE..n].copy_from_slice(b);
+        let last = self.layers.len() - 1;
+        for (q, l) in self.layers.iter().enumerate() {
+            let mut y = [0.0f32; 1024];
+            debug_assert_eq!(l.n_in, n);
+            for (o, w) in l.w.chunks_exact(l.n_in).enumerate() {
+                let v = dot(w, &x[..n]) + l.b[o];
+                y[o] = if q == last { v } else { v.max(0.0) };
+            }
+            n = l.n_out;
+            x[..n].copy_from_slice(&y[..n]);
+        }
+        x[0]
+    }
+
+    /// logit P(勝ち)。`logit(a, b) == -logit(b, a)`。
+    pub fn logit(&self, me: &SideX, op: &SideX) -> f32 {
+        let mut a = *me;
+        let mut b = *op;
+        for (q, s) in self.scale.iter().enumerate() {
+            a[q] *= s;
+            b[q] *= s;
+        }
+        self.half(&a, &b) - self.half(&b, &a)
+    }
+
+    /// 葉の値 (HP 割合差の単位)。
+    #[inline]
+    pub fn value(&self, me: &SideX, op: &SideX) -> f64 {
+        (self.logit(me, op) / self.k) as f64
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::future_value::{future_value_terms, FvParams};
+    use fj_core::fj_data::{Move, Species};
+    use fj_core::{BattleOption, PokemonBuild};
+
+    fn text(outs: &[usize], w: impl Fn(usize) -> f32) -> String {
+        let mut s = format!("fjvf {VERSION} {N_SIDE} 2.0 {}", outs.len());
+        for o in outs {
+            s += &format!(" {o}");
+        }
+        s += &" 1.0".repeat(N_SIDE);
+        let (mut n_in, mut c) = (2 * N_SIDE, 0);
+        for &o in outs {
+            for _ in 0..(n_in * o + o) {
+                s += &format!(" {}", w(c));
+                c += 1;
+            }
+            n_in = o;
+        }
+        s
+    }
+
+    fn battle() -> Battle {
+        let mon = |s: &str, mv: &[&str]| {
+            let mut b = PokemonBuild::new(Species::from_name(s).unwrap());
+            b.moves = mv.iter().map(|m| Move::from_name(m).unwrap()).collect();
+            Pokemon::new(&b)
+        };
+        let t0 = [
+            mon("ガブリアス", &["じしん", "ドラゴンクロー"]),
+            mon("カイリュー", &["しんそく", "りゅうのまい"]),
+        ];
+        let t1 = [
+            mon("ハッサム", &["とんぼがえり", "バレットパンチ"]),
+            mon("ミミッキュ", &["かげうち", "じゃれつく"]),
+        ];
+        let mut b = Battle::new(
+            [t0.into_iter().collect(), t1.into_iter().collect()],
+            1,
+            2,
+            BattleOption::default(),
+        );
+        b.start([&[0, 1], &[0, 1]]);
+        b
+    }
+
+    fn feats(b: &Battle, me: u8) -> [SideX; 2] {
+        let t = RootTables::build(b, me, FvParams::default());
+        features(b, &t, &future_value_terms(b, &t).1)
+    }
+
+    #[test]
+    fn features_swap_with_seat() {
+        let mut b = battle();
+        b.states[0].team[0].hp = 40;
+        b.states[1].team[0].boosts[1] = 2;
+        let (x, y) = (feats(&b, 0), feats(&b, 1));
+        assert_eq!(x[0], y[1]);
+        assert_eq!(x[1], y[0]);
+        assert_ne!(x[0], x[1]);
+    }
+
+    #[test]
+    fn features_basic_values() {
+        let mut b = battle();
+        b.states[1].team[1].hp = 0;
+        b.states[0].team[0].boosts[1] = 2;
+        let x = feats(&b, 0);
+        let at = |s: usize, n: &str| x[s][SIDE_FEATURES.iter().position(|q| *q == n).unwrap()];
+        assert_eq!((at(0, "alive"), at(1, "alive")), (2.0, 1.0));
+        assert_eq!((at(0, "alive1"), at(1, "alive1")), (0.0, 1.0));
+        assert_eq!((at(0, "b1_on"), at(1, "b1_on")), (1.0, 0.0));
+        assert_eq!(at(0, "a_atk"), 1.0);
+        assert_eq!(at(0, "a_first"), 0.5);
+        assert_eq!(at(0, "a_edge"), -at(1, "a_edge"));
+        assert!(at(0, "phi_boost") > 0.0);
+    }
+
+    #[test]
+    fn net_is_antisymmetric_and_checks_format() {
+        let x = feats(&battle(), 0);
+        for outs in [&[1usize][..], &[8, 1], &[16, 8, 1]] {
+            let s = text(outs, |c| ((c * 7919 % 1009) as f32 - 454.0) / 4000.0);
+            let n = ValueNet::parse(&s).unwrap();
+            let l = n.logit(&x[0], &x[1]);
+            assert!(l != 0.0);
+            assert_eq!(l, -n.logit(&x[1], &x[0]));
+            assert_eq!(n.value(&x[0], &x[1]), (l / 2.0) as f64);
+            assert!(ValueNet::parse(&(s.clone() + " 1")).is_err());
+            assert!(ValueNet::parse(&s[..s.len() - 10]).is_err());
+        }
+        assert!(ValueNet::parse("fjvf 999 1 1 1 1").is_err());
+        assert!(ValueNet::parse("x").is_err());
+    }
+}

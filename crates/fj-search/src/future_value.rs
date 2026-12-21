@@ -367,7 +367,16 @@ fn spikes_frac(layers: i8) -> f64 {
 }
 
 /// 陣営 s の Φ (得 - 損)。bot `side_value`。
-fn side_value(b: &Battle, s: usize, t: &RootTables, views: &[View<'_>; 2]) -> f64 {
+///
+/// `terms` には項ごとの寄与 (符号つき: 得 = +、損 = -) を足す ([能力ランク, 状態異常, ねむけ, 設置, 壁, 挑発]。
+/// 学習価値関数の特徴量用。返り値の計算には使わない)。
+fn side_value(
+    b: &Battle,
+    s: usize,
+    t: &RootTables,
+    views: &[View<'_>; 2],
+    terms: &mut [f64; 6],
+) -> f64 {
     let p = &t.params;
     let o = 1 - s;
     let (team, a, hp) = (views[s].team, views[s].active, &views[s]);
@@ -453,7 +462,9 @@ fn side_value(b: &Battle, s: usize, t: &RootTables, views: &[View<'_>; 2]) -> f6
                 }
                 let any_counter = o_alive.iter().any(|&j| t.counter[o][j as usize]);
                 let keep = 1.0 - p.counter_disc * if any_counter { 1.0 } else { 0.0 };
-                gain += p.boost_w * pmax(0.0, keep) * (off + dfn + sp);
+                let v = p.boost_w * pmax(0.0, keep) * (off + dfn + sp);
+                gain += v;
+                terms[0] += v;
             }
         }
     }
@@ -509,12 +520,15 @@ fn side_value(b: &Battle, s: usize, t: &RootTables, views: &[View<'_>; 2]) -> f6
                     _ => {}
                 }
                 loss += w_st * v;
+                terms[1] -= w_st * v;
             } else if w_y != 0.0
                 && !bench
                 && m.volatiles.iter().any(|x| x.id == Volatile::YawnState)
             {
                 let d_best = pmax(out(dp_s, i), out(ds_s, i));
-                loss += w_y * p.yawn_stay * pmin(cap_o, pmin(2.0, h) * d_best);
+                let v = w_y * p.yawn_stay * pmin(cap_o, pmin(2.0, h) * d_best);
+                loss += v;
+                terms[2] -= v;
             }
         }
     }
@@ -566,6 +580,7 @@ fn side_value(b: &Battle, s: usize, t: &RootTables, views: &[View<'_>; 2]) -> f6
                 hz += pmin(hh, v) * e;
             }
             loss += p.hazard_w * hz;
+            terms[3] -= p.hazard_w * hz;
         }
     }
 
@@ -598,7 +613,9 @@ fn side_value(b: &Battle, s: usize, t: &RootTables, views: &[View<'_>; 2]) -> f6
             if o_alive.iter().any(|&j| t.screen_break[o][j as usize]) {
                 v *= 0.5;
             }
-            gain += p.screen_w * pmin(hp.total(), v);
+            let v = p.screen_w * pmin(hp.total(), v);
+            gain += v;
+            terms[4] += v;
         }
     }
 
@@ -610,7 +627,9 @@ fn side_value(b: &Battle, s: usize, t: &RootTables, views: &[View<'_>; 2]) -> f6
             .find(|x| x.id == Volatile::Taunt)
         {
             let c = vol.count.map_or(3.0, |c| c as f64);
-            loss += p.taunt_w * pmin(c, h) * TAUNT_UNIT * t.status_frac[s][a as usize];
+            let v = p.taunt_w * pmin(c, h) * TAUNT_UNIT * t.status_frac[s][a as usize];
+            loss += v;
+            terms[5] -= v;
         }
     }
 
@@ -623,11 +642,19 @@ fn side_value(b: &Battle, s: usize, t: &RootTables, views: &[View<'_>; 2]) -> f6
 
 /// Φ(自分) - Φ(相手) (bot `future_value`)。`t` は根の盤面で作った表 (`t.seats[0]` = 自分)。
 pub fn future_value(b: &Battle, t: &RootTables) -> f64 {
+    future_value_terms(b, t).0
+}
+
+/// [`future_value`] と、陣営ごと (0 = 自分) の項別の寄与。
+pub fn future_value_terms(b: &Battle, t: &RootTables) -> (f64, [[f64; 6]; 2]) {
     let views = [
         side_view(b, t.seats[0], &t.sel[0]),
         side_view(b, t.seats[1], &t.sel[1]),
     ];
-    side_value(b, 0, t, &views) - side_value(b, 1, t, &views)
+    let mut terms = [[0.0; 6]; 2];
+    let [t0, t1] = &mut terms;
+    let v = side_value(b, 0, t, &views, t0) - side_value(b, 1, t, &views, t1);
+    (v, terms)
 }
 
 /// 探索で使う Φ の文脈 (根の表・重み・根の Φ)。

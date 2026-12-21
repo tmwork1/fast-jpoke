@@ -22,8 +22,9 @@ use fj_core::{
 
 use crate::config::{Aggregate, InterruptMode, SearchConfig, Threads};
 use crate::eval::{blend, evaluate, py_min};
-use crate::future_value::{future_value, FvCtx};
+use crate::future_value::{future_value_terms, FvCtx};
 use crate::policy::Belief;
+use crate::value_net::{self, SideX};
 
 /// 候補手ごとのスコア (挿入順 = my_commands 順。jpoke の dict と同順)。
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -368,8 +369,15 @@ impl<'a> Searcher<'a> {
         let mut v = evaluate(b, self.me, self.cfg.boost_w, self.cfg.status_w);
         if let Some(fv) = self.ctl.fv.as_deref() {
             if !v.is_infinite() {
-                let phi = future_value(b, &fv.tables);
+                let (phi, terms) = future_value_terms(b, &fv.tables);
                 v += fv.w * phi;
+                if self.cfg.use_vf() {
+                    // 学習した価値関数 (HP 割合差の単位)。決着 (±inf) は上のまま。
+                    let net = self.cfg.vf.as_deref().unwrap();
+                    let x = value_net::features(b, &fv.tables, &terms);
+                    let w = self.cfg.vf_w;
+                    v = (1.0 - w) * v + w * net.value(&x[0], &x[1]);
+                }
                 if self.max_plies == 1 {
                     FV_ACC.with(|a| {
                         if let Some(acc) = a.borrow_mut().as_mut() {
@@ -627,7 +635,8 @@ pub fn iterative_deepening(
     let mut res = ProbeResult::default();
     let mut last = 0.0f64;
     // Φ の表は根 (観測) で 1 回だけ作る (bot `_ProbePlayer._toplevel_commands`)。
-    let fv = (cfg.fv_w != 0.0).then(|| Arc::new(FvCtx::new(obs, me, cfg.fv_w, cfg.fv)));
+    let fv =
+        (cfg.fv_w != 0.0 || cfg.use_vf()).then(|| Arc::new(FvCtx::new(obs, me, cfg.fv_w, cfg.fv)));
     for depth in 1..=cfg.max_depth {
         if depth > 1 {
             if let Some(tl) = cfg.time_limit {
@@ -687,6 +696,46 @@ pub fn probe(b: &mut Battle, me: u8, cfg: &SearchConfig) -> Result<ProbeResult, 
         Some(m) => Err(SearchError::MoveSlot(*m)),
         None => Err(SearchError::Engine(fj_core::panic_message(&*e))),
     })
+}
+
+/// 学習データ用: 席 `me` の観測 (probe の根と同じ) の特徴量と、観測上で `cmds` (席順の手) を 1 手進めた子
+/// (探索の葉と同じ sim 設定) の特徴量。子は決着・不正な手なら None。`b` は変えない。
+pub fn vf_samples(
+    b: &Battle,
+    me: u8,
+    cfg: &SearchConfig,
+    cmds: Option<[Command; 2]>,
+) -> Result<([SideX; 2], Option<[SideX; 2]>), SearchError> {
+    catch_unwind(AssertUnwindSafe(|| {
+        let mut b = b.clone();
+        b.phase = Phase::Action;
+        for i in 0..2u8 {
+            let cs = b.available_commands(i);
+            let st = b.state_mut(i);
+            st.last_available = cs;
+            st.required_command_type = Some(CommandType::Any);
+        }
+        let mut obs = b.build_observation(me);
+        let t = crate::future_value::RootTables::build(&obs, me, cfg.fv);
+        let feats = |b: &Battle| value_net::features(b, &t, &future_value_terms(b, &t).1);
+        let root = feats(&obs);
+        let Some(cmds) = cmds else {
+            return (root, None);
+        };
+        obs.policies[me as usize] = SwitchPolicy::FallbackCopy;
+        obs.phase = Phase::Action;
+        if (0..2u8).any(|i| !obs.available_commands(i).contains(&cmds[i as usize])) {
+            return (root, None);
+        }
+        let mut sim = obs.branch();
+        cfg.configure_sim(&mut sim);
+        if sim.try_step(cmds).is_err() || sim.judge_winner().is_some() {
+            return (root, None);
+        }
+        let c = feats(&sim);
+        (root, Some(c))
+    }))
+    .map_err(|e| SearchError::Engine(fj_core::panic_message(&*e)))
 }
 
 #[cfg(test)]

@@ -67,7 +67,7 @@ impl PySearchConfig {
                         damage_roll = "average", accuracy_fix_threshold = Some(1),
                         opp_worst_weight = 1.0, win_value = 100.0, eval_boost_w = 0.0,
                         eval_status_w = 0.0, interrupt = "nested", threads = None,
-                        fv_w = 0.0, fv_params = None))]
+                        fv_w = 0.0, fv_params = None, vf_w = 0.0, vf_path = None))]
     fn new(
         max_depth: u8,
         time_limit: Option<f64>,
@@ -83,7 +83,14 @@ impl PySearchConfig {
         threads: Option<usize>,
         fv_w: f64,
         fv_params: Option<&Bound<'_, PyAny>>,
+        vf_w: f64,
+        vf_path: Option<&str>,
     ) -> PyResult<Self> {
+        let vf = match vf_path {
+            Some(p) if vf_w != 0.0 => Some(fj_search::ValueNet::load(p).map_err(bad)?),
+            None if vf_w != 0.0 => return Err(bad("vf_w != 0 には vf_path が必要")),
+            _ => None,
+        };
         let fv = fv_params_from(fv_params)?;
         if !(1..=8).contains(&max_depth) {
             return Err(bad(format!("max_depth: 1..8 ({max_depth})")));
@@ -127,6 +134,8 @@ impl PySearchConfig {
                 threads,
                 fv_w,
                 fv,
+                vf_w,
+                vf,
             },
         })
     }

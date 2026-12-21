@@ -622,6 +622,28 @@ impl PyBattle {
         };
         Ok(fj_search::future_value(&self.inner, &t))
     }
+    /// 学習価値関数 (fj_search::value_net) の学習データ用。席 `seat` の観測の特徴量 `(root, child)`。
+    /// child は `cmds` (席順の Command 名) を探索と同じ設定で 1 手進めた盤面 (決着・不正な手・cmds なしは None)。
+    /// 各要素は `(自分側の特徴量, 相手側の特徴量)`。
+    #[allow(clippy::type_complexity)]
+    #[pyo3(signature = (seat, cfg, cmds = None))]
+    fn vf_samples(
+        &self,
+        seat: u8,
+        cfg: &PySearchConfig,
+        cmds: Option<(String, String)>,
+    ) -> PyResult<((Vec<f32>, Vec<f32>), Option<(Vec<f32>, Vec<f32>)>)> {
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let cmds = match cmds {
+            Some((a, b)) => Some([convert::command(&a)?, convert::command(&b)?]),
+            None => None,
+        };
+        let v = |x: [fj_search::value_net::SideX; 2]| (x[0].to_vec(), x[1].to_vec());
+        let (r, c) =
+            fj_search::vf_samples(&self.inner, seat, &cfg.inner, cmds).map_err(search_err)?;
+        Ok((v(r), c.map(v)))
+    }
     /// 盤面の完全な複製 (RNG 状態・ログ込み, jpoke `copy(reseed=False)`)。
     fn copy(&mut self) -> PyBattle {
         PyBattle {
