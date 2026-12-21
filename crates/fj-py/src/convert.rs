@@ -63,6 +63,10 @@ pub fn ailment(name: &str) -> PyResult<Ailment> {
     }
     Ailment::from_name(name).ok_or_else(|| unknown_name("状態異常", name))
 }
+/// 揮発性状態名 (jpoke のキー)。
+pub fn volatile(name: &str) -> PyResult<fj_core::fj_data::Volatile> {
+    fj_core::fj_data::Volatile::from_name(name).ok_or_else(|| unknown_name("揮発性状態", name))
+}
 pub fn weather(name: &str) -> PyResult<Weather> {
     if name.is_empty() {
         return Ok(Weather::None);

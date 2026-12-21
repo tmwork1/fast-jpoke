@@ -5,7 +5,7 @@
 前処理 (想定選出・kwargs・同期値) は bot と同じ規則を fast_jpoke のデータで行い、探索は `fj.Battle.probe`
 (反復深化・入れ子の割り込み交代 = Nested・相手の応手の集約・葉の補正) に任せる。
 
-TUNABLE (SWITCH_OHKO_PENALTY 以外の探索系: DEFAULT_GROWTH, OPP_WORST_WEIGHT, WIN_VALUE, ACTION_MAX_DEPTH, EVAL_*, OBS_*)
+TUNABLE (SWITCH_OHKO_PENALTY 以外の探索系: DEFAULT_GROWTH, OPP_WORST_WEIGHT, WIN_VALUE, ACTION_MAX_DEPTH, EVAL_*, OBS_*, FV_*)
 は呼び出しごとに bot の `decision` モジュールの現在値を読む (config/algorithm.json・`apply_params` が効く)。
 bot が import できない環境では bot の既定値を使う。
 
@@ -23,7 +23,7 @@ import fast_jpoke as fj
 from fast_jpoke.integrations.poke_champ_bot._bot import bot_module, try_bot_module
 from fast_jpoke.integrations.poke_champ_bot.mega import mega_name
 
-__all__ = ["N_SELECTED", "DEFAULTS", "tunables", "search_config", "build_battle", "register_obs_estimates",
+__all__ = ["N_SELECTED", "DEFAULTS", "SUPPORTED", "FV_KEYS", "tunables", "search_config", "build_battle", "register_obs_estimates",
            "probe", "probe_result", "choose_action", "choose_switch"]
 
 N_SELECTED = 3
@@ -35,7 +35,15 @@ DEFAULTS: dict[str, float] = {
     "SWITCH_OHKO_PENALTY": 3.0, "MEGA_BONUS": 0.15, "DEFAULT_GROWTH": 100.0, "OPP_WORST_WEIGHT": 1.0,
     "WIN_VALUE": 100.0, "ACTION_MAX_DEPTH": 2, "EVAL_BOOST_W": 0.0, "EVAL_STATUS_W": 0.0,
     "OBS_FULL_LINEUP": 0.0, "OBS_KEEP_STATS": 0.0,
+    # 状態ベースの将来価値 Φ (bot future_value.py @ ffaa10f、fj_search::future_value)。FV_W = 0 で無効 (従来とビット一致)
+    "FV_W": 0.0, "FV_HORIZON": 3.0, "FV_BOOST_W": 1.0, "FV_STATUS_W": 1.0, "FV_YAWN_W": 1.0, "FV_YAWN_STAY": 0.5,
+    "FV_HAZARD_W": 1.0, "FV_HAZARD_SWITCHES": 1.0, "FV_SCREEN_W": 1.0, "FV_TAUNT_W": 1.0, "FV_SPEED_VALUE": 0.5,
+    "FV_COUNTER_DISC": 0.5, "FV_ALIVE_W": 0.0,
 }
+FV_KEYS = ("FV_HORIZON", "FV_BOOST_W", "FV_STATUS_W", "FV_YAWN_W", "FV_YAWN_STAY", "FV_HAZARD_W", "FV_HAZARD_SWITCHES",
+           "FV_SCREEN_W", "FV_TAUNT_W", "FV_SPEED_VALUE", "FV_COUNTER_DISC", "FV_ALIVE_W")
+# bot `decision._fast_unsupported` が見る「fast_jpoke が対応している jpoke 専用の TUNABLE」(DEFAULTS にもある)
+SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS)
 
 
 def tunables() -> dict[str, float]:
@@ -69,7 +77,8 @@ def search_config(*, max_depth: int, time_limit: float | None, growth: float | N
         damage_roll="average", accuracy_fix_threshold=1,
         opp_worst_weight=float(p["OPP_WORST_WEIGHT"]), win_value=float(p["WIN_VALUE"]),
         eval_boost_w=float(p["EVAL_BOOST_W"]), eval_status_w=float(p["EVAL_STATUS_W"]),
-        interrupt=interrupt, threads=threads)
+        interrupt=interrupt, threads=threads,
+        fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS})
 
 
 # --------------------------------------------------------------------------- 盤面の再構築 (bot と同じ規則)
@@ -256,12 +265,15 @@ def probe(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *, lea
           max_depth: int, time_limit: float, growth: float | None,
           risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
           threads: int | None = None, interrupt: str = "nested",
-          estimates: Mapping[int, Any] | None = None) -> dict:
+          estimates: Mapping[int, Any] | None = None, fv_out: dict[str, float] | None = None) -> dict:
     """bot `decision._probe` の差し替え (同じ引数・戻り値)。``threads`` は根の並列数 (None = 逐次。結果は同じ)。
-    ``estimates`` は `build_battle` 参照 (None = bot の OBS_* に従う)。"""
+    ``estimates`` は `build_battle` 参照 (None = bot の OBS_* に従う)。``fv_out`` には FV_W > 0 のとき
+    depth 1 の根の子での Φ の増分 (Command 名 -> 値、bot jpoke 経路の ``fv_out`` と同じ) を入れる。"""
     res = probe_result(state, own_team, builds, lead=lead, max_depth=max_depth, time_limit=time_limit,
                        growth=growth, risks_out=risks_out, params=params, threads=threads, interrupt=interrupt,
                        estimates=estimates)
+    if fv_out is not None:
+        fv_out.update(res.fv_delta)
     cmd = _command_cls()
     return {cmd[k]: v for k, v in res.scores.items()}
 
@@ -278,10 +290,17 @@ def choose_action(state: Any, own_team: Sequence[Any], opponent_builds: Mapping[
         return choose_switch(state, own_team, opponent_builds, max_depth=max_depth, time_limit=time_limit,
                              growth=growth, threads=threads)
     risks: dict[int, float] = {}
+    fv: dict[str, float] = {}
     scores = probe(state, own_team, opponent_builds, lead=None, max_depth=max_depth, time_limit=time_limit,
-                   growth=growth, risks_out=risks, threads=threads)
+                   growth=growth, risks_out=risks, threads=threads, fv_out=fv)
     scores = dec.penalize_risky_switches(scores, risks)
-    best = dec._best(scores, ("MOVE", "MEGAEVOL", "SWITCH", "STRUGGLE", "FORCED"), dec._move_values(state, own_team))
+    tb = dec._move_values(state, own_team)
+    extra: tuple = ()
+    if getattr(dec, "FV_W", 0) and fv and hasattr(dec, "fv_tiebreak"):   # bot ffaa10f: 同点の決め手 (E)
+        i = state.own.active
+        tb, status = dec.fv_tiebreak(tb, fv, own_team[i].moves if i < len(own_team) else [])
+        extra = (status,)
+    best = dec._best(scores, ("MOVE", "MEGAEVOL", "SWITCH", "STRUGGLE", "FORCED"), tb, *extra)
     if best is None:
         return dec.Action("move", 0)
     act = dec._to_action(*best)

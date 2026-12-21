@@ -6,12 +6,14 @@
 pub mod config;
 pub mod eval;
 pub mod fork;
+pub mod future_value;
 pub mod policy;
 pub mod search;
 pub mod sim_eval;
 
 pub use config::{Aggregate, InterruptMode, SearchConfig, SimOverrides, Threads};
 pub use fj_core;
+pub use future_value::{future_value, FvCtx, FvParams, RootTables, FV_KEYS};
 pub use policy::{
     Belief, BeliefBuild, BotParams, BotPolicy, CmdKind, CmdKindMask, PolicyKind, PolicyStats,
 };

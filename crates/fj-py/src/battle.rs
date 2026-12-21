@@ -351,6 +351,19 @@ impl PyBattle {
             })
         })
     }
+    /// jpoke `set_volatile(mon, name, count)` (シナリオ構築用)。付与できたら True。
+    #[pyo3(signature = (seat, idx, name, count = None))]
+    fn set_volatile(
+        &mut self,
+        seat: u8,
+        idx: u8,
+        name: &str,
+        count: Option<i16>,
+    ) -> PyResult<bool> {
+        let r = self.mon_ref(seat, idx)?;
+        let v = convert::volatile(name)?;
+        self.guard(|b| Ok(b.set_volatile(r, v, count, None)))
+    }
     /// jpoke `modify_stats(mon, boosts)`。イベント発火あり (0 は除く、挿入順)。実変化があれば True。
     fn modify_stats(&mut self, seat: u8, idx: u8, boosts: &Bound<'_, PyAny>) -> PyResult<bool> {
         let r = self.mon_ref(seat, idx)?;
@@ -587,6 +600,27 @@ impl PyBattle {
         Ok(PyProbeResult {
             inner: r.map_err(search_err)?,
         })
+    }
+    /// 状態ベースの将来価値 Φ(seat) - Φ(相手) (bot `future_value.future_value`)。表は `root` (省略時は self) で作る
+    /// (bot `RootTables.build(root, seat, opp, params)`)。params は bot の TUNABLE 名 (`FV_HORIZON` ...)。
+    #[pyo3(signature = (seat, params = None, root = None))]
+    fn future_value(
+        &self,
+        seat: u8,
+        params: Option<&Bound<'_, PyAny>>,
+        root: Option<PyRef<'_, PyBattle>>,
+    ) -> PyResult<f64> {
+        Self::check_seat(seat)?;
+        self.require_started()?;
+        let p = crate::search::fv_params_from(params)?;
+        let t = match &root {
+            Some(r) => {
+                r.require_started()?;
+                fj_search::RootTables::build(&r.inner, seat, p)
+            }
+            None => fj_search::RootTables::build(&self.inner, seat, p),
+        };
+        Ok(fj_search::future_value(&self.inner, &t))
     }
     /// 盤面の完全な複製 (RNG 状態・ログ込み, jpoke `copy(reseed=False)`)。
     fn copy(&mut self) -> PyBattle {

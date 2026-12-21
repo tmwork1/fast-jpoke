@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use fj_core::InvalidCommand;
 use fj_search::{
-    Aggregate, BotParams, BotPolicy, CmdKindMask, InterruptMode, PolicyKind, ProbeResult, Scores,
-    SearchConfig, SearchError, SimOverrides, Threads,
+    Aggregate, BotParams, BotPolicy, CmdKindMask, FvParams, InterruptMode, PolicyKind, ProbeResult,
+    Scores, SearchConfig, SearchError, SimOverrides, Threads,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -17,6 +17,20 @@ use crate::{convert, errors};
 
 fn bad(msg: impl Into<String>) -> PyErr {
     PyValueError::new_err(msg.into())
+}
+
+/// `{"FV_HORIZON": 3.0, ...}` (bot の TUNABLE 名) → `FvParams` (無いキーは既定、未知のキーは ValueError)。
+pub fn fv_params_from(m: Option<&Bound<'_, PyAny>>) -> PyResult<FvParams> {
+    let mut p = FvParams::default();
+    if let Some(m) = m.filter(|m| !m.is_none()) {
+        for (k, v) in convert::mapping_items(m)? {
+            let k: String = k.extract()?;
+            if !p.set(&k, v.extract::<f64>()?) {
+                return Err(bad(format!("fv_params: 未知のキー {k:?}")));
+            }
+        }
+    }
+    Ok(p)
 }
 
 /// fj-search のエラー → Python 例外。
@@ -52,7 +66,8 @@ impl PySearchConfig {
     #[pyo3(signature = (*, max_depth = 2, time_limit = Some(1.5), growth = 100.0, max_nodes = None,
                         damage_roll = "average", accuracy_fix_threshold = Some(1),
                         opp_worst_weight = 1.0, win_value = 100.0, eval_boost_w = 0.0,
-                        eval_status_w = 0.0, interrupt = "nested", threads = None))]
+                        eval_status_w = 0.0, interrupt = "nested", threads = None,
+                        fv_w = 0.0, fv_params = None))]
     fn new(
         max_depth: u8,
         time_limit: Option<f64>,
@@ -66,7 +81,10 @@ impl PySearchConfig {
         eval_status_w: f64,
         interrupt: &str,
         threads: Option<usize>,
+        fv_w: f64,
+        fv_params: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
+        let fv = fv_params_from(fv_params)?;
         if !(1..=8).contains(&max_depth) {
             return Err(bad(format!("max_depth: 1..8 ({max_depth})")));
         }
@@ -107,6 +125,8 @@ impl PySearchConfig {
                 status_w: eval_status_w,
                 interrupt,
                 threads,
+                fv_w,
+                fv,
             },
         })
     }
@@ -133,6 +153,10 @@ impl PySearchConfig {
             InterruptMode::Fallback => "fallback",
             InterruptMode::Nested => "nested",
         }
+    }
+    #[getter]
+    fn fv_w(&self) -> f64 {
+        self.inner.fv_w
     }
     #[getter]
     fn threads(&self) -> Option<usize> {
@@ -173,6 +197,15 @@ impl PyProbeResult {
     #[getter]
     fn aborted_depth(&self) -> Option<u8> {
         self.inner.aborted_depth
+    }
+    /// `fv_w != 0` のとき depth 1 の根の子での Φ の増分 `{cmd 名: 値}` (bot `fv_out`)。それ以外は空。
+    #[getter]
+    fn fv_delta(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let d = PyDict::new(py);
+        for (c, v) in self.inner.fv_delta.iter() {
+            d.set_item(convert::command_name(*c), *v)?;
+        }
+        Ok(d.into_any().unbind())
     }
     fn __repr__(&self) -> String {
         format!(
