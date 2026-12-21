@@ -367,7 +367,7 @@ impl<'a> Searcher<'a> {
     fn leaf_eval(&self, b: &mut Battle) -> f64 {
         let mut v = evaluate(b, self.me, self.cfg.boost_w, self.cfg.status_w);
         if let Some(fv) = self.ctl.fv.as_deref() {
-            if v != f64::INFINITY && v != f64::NEG_INFINITY {
+            if !v.is_infinite() {
                 let phi = future_value(b, &fv.tables);
                 v += fv.w * phi;
                 if self.max_plies == 1 {
