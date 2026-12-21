@@ -50,6 +50,11 @@ class SearchConfig:
         threads: int | None = None,
         fv_w: float = 0.0,
         fv_params: Mapping[str, float] | None = None,
+        inner_nash_k: float | None = None,   # 内部ノードを混合均衡で評価するときの 評価値→勝率 の傾き (None = 従来の max-min)
+        inner_center: float = 0.0,           # 互角の評価値 (勝率 = 1/(1+exp(-k(v-center))))
+        inner_worst_w: float = 0.0,
+        inner_iters: int = 100,
+        collect_matrix: bool = False,
     ) -> None: ...
     @property
     def fv_w(self) -> float: ...
@@ -68,6 +73,12 @@ class ProbeResult:
     def aborted_depth(self) -> int | None: ...
     @property
     def fv_delta(self) -> dict[str, float]: ...
+    @property
+    def matrix(self) -> tuple[list[str], list[str], list[list[float]]] | None: ...  # collect_matrix=True のとき
+
+def solve_matrix_game(worlds: Sequence[Sequence[Sequence[float]]], weights: Sequence[float] | None = None,
+                      iters: int = 1000, tol: float = 1e-4,
+                      ) -> tuple[list[float], list[list[float]], list[float], float, float]: ...
 
 @final
 class BotParams:

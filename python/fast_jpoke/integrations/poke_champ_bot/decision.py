@@ -39,11 +39,13 @@ DEFAULTS: dict[str, float] = {
     "FV_W": 0.0, "FV_HORIZON": 3.0, "FV_BOOST_W": 1.0, "FV_STATUS_W": 1.0, "FV_YAWN_W": 1.0, "FV_YAWN_STAY": 0.5,
     "FV_HAZARD_W": 1.0, "FV_HAZARD_SWITCHES": 1.0, "FV_SCREEN_W": 1.0, "FV_TAUNT_W": 1.0, "FV_SPEED_VALUE": 0.5,
     "FV_COUNTER_DISC": 0.5, "FV_ALIVE_W": 0.0,
+    # 同時手番の均衡 (bot root_solver.py)。ROOT_INNER != 0 なら内部ノードの値を混合均衡で決める (既定 0 = 従来と同じ)
+    "ROOT_INNER": 0.0, "ROOT_SIG_K": 1.5, "ROOT_WORST_W": 0.0,
 }
 FV_KEYS = ("FV_HORIZON", "FV_BOOST_W", "FV_STATUS_W", "FV_YAWN_W", "FV_YAWN_STAY", "FV_HAZARD_W", "FV_HAZARD_SWITCHES",
            "FV_SCREEN_W", "FV_TAUNT_W", "FV_SPEED_VALUE", "FV_COUNTER_DISC", "FV_ALIVE_W")
 # bot `decision._fast_unsupported` が見る「fast_jpoke が対応している jpoke 専用の TUNABLE」(DEFAULTS にもある)
-SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS)
+SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS, "ROOT_MATRIX", "ROOT_INNER")
 
 
 def tunables() -> dict[str, float]:
@@ -66,7 +68,8 @@ def _command_cls():
 
 def search_config(*, max_depth: int, time_limit: float | None, growth: float | None,
                   params: Mapping[str, float] | None = None, threads: int | None = None,
-                  interrupt: str = "nested") -> Any:
+                  interrupt: str = "nested", collect_matrix: bool = False,
+                  center: float = 0.0) -> Any:
     """bot `_ProbePlayer` (decision.py:125-202) の設定に相当する `fj.SearchConfig`。
     time_limit が None / inf なら締切なし (深さ固定の A/B 用)。"""
     p = tunables() if params is None else {**DEFAULTS, **params}
@@ -78,7 +81,9 @@ def search_config(*, max_depth: int, time_limit: float | None, growth: float | N
         opp_worst_weight=float(p["OPP_WORST_WEIGHT"]), win_value=float(p["WIN_VALUE"]),
         eval_boost_w=float(p["EVAL_BOOST_W"]), eval_status_w=float(p["EVAL_STATUS_W"]),
         interrupt=interrupt, threads=threads,
-        fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS})
+        fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS},
+        inner_nash_k=float(p["ROOT_SIG_K"]) if p["ROOT_INNER"] else None, inner_center=center, inner_worst_w=float(p["ROOT_WORST_W"]),
+        collect_matrix=collect_matrix)
 
 
 # --------------------------------------------------------------------------- 盤面の再構築 (bot と同じ規則)
@@ -251,13 +256,16 @@ def probe_result(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any],
                  max_depth: int, time_limit: float | None, growth: float | None,
                  risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
                  threads: int | None = None, interrupt: str = "nested",
-                 estimates: Mapping[int, Any] | None = None) -> Any:
-    """`probe` の `fj.ProbeResult` 版 (到達深さ・ノード数・深さごとの秒を見る用)。"""
+                 estimates: Mapping[int, Any] | None = None, collect_matrix: bool = False) -> Any:
+    """`probe` の `fj.ProbeResult` 版 (到達深さ・ノード数・深さごとの秒を見る用)。``collect_matrix`` で根の利得行列
+    (`ProbeResult.matrix`) も残す。"""
     battle, sel = build_battle(state, own_team, builds, lead=lead, params=params, estimates=estimates)
     if risks_out is not None:
         risks_out.update(battle.switch_risks(0, sel))
+    # 互角の評価値: HP 割合の合計は自分の選出外の個体も数えるので、その分だけ 0 からずれている (ROOT_INNER で使う)
+    center = sum(m["hp"] / m["max_hp"] for i, m in enumerate(battle.team(0)) if i not in sel and m["max_hp"])
     cfg = search_config(max_depth=max_depth, time_limit=time_limit, growth=growth, params=params,
-                        threads=threads, interrupt=interrupt)
+                        threads=threads, interrupt=interrupt, collect_matrix=collect_matrix, center=center)
     return battle.probe(0, cfg)
 
 

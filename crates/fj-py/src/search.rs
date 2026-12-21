@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use fj_core::InvalidCommand;
 use fj_search::{
-    Aggregate, BotParams, BotPolicy, CmdKindMask, FvParams, InterruptMode, PolicyKind, ProbeResult,
-    Scores, SearchConfig, SearchError, SimOverrides, Threads,
+    matrix_game, Aggregate, BotParams, BotPolicy, CmdKindMask, FvParams, InnerValue, InterruptMode,
+    PolicyKind, ProbeResult, Scores, SearchConfig, SearchError, SimOverrides, Threads,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -67,7 +67,9 @@ impl PySearchConfig {
                         damage_roll = "average", accuracy_fix_threshold = Some(1),
                         opp_worst_weight = 1.0, win_value = 100.0, eval_boost_w = 0.0,
                         eval_status_w = 0.0, interrupt = "nested", threads = None,
-                        fv_w = 0.0, fv_params = None))]
+                        fv_w = 0.0, fv_params = None, inner_nash_k = None, inner_center = 0.0, inner_worst_w = 0.0,
+                        inner_iters = 100, collect_matrix = false))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
         time_limit: Option<f64>,
@@ -83,6 +85,11 @@ impl PySearchConfig {
         threads: Option<usize>,
         fv_w: f64,
         fv_params: Option<&Bound<'_, PyAny>>,
+        inner_nash_k: Option<f64>,
+        inner_center: f64,
+        inner_worst_w: f64,
+        inner_iters: u32,
+        collect_matrix: bool,
     ) -> PyResult<Self> {
         let fv = fv_params_from(fv_params)?;
         if !(1..=8).contains(&max_depth) {
@@ -127,6 +134,17 @@ impl PySearchConfig {
                 threads,
                 fv_w,
                 fv,
+                inner: match inner_nash_k {
+                    None => InnerValue::MaxMin,
+                    Some(k) if k.is_finite() && k > 0.0 => InnerValue::Nash {
+                        k,
+                        center: inner_center,
+                        worst_w: inner_worst_w,
+                        iters: inner_iters,
+                    },
+                    Some(k) => return Err(bad(format!("inner_nash_k: 正の有限値 ({k})"))),
+                },
+                collect_matrix,
             },
         })
     }
@@ -206,6 +224,23 @@ impl PyProbeResult {
             d.set_item(convert::command_name(*c), *v)?;
         }
         Ok(d.into_any().unbind())
+    }
+    /// `collect_matrix=True` のとき `(自分の手, 相手の手, 行ごとの評価値)`、それ以外は None。`scores` と同じ深さ。
+    #[getter]
+    #[allow(clippy::type_complexity)]
+    fn matrix(&self) -> Option<(Vec<String>, Vec<String>, Vec<Vec<f64>>)> {
+        let m = self.inner.matrix.as_ref()?;
+        let names = |cs: &[fj_search::fj_core::Command]| -> Vec<String> {
+            cs.iter()
+                .map(|c| convert::command_name(*c).to_string())
+                .collect()
+        };
+        let rows = m
+            .vals
+            .chunks(m.opp.len().max(1))
+            .map(|r| r.to_vec())
+            .collect();
+        Some((names(&m.my), names(&m.opp), rows))
     }
     fn __repr__(&self) -> String {
         format!(
@@ -317,10 +352,52 @@ impl PyBotPolicy {
     }
 }
 
+/// 同時手番ゲームの混合均衡。`worlds` は相手の型ごとの利得行列 (勝率、行 = 自分の手で全世界共通、列数は世界ごと)、
+/// `weights` はその重み。返り値 `(p, [q], row_values, lo, hi)` (`matrix_game::Solution`)。
+#[pyfunction]
+#[pyo3(signature = (worlds, weights = None, iters = 1000, tol = 1e-4))]
+#[allow(clippy::type_complexity)]
+fn solve_matrix_game(
+    worlds: Vec<Vec<Vec<f64>>>,
+    weights: Option<Vec<f64>>,
+    iters: usize,
+    tol: f64,
+) -> PyResult<(Vec<f64>, Vec<Vec<f64>>, Vec<f64>, f64, f64)> {
+    let rows = worlds.first().map_or(0, |w| w.len());
+    let weights = weights.unwrap_or_else(|| vec![1.0; worlds.len()]);
+    if rows == 0 || weights.len() != worlds.len() || weights.iter().any(|w| w.is_nan() || *w <= 0.0)
+    {
+        return Err(bad("worlds が空、または weights が不正"));
+    }
+    let mut flat = Vec::with_capacity(worlds.len());
+    for w in &worlds {
+        let cols = w.first().map_or(0, |r| r.len());
+        if w.len() != rows || cols == 0 || w.iter().any(|r| r.len() != cols) {
+            return Err(bad("行列の形が不揃い"));
+        }
+        if w.iter().flatten().any(|x| !x.is_finite()) {
+            return Err(bad("利得は有限値 (勝率) で渡す"));
+        }
+        flat.push((cols, w.concat()));
+    }
+    let ws: Vec<matrix_game::World> = flat
+        .iter()
+        .zip(&weights)
+        .map(|((cols, pay), &weight)| matrix_game::World {
+            weight,
+            cols: *cols,
+            pay,
+        })
+        .collect();
+    let s = matrix_game::solve(rows, &ws, iters, tol);
+    Ok((s.p, s.q, s.row_values, s.lo, s.hi))
+}
+
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PySearchConfig>()?;
     m.add_class::<PyProbeResult>()?;
     m.add_class::<PyBotParams>()?;
     m.add_class::<PyBotPolicy>()?;
+    m.add_function(wrap_pyfunction!(solve_matrix_game, m)?)?;
     Ok(())
 }

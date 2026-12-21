@@ -20,9 +20,10 @@ use fj_core::{
     Battle, CmdList, Command, CommandType, InvalidCommand, LazyRandom, Phase, SwitchPolicy,
 };
 
-use crate::config::{Aggregate, InterruptMode, SearchConfig, Threads};
+use crate::config::{Aggregate, InnerValue, InterruptMode, SearchConfig, Threads};
 use crate::eval::{blend, evaluate, py_min};
 use crate::future_value::{future_value, FvCtx};
+use crate::matrix_game::node_value;
 use crate::policy::Belief;
 
 /// 候補手ごとのスコア (挿入順 = my_commands 順。jpoke の dict と同順)。
@@ -33,6 +34,14 @@ impl Scores {
     pub fn get(&self, c: Command) -> Option<f64> {
         self.0.iter().find(|(k, _)| *k == c).map(|(_, v)| *v)
     }
+}
+
+/// 根の利得行列 (評価値のまま。行 = 自分の手、列 = 相手の手、行優先)。枝刈りなしの全要素。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RootMatrix {
+    pub my: Vec<Command>,
+    pub opp: Vec<Command>,
+    pub vals: Vec<f64>,
 }
 
 /// 探索の打ち切り (jpoke `_DeadlineExceeded` / sim 内の `InvalidCommandError`)。
@@ -80,6 +89,8 @@ pub struct SearchCtl {
     pub fv: Option<Arc<FvCtx>>,
     /// depth 1 の根の子での Φ の増分 (Command -> 相手の応手・入れ子の葉の平均)。bot `_ProbePlayer._fv_acc`。
     pub fv_delta: Mutex<ArrayVec<(Command, f64), 24>>,
+    /// `cfg.collect_matrix` のとき、完走した根の利得行列。
+    pub matrix: Mutex<Option<RootMatrix>>,
 }
 
 impl SearchCtl {
@@ -148,6 +159,8 @@ pub struct ProbeResult {
     /// `cfg.fv_w != 0` のとき、depth 1 の根の子での Φ の増分 (bot `fv_out` / `Action.fv_delta`)。
     /// 葉が全部決着 (±inf) の手は載らない。
     pub fv_delta: ArrayVec<(Command, f64), 24>,
+    /// `cfg.collect_matrix` のとき、`scores` と同じ深さの利得行列。
+    pub matrix: Option<RootMatrix>,
 }
 
 /// 入れ子探索 (External closure 内) から外側への持ち出し (スレッドローカル)。
@@ -300,6 +313,18 @@ impl<'a> Searcher<'a> {
         opp: &[Command],
         plies: u8,
     ) -> Result<f64, Abort> {
+        self.score_command_into(b, m, opp, plies, None)
+    }
+
+    /// `score_command` の本体。`row` があれば応手ごとの評価値を opp 順に積む。
+    fn score_command_into(
+        &mut self,
+        b: &mut Battle,
+        m: Command,
+        opp: &[Command],
+        plies: u8,
+        mut row: Option<&mut Vec<f64>>,
+    ) -> Result<f64, Abort> {
         match self.cfg.aggregate {
             Aggregate::Minimax => {
                 let mut worst = f64::INFINITY;
@@ -309,7 +334,11 @@ impl<'a> Searcher<'a> {
                         break;
                     }
                     let mut sim = branch_with(b, rngs.next());
-                    worst = py_min(worst, self.step_and_eval(&mut sim, m, o, plies)?);
+                    let v = self.step_and_eval(&mut sim, m, o, plies)?;
+                    if let Some(r) = row.as_deref_mut() {
+                        r.push(v);
+                    }
+                    worst = py_min(worst, v);
                 }
                 Ok(worst)
             }
@@ -322,6 +351,9 @@ impl<'a> Searcher<'a> {
                     }
                     let mut sim = branch_with(b, rngs.next());
                     vals.push(self.step_and_eval(&mut sim, m, o, plies)?);
+                }
+                if let Some(r) = row {
+                    r.extend(vals.iter());
                 }
                 Ok(blend(&vals, w, win_value))
             }
@@ -405,6 +437,30 @@ impl<'a> Searcher<'a> {
             }
             (my, opp)
         };
+        if let InnerValue::Nash {
+            k,
+            center,
+            worst_w,
+            iters,
+        } = self.cfg.inner
+        {
+            let mut vals = Vec::with_capacity(my.len() * opp.len());
+            for &m in my.iter() {
+                self.score_command_into(b, m, &opp, plies, Some(&mut vals))?;
+            }
+            // max_nodes で欠けた行列は解けないので、その場合だけ下の従来経路
+            if vals.len() == my.len() * opp.len() {
+                let (i, v) = node_value(
+                    &vals,
+                    my.len(),
+                    opp.len(),
+                    (k, center),
+                    worst_w,
+                    iters as usize,
+                );
+                return Ok((my[i], v));
+            }
+        }
         let scores = self.score_commands(b, &my, &opp, plies, true)?;
         let mut best = (my[0], f64::NEG_INFINITY);
         for &(c, s) in scores.0.iter() {
@@ -532,19 +588,24 @@ pub fn evaluate_commands(
     // Φ の増分 (bot `_fv_acc`) を集めるのは depth 1 の根だけ (bot: `max_plies == 1`)。
     let collect = ctl.fv.is_some() && max_plies == 1;
     let mut deltas: ArrayVec<(Command, Vec<f64>), 24> = ArrayVec::new();
+    let mut mat: Option<Vec<f64>> = cfg
+        .collect_matrix
+        .then(|| Vec::with_capacity(my.len() * opp.len()));
     let r = match cfg.threads {
-        Threads::Sequential if collect => {
+        Threads::Sequential if collect || mat.is_some() => {
             // score_commands (respect_node_limit=false) と同じ走査。手ごとに葉の増分を積む。
             let mut scores = Scores::default();
             let mut res = Ok(());
             for &m in my.iter() {
-                FV_ACC.with(|a| *a.borrow_mut() = Some(Vec::new()));
-                let v = s.score_command(obs, m, &opp, max_plies);
+                FV_ACC.with(|a| *a.borrow_mut() = collect.then(Vec::new));
+                let v = s.score_command_into(obs, m, &opp, max_plies, mat.as_mut());
                 let acc = FV_ACC.with(|a| a.borrow_mut().take()).unwrap_or_default();
                 match v {
                     Ok(v) => {
                         scores.0.push((m, v));
-                        deltas.push((m, acc));
+                        if collect {
+                            deltas.push((m, acc));
+                        }
                     }
                     Err(e) => {
                         res = Err(e);
@@ -558,6 +619,7 @@ pub fn evaluate_commands(
         Threads::Rayon(_) => {
             let n_opp = opp.len();
             let accs: Mutex<Vec<Vec<f64>>> = Mutex::new(vec![Vec::new(); my.len() * n_opp]);
+            let cells: Mutex<Vec<f64>> = Mutex::new(vec![f64::NAN; my.len() * n_opp]);
             let eval_child = |mut child: Battle, i: usize, j: usize| -> Result<f64, Abort> {
                 let mut cs = Searcher {
                     me,
@@ -577,10 +639,16 @@ pub fn evaluate_commands(
                     accs.lock().unwrap()[i * n_opp + j] = acc;
                 }
                 ctl.nodes.fetch_add(cs.nodes, Ordering::Relaxed);
+                if let (true, Ok(x)) = (cfg.collect_matrix, &v) {
+                    cells.lock().unwrap()[i * n_opp + j] = *x;
+                }
                 v
             };
             let r = crate::fork::par_score_commands(obs, &my, &opp, cfg, ctl, eval_child)
                 .map(|v| Scores(v.into_iter().collect()));
+            if let Some(m) = mat.as_mut() {
+                *m = cells.into_inner().unwrap();
+            }
             if collect && r.is_ok() {
                 // 逐次と同じ順 (相手の応手 j 昇順、各分岐内は評価順) に連結
                 let mut accs = accs.into_inner().unwrap();
@@ -597,6 +665,13 @@ pub fn evaluate_commands(
     };
     obs.policies = saved;
     ctl.nodes.fetch_add(s.nodes, Ordering::Relaxed);
+    if let (Some(vals), true) = (mat, r.is_ok()) {
+        *ctl.matrix.lock().unwrap() = Some(RootMatrix {
+            my: my.to_vec(),
+            opp: opp.to_vec(),
+            vals,
+        });
+    }
     if collect && r.is_ok() {
         let mut g = ctl.fv_delta.lock().unwrap();
         g.clear();
@@ -652,6 +727,7 @@ pub fn iterative_deepening(
                     res.fv_delta = ctl.fv_delta.lock().unwrap().clone();
                 }
                 res.scores = s;
+                res.matrix = ctl.matrix.lock().unwrap().take();
                 res.depth_done = depth;
                 last = t1.elapsed().as_secs_f64();
                 let _ = res.depth_secs.try_push(last);
@@ -802,6 +878,60 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// 行列の収集は scores を変えず、行ごとの最小 = minimax の scores。逐次 = 並列。
+    #[test]
+    fn collected_matrix_matches_scores() {
+        let b = low_hp(battle3(2));
+        for (th, depth) in [(Threads::Sequential, 2), (Threads::Rayon(3), 1)] {
+            let base = SearchConfig {
+                max_depth: depth,
+                ..cfg(th, InterruptMode::Nested, Aggregate::Minimax)
+            };
+            let on = SearchConfig {
+                collect_matrix: true,
+                ..base.clone()
+            };
+            let r0 = iterative_deepening(&mut b.clone(), 0, &base).unwrap();
+            let r1 = iterative_deepening(&mut b.clone(), 0, &on).unwrap();
+            assert!(r0.matrix.is_none());
+            assert_eq!(bits(&r0.scores), bits(&r1.scores));
+            assert_eq!(r0.nodes, r1.nodes);
+            let m = r1.matrix.unwrap();
+            assert_eq!(m.vals.len(), m.my.len() * m.opp.len());
+            for (i, &(c, s)) in r1.scores.0.iter().enumerate() {
+                let row = &m.vals[i * m.opp.len()..(i + 1) * m.opp.len()];
+                assert_eq!(m.my[i], c);
+                assert_eq!(row.iter().fold(f64::INFINITY, |a, &v| py_min(a, v)), s);
+            }
+        }
+    }
+
+    /// 内部ノードの均衡値: worst_w=1 なら従来の minimax と一致、0 なら根の各値は従来以上 (均衡値 >= maxmin)。
+    #[test]
+    fn inner_nash_bounds() {
+        let b = battle3(4);
+        let mk = |inner| SearchConfig {
+            inner,
+            ..cfg(
+                Threads::Sequential,
+                InterruptMode::Fallback,
+                Aggregate::Minimax,
+            )
+        };
+        let nash = |worst_w| InnerValue::Nash {
+            k: 1.0,
+            center: 0.0,
+            worst_w,
+            iters: 200,
+        };
+        let r = |inner| iterative_deepening(&mut b.clone(), 0, &mk(inner)).unwrap();
+        let base = r(InnerValue::MaxMin);
+        assert_eq!(bits(&base.scores), bits(&r(nash(1.0)).scores));
+        for ((_, x), (_, y)) in base.scores.0.iter().zip(&r(nash(0.0)).scores.0) {
+            assert!(*y >= *x - 1e-2, "{x} {y}");
         }
     }
 

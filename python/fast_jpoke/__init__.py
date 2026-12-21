@@ -11,7 +11,7 @@ _NATIVE_NAMES = (
     "FastJpokeError", "UnknownNameError", "InvalidCommandError", "EngineError", "MoveIndexError",
     "check_team", "PreparedTeam", "Battle",
     "SearchConfig", "ProbeResult", "BotParams", "BotPolicy",
-    "SimOutcome", "sim_eval_many", "calc_lethal", "LethalHitResult",
+    "SimOutcome", "sim_eval_many", "calc_lethal", "LethalHitResult", "solve_matrix_game",
 )
 
 try:
@@ -32,6 +32,7 @@ try:
         calc_lethal,
         check_team,
         sim_eval_many,
+        solve_matrix_game,
     )
 except ImportError:  # 古いネイティブビルド (S5-PY 未マージ等): あるものだけ公開する
     for _name in _NATIVE_NAMES:

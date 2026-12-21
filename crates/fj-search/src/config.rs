@@ -26,6 +26,22 @@ impl Aggregate {
     }
 }
 
+/// 内部ノード (根以外) の値の決め方。
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum InnerValue {
+    /// 手ごとの集約 (`Aggregate`) の最大 (jpoke と同じ)。
+    #[default]
+    MaxMin,
+    /// 利得行列の混合均衡の値 (`matrix_game::node_value`)。`k` は評価値→勝率の傾き、
+    /// `center` は互角の評価値、`worst_w` は maxmin との混合。
+    Nash {
+        k: f64,
+        center: f64,
+        worst_w: f64,
+        iters: u32,
+    },
+}
+
 /// 探索 sim 内で自分の割り込み交代が要求されたときの解決法 (PHASE4_5 §1.2.3, §2.4)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum InterruptMode {
@@ -87,6 +103,10 @@ pub struct SearchConfig {
     pub fv_w: f64,
     /// bot `FV_*` (FV_W 以外の 12 個)。`fv_w == 0` なら使わない。
     pub fv: FvParams,
+    /// 内部ノードの値。`MaxMin` 以外では `aggregate` は根の `scores` にだけ効く。
+    pub inner: InnerValue,
+    /// 根の利得行列を `ProbeResult::matrix` に残す (scores は変わらない)。
+    pub collect_matrix: bool,
 }
 
 impl Default for SearchConfig {
@@ -105,6 +125,8 @@ impl Default for SearchConfig {
             threads: Threads::Sequential,
             fv_w: 0.0,
             fv: FvParams::default(),
+            inner: InnerValue::MaxMin,
+            collect_matrix: false,
         }
     }
 }

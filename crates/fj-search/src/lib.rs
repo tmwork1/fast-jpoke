@@ -7,15 +7,18 @@ pub mod config;
 pub mod eval;
 pub mod fork;
 pub mod future_value;
+pub mod matrix_game;
 pub mod policy;
 pub mod search;
 pub mod sim_eval;
 
-pub use config::{Aggregate, InterruptMode, SearchConfig, SimOverrides, Threads};
+pub use config::{Aggregate, InnerValue, InterruptMode, SearchConfig, SimOverrides, Threads};
 pub use fj_core;
 pub use future_value::{future_value, FvCtx, FvParams, RootTables, FV_KEYS};
 pub use policy::{
     Belief, BeliefBuild, BotParams, BotPolicy, CmdKind, CmdKindMask, PolicyKind, PolicyStats,
 };
-pub use search::{evaluate_commands, probe, Abort, ProbeResult, Scores, SearchCtl, SearchError};
+pub use search::{
+    evaluate_commands, probe, Abort, ProbeResult, RootMatrix, Scores, SearchCtl, SearchError,
+};
 pub use sim_eval::{play, play_many, PreparedTeam, SimJob, SimOutcome, SimSide, SimStatus};
