@@ -1136,8 +1136,7 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - ミラーアーマー: 発生源の無い低下 (`Battle.modify_stats` は常に source=None) で panic していた。jpoke も同じ盤面で
   AttributeError になる誤りだったので、jpoke から直した。発生源の無い低下と、たこがためによる低下はそのまま受ける。
 - `MOVES` に 2 技増えたので、ゆびをふるの抽選候補 (= 同じ seed での結果) は以前と変わる。
-- 未解決 (両者で一致する挙動): 発生源の無い低下は、しろいきりで消え、まけんき・かちきを発動させる。盤面の同期に
-  `modify_stats` を使うと、画面のランクと一致しないことがある。
+- 発生源の無い低下は、しろいきりで消え、まけんき・かちきを発動させる (両者で一致)。盤面の同期には下の `set_boosts` を使う。
 
 ## 学習した価値関数 (branch value-net、2026-12-22)
 
@@ -1146,3 +1145,14 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - `Battle.vf_samples` (学習データ用の特徴量)、`SearchConfig.vf_value` (検査用)。学習・評価の手順は bot `scripts/value_net/`。
 - bot 統合: `VF_W` / `VF_MODEL` (重みは bot `decision.VF_DIR/vf<番号>.txt`)。観測は `OBS_FULL_LINEUP`・`OBS_KEEP_STATS` = 1 が前提。
 - 特徴量の定義や順番を変えたら `VERSION` を上げる (古い重みは読み込みエラーになる)。
+
+## 盤面同期: 画面で確定した値をそのまま入れる (branch sync/set-boosts、2026-12-22)
+- jpoke `feature/bot-feedback-set-boosts` に追従: `Battle.set_boosts` (全能力を絶対値で設定、無い能力は 0)、
+  `set_ailment(force=True)` (タイプ・特性の判定、ラムのみ等なし)、`set_weather` / `set_terrain` の `overwrite=True`
+  (同じ天候・地形が既に有効なら残りターンだけ合わせる)。いずれもイベント・ログなし。既定の挙動は不変。
+- 統合 `decision.py`: 同期の順を HP → 状態異常 → PP → 場 → ランクに変え、上の API を使う。ランクは最後に全能力を設定するので、
+  `start()` の登場時特性 (いかく等) や場の効果 (シード・かぜのり等) で動いた分が残らない。bot の `_sync_boosts` と同じ規則。
+- bot 側の同じ修正が入っていないと jpoke 経路と一致しない。固定データ `tests/integrations/data/fv_probe.json` は修正後の bot で再生成した。
+- `scripts/ab_engine.py`: bot の既定エンジンが fast_jpoke になってから fj 同士の比較になっていたので、jpoke 経路に固定した。
+  生成局面のランクに命中・回避を追加。
+- 残り: 天候・地形が観測に無いとき (bot は追跡していない) は、登場時特性による天候・地形が残る。登場時に消費された持ち物も戻さない。

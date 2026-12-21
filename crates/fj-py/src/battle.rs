@@ -340,11 +340,15 @@ impl PyBattle {
         Ok(())
     }
     /// jpoke `set_ailment(mon, name)` (overwrite=True)。`""` は状態異常を解除。
-    fn set_ailment(&mut self, seat: u8, idx: u8, name: &str) -> PyResult<bool> {
+    /// `force=True` は無効化の判定・イベント・ログなしでそのまま入れる (jpoke `set_ailment(force=True)`)。
+    #[pyo3(signature = (seat, idx, name, force = false))]
+    fn set_ailment(&mut self, seat: u8, idx: u8, name: &str, force: bool) -> PyResult<bool> {
         let r = self.mon_ref(seat, idx)?;
         let a = convert::ailment(name)?;
         self.guard(|b| {
-            Ok(if a == fj_core::fj_data::Ailment::None {
+            Ok(if force {
+                b.force_ailment(r, a, None)
+            } else if a == fj_core::fj_data::Ailment::None {
                 b.remove_ailment(r)
             } else {
                 b.set_ailment(r, a, None, None, true)
@@ -393,15 +397,37 @@ impl PyBattle {
         }
         self.guard(|b| Ok(!b.modify_stats(r, &v, None, StatReason::None).is_empty()))
     }
-    fn set_weather(&mut self, name: &str, count: i32) -> PyResult<bool> {
+    /// jpoke `set_boosts(mon, boosts)`: ランクを絶対値で設定 (無い能力は 0)。イベント・ログなし。
+    /// `hp`・不明な能力名・-6〜+6 の範囲外は ValueError (盤面は変わらない)。
+    fn set_boosts(&mut self, seat: u8, idx: u8, boosts: &Bound<'_, PyAny>) -> PyResult<()> {
+        let r = self.mon_ref(seat, idx)?;
+        let mut v: Vec<(Stat, i8)> = Vec::new();
+        for (k, x) in convert::mapping_items(boosts)? {
+            let s = convert::stat(&k.extract::<String>()?)?;
+            if s == Stat::Hp {
+                return Err(bad("boosts: hp は指定できない"));
+            }
+            let x: i64 = x.extract()?;
+            if !(-6..=6).contains(&x) {
+                return Err(bad(format!("boosts: -6..6 ({x})")));
+            }
+            v.push((s, x as i8));
+        }
+        self.inner.set_boosts(r, &v);
+        Ok(())
+    }
+    /// `overwrite=True` は同じ天候が既に有効なら残りターンを `count` に合わせる (イベントなし)。
+    #[pyo3(signature = (name, count, overwrite = false))]
+    fn set_weather(&mut self, name: &str, count: i32, overwrite: bool) -> PyResult<bool> {
         let w = convert::weather(name)?;
         let c = count_i8(count)?;
-        self.guard(|b| Ok(b.set_weather(w, c)))
+        self.guard(|b| Ok((overwrite && b.refresh_weather(w, c)) || b.set_weather(w, c)))
     }
-    fn set_terrain(&mut self, name: &str, count: i32) -> PyResult<bool> {
+    #[pyo3(signature = (name, count, overwrite = false))]
+    fn set_terrain(&mut self, name: &str, count: i32, overwrite: bool) -> PyResult<bool> {
         let t = convert::terrain(name)?;
         let c = count_i8(count)?;
-        self.guard(|b| Ok(b.set_terrain(t, c)))
+        self.guard(|b| Ok((overwrite && b.refresh_terrain(t, c)) || b.set_terrain(t, c)))
     }
     fn activate_side_field(&mut self, seat: u8, name: &str, count: i32) -> PyResult<bool> {
         Self::check_seat(seat)?;

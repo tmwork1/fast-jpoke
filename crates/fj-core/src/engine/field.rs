@@ -225,6 +225,25 @@ impl Battle {
         true
     }
 
+    /// `ExclusiveFieldManager.refresh`: 既に有効な効果の残りターンだけを書き換える (イベント・ログなし)。
+    fn excl_refresh(&mut self, k: Excl, name: Field, count: i8) -> bool {
+        if self.excl_current(k) != name || !self.field_slot(name, None).is_active() {
+            return false;
+        }
+        assert!(
+            count > 0,
+            "フィールドの持続ターン数は1以上でなければなりません。"
+        );
+        self.field_slot_mut(name, None).count = count;
+        true
+    }
+    pub fn refresh_weather(&mut self, w: Weather, count: i8) -> bool {
+        self.excl_refresh(Excl::Weather, w.field(), count)
+    }
+    pub fn refresh_terrain(&mut self, t: Terrain, count: i8) -> bool {
+        self.excl_refresh(Excl::Terrain, t.field(), count)
+    }
+
     /// `ExclusiveFieldManager.remove` (`:224-236`)。
     fn excl_remove(&mut self, k: Excl) -> bool {
         let cur = self.excl_current(k);

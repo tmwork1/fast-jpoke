@@ -110,6 +110,19 @@ impl Battle {
         self.modify_hp(target, HpDelta::Value(v), source, reason);
     }
 
+    /// jpoke `Battle.set_boosts(target, boosts)`: 能力ランクを絶対値で設定する (盤面の再現用)。
+    /// イベント・ログ・`mem_turn` のフラグに触れない。`boosts` に無い能力は 0。範囲 (-6〜+6) と HP の拒否は呼び出し側。
+    pub fn set_boosts(&mut self, target: MonRef, boosts: &[(Stat, i8)]) {
+        let m = self.mon_mut(target);
+        for s in Stat::ALL {
+            m.boosts[s.idx()] = 0;
+        }
+        for &(s, v) in boosts {
+            debug_assert!(s != Stat::Hp && (-6..=6).contains(&v));
+            m.boosts[s.idx()] = v;
+        }
+    }
+
     /// `modify_stats(target, stats, source, reason)` (`core/status_manager.py:136-192`)。
     /// stats は dict の順を保つ。戻り値は実変化のみ (空 = 偽)。
     pub fn modify_stats(

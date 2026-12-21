@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "python") not in sys.path:
     sys.path.insert(0, str(ROOT / "python"))
 
+os.environ["POKE_CHAMP_ENGINE"] = "jpoke"   # bot の既定は fast_jpoke。比較相手を必ず jpoke 経路にする
+
 from fast_jpoke.integrations.poke_champ_bot import _bot  # noqa: E402
 
 INF = float("inf")
@@ -45,7 +47,7 @@ TERRAINS = ["", "", "エレキフィールド", "グラスフィールド", "サ
 SIDES = ["リフレクター", "ひかりのかべ", "オーロラベール", "おいかぜ", "まきびし", "どくびし", "ステルスロック", "ねばねばネット"]
 GLOBALS = ["トリックルーム", "じゅうりょく", "マジックルーム", "ワンダールーム"]
 AILMENTS = ["", "", "", "", "どく", "もうどく", "まひ", "やけど", "ねむり", "こおり"]
-BOOST_KEYS = ["atk", "def", "spa", "spd", "spe"]
+BOOST_KEYS = ["atk", "def", "spa", "spd", "spe", "acc", "eva"]   # 観測側の名前 (bot が acc/eva を読み替える)
 
 
 # --------------------------------------------------------------------------- 入力
