@@ -8,7 +8,7 @@
 //! (`NESTED`) に記録し、外側は各 `try_step` 直後に回収する (方策は step と同じスレッドで同期的に
 //! 呼ばれるので、並列タスク間でも混ざらない)。
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,6 +22,7 @@ use fj_core::{
 
 use crate::config::{Aggregate, InterruptMode, SearchConfig, Threads};
 use crate::eval::{blend, evaluate, py_min};
+use crate::future_value::{future_value, FvCtx};
 use crate::policy::Belief;
 
 /// 候補手ごとのスコア (挿入順 = my_commands 順。jpoke の dict と同順)。
@@ -75,6 +76,10 @@ pub struct SearchCtl {
     pub nodes: AtomicU64,
     /// 探索 sim で `Battle::unsupported` が立った (sim_eval の SimStatus::Unsupported 集約, §2.6)。
     pub unsupported: AtomicBool,
+    /// Φ (bot `FV_W > 0`): 根の表。None なら葉の評価は従来どおり。
+    pub fv: Option<Arc<FvCtx>>,
+    /// depth 1 の根の子での Φ の増分 (Command -> 相手の応手・入れ子の葉の平均)。bot `_ProbePlayer._fv_acc`。
+    pub fv_delta: Mutex<ArrayVec<(Command, f64), 24>>,
 }
 
 impl SearchCtl {
@@ -140,6 +145,9 @@ pub struct ProbeResult {
     pub depth_secs: ArrayVec<f64, 8>,
     /// 締切で破棄した深さ。
     pub aborted_depth: Option<u8>,
+    /// `cfg.fv_w != 0` のとき、depth 1 の根の子での Φ の増分 (bot `fv_out` / `Action.fv_delta`)。
+    /// 葉が全部決着 (±inf) の手は載らない。
+    pub fv_delta: ArrayVec<(Command, f64), 24>,
 }
 
 /// 入れ子探索 (External closure 内) から外側への持ち出し (スレッドローカル)。
@@ -151,6 +159,8 @@ struct NestedOut {
 }
 
 thread_local! {
+    /// depth 1 の根の手を評価中なら Some: 葉 (入れ子の葉を含む) の `Φ - Φ根` を評価順に積む。
+    static FV_ACC: RefCell<Option<Vec<f64>>> = const { RefCell::new(None) };
     static NESTED: Cell<NestedOut> = const {
         Cell::new(NestedOut { abort: None, nodes: 0, unsupported: false })
     };
@@ -162,6 +172,7 @@ struct NestedCtx {
     max_plies: u8,
     cfg: SearchConfig,
     deadline: Option<Instant>,
+    fv: Option<Arc<FvCtx>>,
 }
 
 impl NestedCtx {
@@ -180,7 +191,8 @@ impl NestedCtx {
             NESTED.with(|n| n.set(prev));
             return first; // 既に打ち切り済み (この sim は捨てられる)
         }
-        let ctl = SearchCtl::new(self.deadline);
+        let mut ctl = SearchCtl::new(self.deadline);
+        ctl.fv = self.fv.clone();
         let r = b.with_observation(seat, |obs2| {
             obs2.policies[seat as usize] = SwitchPolicy::FallbackCopy;
             let mut s = Searcher {
@@ -344,9 +356,30 @@ impl<'a> Searcher<'a> {
     /// `_evaluate_node` (`tree_search_player.py:398-404`)。
     pub fn evaluate_node(&mut self, sim: &mut Battle, plies: u8) -> Result<f64, Abort> {
         if sim.judge_winner().is_some() || plies <= 1 {
-            return Ok(evaluate(sim, self.me, self.cfg.boost_w, self.cfg.status_w));
+            return Ok(self.leaf_eval(sim));
         }
         Ok(self.best_command(sim, plies - 1)?.1)
+    }
+
+    /// bot `_ProbePlayer.evaluate` (`decision.py`): jpoke の評価 (+ EVAL_*) に、有限なら `FV_W * Φ` を足す。
+    /// depth 1 の根の手の評価中 (`FV_ACC` が Some) は `Φ - Φ根` を積む (bot `_fv_acc`)。
+    #[inline]
+    fn leaf_eval(&self, b: &mut Battle) -> f64 {
+        let mut v = evaluate(b, self.me, self.cfg.boost_w, self.cfg.status_w);
+        if let Some(fv) = self.ctl.fv.as_deref() {
+            if v != f64::INFINITY && v != f64::NEG_INFINITY {
+                let phi = future_value(b, &fv.tables);
+                v += fv.w * phi;
+                if self.max_plies == 1 {
+                    FV_ACC.with(|a| {
+                        if let Some(acc) = a.borrow_mut().as_mut() {
+                            acc.push(phi - fv.root);
+                        }
+                    });
+                }
+            }
+        }
+        v
     }
 
     /// `_best_command` (`tree_search_player.py:234-298`)。plies == max_plies なら toplevel 経路。
@@ -367,7 +400,7 @@ impl<'a> Searcher<'a> {
             b.state_mut(op).required_command_type = Some(CommandType::Any);
             b.phase = old;
             if my.is_empty() || opp.is_empty() {
-                let v = evaluate(b, me, self.cfg.boost_w, self.cfg.status_w);
+                let v = self.leaf_eval(b);
                 return Ok((Command::Struggle, v));
             }
             (my, opp)
@@ -403,6 +436,7 @@ impl<'a> Searcher<'a> {
                     max_plies: self.max_plies,
                     cfg: self.cfg.clone(),
                     deadline: self.ctl.deadline,
+                    fv: self.ctl.fv.clone(),
                 });
                 SwitchPolicy::External(Arc::new(move |b: &mut Battle, seat: u8| {
                     ctx.choose(b, seat)
@@ -495,9 +529,35 @@ pub fn evaluate_commands(
     }
     let saved = obs.policies.clone();
     s.wire_policies(obs);
+    // Φ の増分 (bot `_fv_acc`) を集めるのは depth 1 の根だけ (bot: `max_plies == 1`)。
+    let collect = ctl.fv.is_some() && max_plies == 1;
+    let mut deltas: ArrayVec<(Command, Vec<f64>), 24> = ArrayVec::new();
     let r = match cfg.threads {
+        Threads::Sequential if collect => {
+            // score_commands (respect_node_limit=false) と同じ走査。手ごとに葉の増分を積む。
+            let mut scores = Scores::default();
+            let mut res = Ok(());
+            for &m in my.iter() {
+                FV_ACC.with(|a| *a.borrow_mut() = Some(Vec::new()));
+                let v = s.score_command(obs, m, &opp, max_plies);
+                let acc = FV_ACC.with(|a| a.borrow_mut().take()).unwrap_or_default();
+                match v {
+                    Ok(v) => {
+                        scores.0.push((m, v));
+                        deltas.push((m, acc));
+                    }
+                    Err(e) => {
+                        res = Err(e);
+                        break;
+                    }
+                }
+            }
+            res.map(|_| scores)
+        }
         Threads::Sequential => s.score_commands(obs, &my, &opp, max_plies, false),
         Threads::Rayon(_) => {
+            let n_opp = opp.len();
+            let accs: Mutex<Vec<Vec<f64>>> = Mutex::new(vec![Vec::new(); my.len() * n_opp]);
             let eval_child = |mut child: Battle, i: usize, j: usize| -> Result<f64, Abort> {
                 let mut cs = Searcher {
                     me,
@@ -508,16 +568,46 @@ pub fn evaluate_commands(
                     searching: false,
                     nodes: 0,
                 };
+                if collect {
+                    FV_ACC.with(|a| *a.borrow_mut() = Some(Vec::new()));
+                }
                 let v = cs.step_and_eval(&mut child, my[i], opp[j], max_plies);
+                if collect {
+                    let acc = FV_ACC.with(|a| a.borrow_mut().take()).unwrap_or_default();
+                    accs.lock().unwrap()[i * n_opp + j] = acc;
+                }
                 ctl.nodes.fetch_add(cs.nodes, Ordering::Relaxed);
                 v
             };
-            crate::fork::par_score_commands(obs, &my, &opp, cfg, ctl, eval_child)
-                .map(|v| Scores(v.into_iter().collect()))
+            let r = crate::fork::par_score_commands(obs, &my, &opp, cfg, ctl, eval_child)
+                .map(|v| Scores(v.into_iter().collect()));
+            if collect && r.is_ok() {
+                // 逐次と同じ順 (相手の応手 j 昇順、各分岐内は評価順) に連結
+                let mut accs = accs.into_inner().unwrap();
+                for (i, &m) in my.iter().enumerate() {
+                    let mut v = Vec::new();
+                    for a in accs[i * n_opp..(i + 1) * n_opp].iter_mut() {
+                        v.append(a);
+                    }
+                    deltas.push((m, v));
+                }
+            }
+            r
         }
     };
     obs.policies = saved;
     ctl.nodes.fetch_add(s.nodes, Ordering::Relaxed);
+    if collect && r.is_ok() {
+        let mut g = ctl.fv_delta.lock().unwrap();
+        g.clear();
+        for (m, v) in deltas {
+            if !v.is_empty() {
+                // Python `sum(v) / len(v)` (0 から逐次加算)
+                let sum = v.iter().fold(0.0, |acc, &x| acc + x);
+                g.push((m, sum / v.len() as f64));
+            }
+        }
+    }
     r
 }
 
@@ -536,6 +626,8 @@ pub fn iterative_deepening(
     let t0 = Instant::now();
     let mut res = ProbeResult::default();
     let mut last = 0.0f64;
+    // Φ の表は根 (観測) で 1 回だけ作る (bot `_ProbePlayer._toplevel_commands`)。
+    let fv = (cfg.fv_w != 0.0).then(|| Arc::new(FvCtx::new(obs, me, cfg.fv_w, cfg.fv)));
     for depth in 1..=cfg.max_depth {
         if depth > 1 {
             if let Some(tl) = cfg.time_limit {
@@ -550,11 +642,15 @@ pub fn iterative_deepening(
         } else {
             cfg.time_limit.map(|tl| t0 + tl)
         };
-        let ctl = SearchCtl::new(deadline);
+        let mut ctl = SearchCtl::new(deadline);
+        ctl.fv = fv.clone();
         let r = evaluate_commands(obs, me, depth, cfg, None, &ctl);
         res.nodes += ctl.nodes.load(Ordering::Relaxed);
         match r {
             Ok(s) => {
+                if depth == 1 && fv.is_some() {
+                    res.fv_delta = ctl.fv_delta.lock().unwrap().clone();
+                }
                 res.scores = s;
                 res.depth_done = depth;
                 last = t1.elapsed().as_secs_f64();
