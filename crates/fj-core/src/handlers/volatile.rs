@@ -802,6 +802,40 @@ pub fn ソーラーブレード_remove_volatile(
     HR::cont(v)
 }
 
+/// `たこがため_lower_def_spd` (ON_TURN_END): ぼうぎょ・とくぼう −1。みがわり中は使用者がすりぬけのときだけ。
+pub fn たこがため_lower_def_spd(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+    let mon = src(c);
+    let foe = b.foe(mon);
+    if b.mon(foe).fainted() {
+        remove(b, mon, Volatile::Octolock);
+        return HR::cont(v);
+    }
+    if b.mon(mon).has_volatile(Volatile::Substitute) {
+        let mut ctx = EventCtx {
+            source: Some(foe),
+            target: Some(mon),
+            ..Default::default()
+        };
+        if !b.emit::<ev::OnCheckBypassStatusGuard>(&mut ctx, false) {
+            return HR::cont(v);
+        }
+    }
+    b.modify_stats(
+        mon,
+        &[(Stat::Def, -1), (Stat::Spd, -1)],
+        Some(foe),
+        StatReason::Octolock,
+    );
+    HR::cont(v)
+}
+
+/// `たこがため_remove` (ON_SWITCH_OUT)。
+pub fn たこがため_remove(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> {
+    let foe = b.foe(src(c));
+    remove(b, foe, Volatile::Octolock);
+    HR::cont(v)
+}
+
 /// `タールショット_boost_fire` (`:858`, ON_CALC_DEF_TYPE_MODIFIER)。
 pub fn タールショット_boost_fire(_b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
     HR::cont(if c.mv.ty == Type::Fire { v * 2 } else { v })
@@ -1803,6 +1837,22 @@ mod tests {
         バインド_damage(&mut b, &mut EventCtx::source(me), ());
         assert!(!b.mon(me).has_volatile(Volatile::PartiallyTrapped));
         assert_eq!(b.mon(me).hp, max - max / 8);
+    }
+
+    #[test]
+    fn octolock_lowers_def_spd_unless_substitute() {
+        let mut b = battle1(Species::Pikachu, Species::Grapploct);
+        let me = active(&b, 0);
+        give(&mut b, me, Volatile::Octolock, VolatileInit::default());
+        たこがため_lower_def_spd(&mut b, &mut EventCtx::source(me), ());
+        give(&mut b, me, Volatile::Substitute, VolatileInit::default());
+        たこがため_lower_def_spd(&mut b, &mut EventCtx::source(me), ());
+        let m = b.mon(me);
+        assert_eq!(
+            (m.boosts[Stat::Def.idx()], m.boosts[Stat::Spd.idx()]),
+            (-1, -1)
+        );
+        assert!(m.has_volatile(Volatile::Octolock));
     }
 
     #[test]

@@ -231,12 +231,21 @@ pub fn ミラクルスキン_reduce_accuracy(
 }
 
 /// `ミラーアーマー_reflect_stat_drop` (`:4378`, ON_BEFORE_MODIFY_STAT)。
+/// 発生源の無い低下と、たこがため状態による低下は跳ね返さずそのまま受ける。
 pub fn ミラーアーマー_reflect_stat_drop(
     b: &mut Battle,
     c: &mut EventCtx,
     v: StatDelta,
 ) -> HR<StatDelta> {
-    if !c.is_foe_target() || c.stat_reason == StatReason::MirrorArmor {
+    let Some(source) = c.source else {
+        return HR::cont(v);
+    };
+    if !c.is_foe_target()
+        || matches!(
+            c.stat_reason,
+            StatReason::MirrorArmor | StatReason::Octolock
+        )
+    {
         return HR::cont(v);
     }
     let drops: StatDelta = v.iter().copied().filter(|&(_, d)| d < 0).collect();
@@ -244,7 +253,6 @@ pub fn ミラーアーマー_reflect_stat_drop(
         return HR::cont(v);
     }
     let target = c.target.expect("ミラーアーマー: target が無い");
-    let source = c.source.expect("ミラーアーマー: source が無い");
     let changed = b.modify_stats(source, &drops, Some(target), StatReason::MirrorArmor);
     let v: StatDelta = v.into_iter().filter(|&(_, d)| d > 0).collect();
     if !changed.is_empty() {
@@ -493,6 +501,21 @@ mod tests {
         let mut p = mon(sp, Move::Tackle);
         p.ability = a;
         p
+    }
+
+    /// 発生源の無い低下 (盤面の同期での `modify_stats`) は反射せずそのまま受ける。
+    #[test]
+    fn mirror_armor_without_source_takes_drop() {
+        let mut b = battle_with(
+            with_ability(Species::Corviknight, Ability::MirrorArmor),
+            mon(Species::Snorlax, Move::Tackle),
+        );
+        let (me, foe) = (active(&b, 0), foe_of(&b, 0));
+        b.modify_stats(me, &[(Stat::Def, -1)], None, StatReason::None);
+        assert_eq!(b.mon(me).boosts[Stat::Def.idx()], -1);
+        b.modify_stats(me, &[(Stat::Def, -1)], Some(foe), StatReason::None);
+        assert_eq!(b.mon(me).boosts[Stat::Def.idx()], -1);
+        assert_eq!(b.mon(foe).boosts[Stat::Def.idx()], -1);
     }
 
     /// jpoke: まけんき はいかくで こうげき -1 → +2。

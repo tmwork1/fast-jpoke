@@ -1808,1168 +1808,1176 @@ pub enum HandlerFn {
     StStockpileCheckCanUse = 900,
     /// `move_status.たくわえる_apply`
     StStockpileApply = 901,
+    /// `move_status.たこがため_check_ghost`
+    StOctolockCheckGhost = 902,
+    /// `move_status.たこがため_apply`
+    StOctolockApply = 903,
     /// `move_attack.たたりめ_double_power_when_ailment`
-    AtkHexDoublePowerWhenAilment = 902,
+    AtkHexDoublePowerWhenAilment = 904,
     /// `move_attack.たつまき_apply_flinch`
-    AtkTwisterApplyFlinch = 903,
+    AtkTwisterApplyFlinch = 905,
     /// `move_status.たてこもる_boost_attacker_def`
-    StShelterBoostAttackerDef = 904,
+    StShelterBoostAttackerDef = 906,
     /// `move_status.タマゴうみ_heal_self`
-    StSoftBoiledHealSelf = 905,
+    StSoftBoiledHealSelf = 907,
     /// `move_status.タールショット_apply`
-    StTarShotApply = 906,
+    StTarShotApply = 908,
     /// `move_attack.だいちのちから_lower_defender_spd`
-    AtkEarthPowerLowerDefenderSpd = 907,
+    AtkEarthPowerLowerDefenderSpd = 909,
     /// `move_attack.だいちのはどう_modify_move_type`
-    AtkTerrainPulseModifyMoveType = 908,
+    AtkTerrainPulseModifyMoveType = 910,
     /// `move_attack.だいちのはどう_power_modifier`
-    AtkTerrainPulsePowerModifier = 909,
+    AtkTerrainPulsePowerModifier = 911,
     /// `move_attack.だいばくはつ_pay_hp`
-    AtkExplosionPayHp = 910,
+    AtkExplosionPayHp = 912,
     /// `move_attack.だいもんじ_apply_burn_to_defender`
-    AtkFireBlastApplyBurnToDefender = 911,
+    AtkFireBlastApplyBurnToDefender = 913,
     /// `move_attack.ダイヤストーム_sharply_boost_attacker_def`
-    AtkDiamondStormSharplyBoostAttackerDef = 912,
+    AtkDiamondStormSharplyBoostAttackerDef = 914,
     /// `move_attack.だくりゅう_lower_defender_accuracy`
-    AtkMuddyWaterLowerDefenderAccuracy = 913,
+    AtkMuddyWaterLowerDefenderAccuracy = 915,
     /// `move_attack.ダストシュート_apply_poison_to_defender`
-    AtkGunkShotApplyPoisonToDefender = 914,
+    AtkGunkShotApplyPoisonToDefender = 916,
     /// `move_attack.ダメおし_double_power_when_hit`
-    AtkAssuranceDoublePowerWhenHit = 915,
+    AtkAssuranceDoublePowerWhenHit = 917,
     /// `move_status.ダークホール_check_species`
-    StDarkVoidCheckSpecies = 916,
+    StDarkVoidCheckSpecies = 918,
     /// `move_status.ダークホール_apply_sleep`
-    StDarkVoidApplySleep = 917,
+    StDarkVoidApplySleep = 919,
     /// `move_status.ちいさくなる_apply`
-    StMinimizeApply = 918,
+    StMinimizeApply = 920,
     /// `move_status.ちからをすいとる_can_apply`
-    StStrengthSapCanApply = 919,
+    StStrengthSapCanApply = 921,
     /// `move_status.ちからをすいとる_apply`
-    StStrengthSapApply = 920,
+    StStrengthSapApply = 922,
     /// `move_attack.level_fixed_damage`
-    AtkLevelFixedDamage = 921,
+    AtkLevelFixedDamage = 923,
     /// `move_attack.チャージビーム_boost_attacker_spa`
-    AtkChargeBeamBoostAttackerSpa = 922,
+    AtkChargeBeamBoostAttackerSpa = 924,
     /// `move_status.ちょうおんぱ_apply`
-    StSupersonicApply = 923,
+    StSupersonicApply = 925,
     /// `move_status.ちょうのまい_modify_attacker_stats`
-    StQuiverDanceModifyAttackerStats = 924,
+    StQuiverDanceModifyAttackerStats = 926,
     /// `move_status.ちょうはつ_apply`
-    StTauntApply = 925,
+    StTauntApply = 927,
     /// `move_attack.むしくい_steal_and_use_berry`
-    AtkBugBiteStealAndUseBerry = 926,
+    AtkBugBiteStealAndUseBerry = 928,
     /// `move_attack.つけあがる_calc_power`
-    AtkPowerTripCalcPower = 927,
+    AtkPowerTripCalcPower = 929,
     /// `move_attack.ツタこんぼう_modify_move_type`
-    AtkIvyCudgelModifyMoveType = 928,
+    AtkIvyCudgelModifyMoveType = 930,
     /// `move_status.つぶらなひとみ_lower_defender_atk`
-    StBabyDollEyesLowerDefenderAtk = 929,
+    StBabyDollEyesLowerDefenderAtk = 931,
     /// `move_status.つぼをつく_modify_attacker_stats`
-    StAcupressureModifyAttackerStats = 930,
+    StAcupressureModifyAttackerStats = 932,
     /// `move_status.つめとぎ_boost_attacker_atk_accuracy`
-    StHoneClawsBoostAttackerAtkAccuracy = 931,
+    StHoneClawsBoostAttackerAtkAccuracy = 933,
     /// `move_attack.つららおとし_apply_flinch`
-    AtkIcicleCrashApplyFlinch = 932,
+    AtkIcicleCrashApplyFlinch = 934,
     /// `move_status.つるぎのまい_boost_attacker_atk`
-    StSwordsDanceBoostAttackerAtk = 933,
+    StSwordsDanceBoostAttackerAtk = 935,
     /// `move_status.テクスチャー_can_apply`
-    StConversionCanApply = 934,
+    StConversionCanApply = 936,
     /// `move_status.テクスチャー_apply`
-    StConversionApply = 935,
+    StConversionApply = 937,
     /// `move_status.テクスチャー2_can_apply`
-    StConversion2CanApply = 936,
+    StConversion2CanApply = 938,
     /// `move_status.テクスチャー2_apply`
-    StConversion2Apply = 937,
+    StConversion2Apply = 939,
     /// `move_attack.てっていこうせん_pay_hp`
-    AtkSteelBeamPayHp = 938,
+    AtkSteelBeamPayHp = 940,
     /// `move_status.てっぺき_boost_attacker_def`
-    StIronDefenseBoostAttackerDef = 939,
+    StIronDefenseBoostAttackerDef = 941,
     /// `move_attack.テラクラスター_modify_move_type`
-    AtkTeraStarstormModifyMoveType = 940,
+    AtkTeraStarstormModifyMoveType = 942,
     /// `move_attack.テラクラスター_modify_move_category`
-    AtkTeraStarstormModifyMoveCategory = 941,
+    AtkTeraStarstormModifyMoveCategory = 943,
     /// `move_attack.テラクラスター_reduce_damage`
-    AtkTeraStarstormReduceDamage = 942,
+    AtkTeraStarstormReduceDamage = 944,
     /// `move_attack.テラバースト_modify_move_type`
-    AtkTeraBlastModifyMoveType = 943,
+    AtkTeraBlastModifyMoveType = 945,
     /// `move_attack.テラバースト_modify_move_category`
-    AtkTeraBlastModifyMoveCategory = 944,
+    AtkTeraBlastModifyMoveCategory = 946,
     /// `move_attack.テラバースト_stellar_power`
-    AtkTeraBlastStellarPower = 945,
+    AtkTeraBlastStellarPower = 947,
     /// `move_attack.テラバースト_stellar_stat_drop`
-    AtkTeraBlastStellarStatDrop = 946,
+    AtkTeraBlastStellarStatDrop = 948,
     /// `move_status.テレポート_check`
-    StTeleportCheck = 947,
+    StTeleportCheck = 949,
     /// `move_status.テレポート_apply`
-    StTeleportApply = 948,
+    StTeleportApply = 950,
     /// `move_status.てんしのキッス_apply`
-    StSweetKissApply = 949,
+    StSweetKissApply = 951,
     /// `move_attack.であいがしら_check_first_turn`
-    AtkFirstImpressionCheckFirstTurn = 950,
+    AtkFirstImpressionCheckFirstTurn = 952,
     /// `move_attack.デカハンマー_apply_reuse_block`
-    AtkGigatonHammerApplyReuseBlock = 951,
+    AtkGigatonHammerApplyReuseBlock = 953,
     /// `move_status.デコレーション_boost_defender_atk_spa`
-    StDecorateBoostDefenderAtkSpa = 952,
+    StDecorateBoostDefenderAtkSpa = 954,
     /// `move_attack.デスウイング_drain`
-    AtkOblivionWingDrain = 953,
+    AtkOblivionWingDrain = 955,
     /// `move_attack.でんきショック_apply_paralysis_to_defender`
-    AtkThunderShockApplyParalysisToDefender = 954,
+    AtkThunderShockApplyParalysisToDefender = 956,
     /// `move_attack.でんこうそうげき_fail_if_no_electric_type`
-    AtkDoubleShockFailIfNoElectricType = 955,
+    AtkDoubleShockFailIfNoElectricType = 957,
     /// `move_attack.でんこうそうげき_remove_electric_type`
-    AtkDoubleShockRemoveElectricType = 956,
+    AtkDoubleShockRemoveElectricType = 958,
     /// `move_status.でんじは_can_apply`
-    StThunderWaveCanApply = 957,
+    StThunderWaveCanApply = 959,
     /// `move_status.でんじは_apply_ailment_to_defender`
-    StThunderWaveApplyAilmentToDefender = 958,
+    StThunderWaveApplyAilmentToDefender = 960,
     /// `move_status.でんじふゆう_check_can_use`
-    StMagnetRiseCheckCanUse = 959,
+    StMagnetRiseCheckCanUse = 961,
     /// `move_status.でんじふゆう_apply`
-    StMagnetRiseApply = 960,
+    StMagnetRiseApply = 962,
     /// `move_attack.でんじほう_apply_paralysis_to_defender`
-    AtkZapCannonApplyParalysisToDefender = 961,
+    AtkZapCannonApplyParalysisToDefender = 963,
     /// `move_status.とおせんぼう_apply`
-    StBlockApply = 962,
+    StBlockApply = 964,
     /// `move_status.とおぼえ_boost_attacker_atk`
-    StHowlBoostAttackerAtk = 963,
+    StHowlBoostAttackerAtk = 965,
     /// `move_status.とぐろをまく_modify_attacker_stats`
-    StCoilModifyAttackerStats = 964,
+    StCoilModifyAttackerStats = 966,
     /// `move_status.とける_boost_attacker_def`
-    StAcidArmorBoostAttackerDef = 965,
+    StAcidArmorBoostAttackerDef = 967,
     /// `move_attack.とっしん_recoil`
-    AtkTakeDownRecoil = 966,
+    AtkTakeDownRecoil = 968,
     /// `move_attack.とっておき_check_used_all_moves`
-    AtkLastResortCheckUsedAllMoves = 967,
+    AtkLastResortCheckUsedAllMoves = 969,
     /// `move_attack.とどめばり_boost_attacker_atk`
-    AtkFellStingerBoostAttackerAtk = 968,
+    AtkFellStingerBoostAttackerAtk = 970,
     /// `move_attack.とびかかる_lower_defender_atk`
-    AtkLungeLowerDefenderAtk = 969,
+    AtkLungeLowerDefenderAtk = 971,
     /// `move_attack.とびげり_crash`
-    AtkJumpKickCrash = 970,
+    AtkJumpKickCrash = 972,
     /// `move_attack.とびつく_lower_defender_spe`
-    AtkPounceLowerDefenderSpe = 971,
+    AtkPounceLowerDefenderSpe = 973,
     /// `move_attack.とびはねる_apply_paralysis_to_defender`
-    AtkBounceApplyParalysisToDefender = 972,
+    AtkBounceApplyParalysisToDefender = 974,
     /// `move_attack.とびひざげり_crash`
-    AtkHighJumpKickCrash = 973,
+    AtkHighJumpKickCrash = 975,
     /// `move_attack.ともえなげ_force_switch`
-    AtkCircleThrowForceSwitch = 974,
+    AtkCircleThrowForceSwitch = 976,
     /// `move_attack.トライアタック_apply_ailment_to_defender`
-    AtkTriAttackApplyAilmentToDefender = 975,
+    AtkTriAttackApplyAilmentToDefender = 977,
     /// `move_status.トリックルーム_activate_global_field`
-    StTrickRoomActivateGlobalField = 976,
+    StTrickRoomActivateGlobalField = 978,
     /// `move_attack.トロピカルキック_lower_defender_atk`
-    AtkTropKickLowerDefenderAtk = 977,
+    AtkTropKickLowerDefenderAtk = 979,
     /// `move_status.トーチカ_apply`
-    StBanefulBunkerApply = 978,
+    StBanefulBunkerApply = 980,
     /// `move_status.どくガス_apply_ailment_to_defender`
-    StPoisonGasApplyAilmentToDefender = 979,
+    StPoisonGasApplyAilmentToDefender = 981,
     /// `move_attack.どくづき_apply_poison_to_defender`
-    AtkPoisonJabApplyPoisonToDefender = 980,
+    AtkPoisonJabApplyPoisonToDefender = 982,
     /// `move_status.どくどく_accuracy`
-    StToxicAccuracy = 981,
+    StToxicAccuracy = 983,
     /// `move_status.どくどく_apply_ailment_to_defender`
-    StToxicApplyAilmentToDefender = 982,
+    StToxicApplyAilmentToDefender = 984,
     /// `move_attack.どくどくのキバ_apply_toxic_to_defender`
-    AtkPoisonFangApplyToxicToDefender = 983,
+    AtkPoisonFangApplyToxicToDefender = 985,
     /// `move_status.どくのいと_apply`
-    StToxicThreadApply = 984,
+    StToxicThreadApply = 986,
     /// `move_status.どくのこな_apply_ailment_to_defender`
-    StPoisonPowderApplyAilmentToDefender = 985,
+    StPoisonPowderApplyAilmentToDefender = 987,
     /// `move_attack.どくばり_apply_poison_to_defender`
-    AtkPoisonStingApplyPoisonToDefender = 986,
+    AtkPoisonStingApplyPoisonToDefender = 988,
     /// `move_attack.どくばりセンボン_double_power_when_poisoned`
-    AtkBarbBarrageDoublePowerWhenPoisoned = 987,
+    AtkBarbBarrageDoublePowerWhenPoisoned = 989,
     /// `move_attack.どくばりセンボン_apply_poison_to_defender`
-    AtkBarbBarrageApplyPoisonToDefender = 988,
+    AtkBarbBarrageApplyPoisonToDefender = 990,
     /// `move_status.どくびし_set_field`
-    StToxicSpikesSetField = 989,
+    StToxicSpikesSetField = 991,
     /// `move_attack.ドラゴンエナジー_calc_power`
-    AtkDragonEnergyCalcPower = 990,
+    AtkDragonEnergyCalcPower = 992,
     /// `move_attack.ドラゴンダイブ_apply_flinch`
-    AtkDragonRushApplyFlinch = 991,
+    AtkDragonRushApplyFlinch = 993,
     /// `move_attack.ドラゴンテール_force_switch`
-    AtkDragonTailForceSwitch = 992,
+    AtkDragonTailForceSwitch = 994,
     /// `move_attack.ドラムアタック_lower_defender_spe`
-    AtkDrumBeatingLowerDefenderSpe = 993,
+    AtkDrumBeatingLowerDefenderSpe = 995,
     /// `move_attack.ドレインキッス_drain`
-    AtkDrainingKissDrain = 994,
+    AtkDrainingKissDrain = 996,
     /// `move_attack.ドレインパンチ_drain`
-    AtkDrainPunchDrain = 995,
+    AtkDrainPunchDrain = 997,
     /// `move_attack.どろかけ_lower_defender_accuracy`
-    AtkMudSlapLowerDefenderAccuracy = 996,
+    AtkMudSlapLowerDefenderAccuracy = 998,
     /// `move_attack.どろばくだん_lower_defender_accuracy`
-    AtkMudBombLowerDefenderAccuracy = 997,
+    AtkMudBombLowerDefenderAccuracy = 999,
     /// `move_attack.どろぼう_steal_item`
-    AtkThiefStealItem = 998,
+    AtkThiefStealItem = 1000,
     /// `move_status.ドわすれ_boost_attacker_spd`
-    StAmnesiaBoostAttackerSpd = 999,
+    StAmnesiaBoostAttackerSpd = 1001,
     /// `move_status.ないしょばなし_lower_defender_spa`
-    StConfideLowerDefenderSpa = 1000,
+    StConfideLowerDefenderSpa = 1002,
     /// `move_attack.ナイトバースト_lower_defender_accuracy`
-    AtkNightDazeLowerDefenderAccuracy = 1001,
+    AtkNightDazeLowerDefenderAccuracy = 1003,
     /// `move_status.なかまづくり_can_apply`
-    StEntrainmentCanApply = 1002,
+    StEntrainmentCanApply = 1004,
     /// `move_status.なかまづくり_change_defender_ability`
-    StEntrainmentChangeDefenderAbility = 1003,
+    StEntrainmentChangeDefenderAbility = 1005,
     /// `move_status.なかよくする_lower_defender_atk`
-    StPlayNiceLowerDefenderAtk = 1004,
+    StPlayNiceLowerDefenderAtk = 1006,
     /// `move_status.なきごえ_lower_defender_atk`
-    StGrowlLowerDefenderAtk = 1005,
+    StGrowlLowerDefenderAtk = 1007,
     /// `move_attack.なげつける_calc_power`
-    AtkFlingCalcPower = 1006,
+    AtkFlingCalcPower = 1008,
     /// `move_attack.なげつける_check_item`
-    AtkFlingCheckItem = 1007,
+    AtkFlingCheckItem = 1009,
     /// `move_attack.なげつける_apply_item_effect`
-    AtkFlingApplyItemEffect = 1008,
+    AtkFlingApplyItemEffect = 1010,
     /// `move_attack.なげつける_consume_item`
-    AtkFlingConsumeItem = 1009,
+    AtkFlingConsumeItem = 1011,
     /// `move_status.なまける_heal_self`
-    StSlackOffHealSelf = 1010,
+    StSlackOffHealSelf = 1012,
     /// `move_status.なみだめ_lower_defender_atk_spa`
-    StTearfulLookLowerDefenderAtkSpa = 1011,
+    StTearfulLookLowerDefenderAtkSpa = 1013,
     /// `move_status.なやみのタネ_can_apply`
-    StWorrySeedCanApply = 1012,
+    StWorrySeedCanApply = 1014,
     /// `move_status.なやみのタネ_change_ability`
-    StWorrySeedChangeAbility = 1013,
+    StWorrySeedChangeAbility = 1015,
     /// `move_status.なりきり_can_apply`
-    StRolePlayCanApply = 1014,
+    StRolePlayCanApply = 1016,
     /// `move_status.なりきり_change_ability`
-    StRolePlayChangeAbility = 1015,
+    StRolePlayChangeAbility = 1017,
     /// `move_attack.にぎりつぶす_calc_power`
-    AtkCrushGripCalcPower = 1016,
+    AtkCrushGripCalcPower = 1018,
     /// `move_attack.ニトロチャージ_boost_attacker_spe`
-    AtkFlameChargeBoostAttackerSpe = 1017,
+    AtkFlameChargeBoostAttackerSpe = 1019,
     /// `move_status.にほんばれ_activate_weather`
-    StSunnyDayActivateWeather = 1018,
+    StSunnyDayActivateWeather = 1020,
     /// `move_status.にらみつける_lower_defender_def`
-    StLeerLowerDefenderDef = 1019,
+    StLeerLowerDefenderDef = 1021,
     /// `move_status.ニードルガード_apply`
-    StSpikyShieldApply = 1020,
+    StSpikyShieldApply = 1022,
     /// `move_status.ねがいごと_can_apply`
-    StWishCanApply = 1021,
+    StWishCanApply = 1023,
     /// `move_status.ねがいごと_set_side_field`
-    StWishSetSideField = 1022,
+    StWishSetSideField = 1024,
     /// `move_attack.ねこだまし_check_first_turn`
-    AtkFakeOutCheckFirstTurn = 1023,
+    AtkFakeOutCheckFirstTurn = 1025,
     /// `move_attack.ねこだまし_apply_flinch`
-    AtkFakeOutApplyFlinch = 1024,
+    AtkFakeOutApplyFlinch = 1026,
     /// `move_status.ねごと_check_sleep`
-    StSleepTalkCheckSleep = 1025,
+    StSleepTalkCheckSleep = 1027,
     /// `move_status.ねごと_suppress_pp`
-    StSleepTalkSuppressPp = 1026,
+    StSleepTalkSuppressPp = 1028,
     /// `move_status.ねごと_select_and_execute`
-    StSleepTalkSelectAndExecute = 1027,
+    StSleepTalkSelectAndExecute = 1029,
     /// `move_attack.ねっさのあらし_accuracy`
-    AtkSandsearStormAccuracy = 1028,
+    AtkSandsearStormAccuracy = 1030,
     /// `move_attack.ねっさのあらし_apply_burn_to_defender`
-    AtkSandsearStormApplyBurnToDefender = 1029,
+    AtkSandsearStormApplyBurnToDefender = 1031,
     /// `move_attack.ねっさのだいち_thaw_attacker`
-    AtkScorchingSandsThawAttacker = 1030,
+    AtkScorchingSandsThawAttacker = 1032,
     /// `move_attack.ねっさのだいち_apply_burn_to_defender`
-    AtkScorchingSandsApplyBurnToDefender = 1031,
+    AtkScorchingSandsApplyBurnToDefender = 1033,
     /// `move_attack.ねっとう_thaw_attacker`
-    AtkScaldThawAttacker = 1032,
+    AtkScaldThawAttacker = 1034,
     /// `move_attack.ねっとう_apply_burn_to_defender`
-    AtkScaldApplyBurnToDefender = 1033,
+    AtkScaldApplyBurnToDefender = 1035,
     /// `move_attack.ねっぷう_apply_burn_to_defender`
-    AtkHeatWaveApplyBurnToDefender = 1034,
+    AtkHeatWaveApplyBurnToDefender = 1036,
     /// `move_status.ねばねばネット_set_side_field`
-    StStickyWebSetSideField = 1035,
+    StStickyWebSetSideField = 1037,
     /// `move_status.ねむりごな_apply_ailment_to_defender`
-    StSleepPowderApplyAilmentToDefender = 1036,
+    StSleepPowderApplyAilmentToDefender = 1038,
     /// `move_status.ねむる_check`
-    StRestCheck = 1037,
+    StRestCheck = 1039,
     /// `move_status.ねむる_check_apply`
-    StRestCheckApply = 1038,
+    StRestCheckApply = 1040,
     /// `move_status.ねむる_apply`
-    StRestApply = 1039,
+    StRestApply = 1041,
     /// `move_status.ねをはる_apply`
-    StIngrainApply = 1040,
+    StIngrainApply = 1042,
     /// `move_attack.ねんりき_apply_confusion_to_defender`
-    AtkConfusionApplyConfusionToDefender = 1041,
+    AtkConfusionApplyConfusionToDefender = 1043,
     /// `move_attack.のしかかり_apply_paralysis_to_defender`
-    AtkBodySlamApplyParalysisToDefender = 1042,
+    AtkBodySlamApplyParalysisToDefender = 1044,
     /// `move_status.のみこむ_check_can_use`
-    StSwallowCheckCanUse = 1043,
+    StSwallowCheckCanUse = 1045,
     /// `move_status.のみこむ_apply`
-    StSwallowApply = 1044,
+    StSwallowApply = 1046,
     /// `move_status.のろい_can_apply`
-    StCurseCanApply = 1045,
+    StCurseCanApply = 1047,
     /// `move_status.のろい_apply`
-    StCurseApply = 1046,
+    StCurseApply = 1048,
     /// `move_status.はいすいのじん_can_apply`
-    StNoRetreatCanApply = 1047,
+    StNoRetreatCanApply = 1049,
     /// `move_status.はいすいのじん_apply`
-    StNoRetreatApply = 1048,
+    StNoRetreatApply = 1050,
     /// `move_attack.ハイドロスチーム_thaw_attacker`
-    AtkHydroSteamThawAttacker = 1049,
+    AtkHydroSteamThawAttacker = 1051,
     /// `move_attack.ハイドロスチーム_power_modifier`
-    AtkHydroSteamPowerModifier = 1050,
+    AtkHydroSteamPowerModifier = 1052,
     /// `move_attack.はいよるいちげき_lower_defender_spa`
-    AtkSkitterSmackLowerDefenderSpa = 1051,
+    AtkSkitterSmackLowerDefenderSpa = 1053,
     /// `move_attack.はがねのつばさ_boost_attacker_def`
-    AtkSteelWingBoostAttackerDef = 1052,
+    AtkSteelWingBoostAttackerDef = 1054,
     /// `move_attack.はきだす_calc_power`
-    AtkSpitUpCalcPower = 1053,
+    AtkSpitUpCalcPower = 1055,
     /// `move_attack.はきだす_check_can_use`
-    AtkSpitUpCheckCanUse = 1054,
+    AtkSpitUpCheckCanUse = 1056,
     /// `move_attack.はきだす_apply_after`
-    AtkSpitUpApplyAfter = 1055,
+    AtkSpitUpApplyAfter = 1057,
     /// `move_attack.はたきおとす_power`
-    AtkKnockOffPower = 1056,
+    AtkKnockOffPower = 1058,
     /// `move_attack.はたきおとす_remove_item`
-    AtkKnockOffRemoveItem = 1057,
+    AtkKnockOffRemoveItem = 1059,
     /// `move_attack.はっけい_apply_paralysis_to_defender`
-    AtkForcePalmApplyParalysisToDefender = 1058,
+    AtkForcePalmApplyParalysisToDefender = 1060,
     /// `move_status.はねやすめ_heal_and_remove_flying`
-    StRoostHealAndRemoveFlying = 1059,
+    StRoostHealAndRemoveFlying = 1061,
     /// `move_status.ハバネロエキス_apply`
-    StSpicyExtractApply = 1060,
+    StSpicyExtractApply = 1062,
     /// `move_attack.はめつのねがい_charge`
-    AtkDoomDesireCharge = 1061,
+    AtkDoomDesireCharge = 1063,
     /// `move_attack.はめつのねがい_fail_check`
-    AtkDoomDesireFailCheck = 1062,
+    AtkDoomDesireFailCheck = 1064,
     /// `move_attack.はめつのひかり_recoil`
-    AtkLightOfRuinRecoil = 1063,
+    AtkLightOfRuinRecoil = 1065,
     /// `move_attack.はやてがえし_try_move`
-    AtkUpperHandTryMove = 1064,
+    AtkUpperHandTryMove = 1066,
     /// `move_attack.はやてがえし_apply_flinch`
-    AtkUpperHandApplyFlinch = 1065,
+    AtkUpperHandApplyFlinch = 1067,
     /// `move_status.はらだいこ_can_apply`
-    StBellyDrumCanApply = 1066,
+    StBellyDrumCanApply = 1068,
     /// `move_status.はらだいこ_apply`
-    StBellyDrumApply = 1067,
+    StBellyDrumApply = 1069,
     /// `move_attack.はるのあらし_lower_defender_atk`
-    AtkSpringtideStormLowerDefenderAtk = 1068,
+    AtkSpringtideStormLowerDefenderAtk = 1070,
     /// `move_status.ハロウィン_can_apply`
-    StTrickOrTreatCanApply = 1069,
+    StTrickOrTreatCanApply = 1071,
     /// `move_status.ハロウィン_apply`
-    StTrickOrTreatApply = 1070,
+    StTrickOrTreatApply = 1072,
     /// `move_status.ハートスワップ_swap_ranks`
-    StHeartSwapSwapRanks = 1071,
+    StHeartSwapSwapRanks = 1073,
     /// `move_attack.ハードプレス_calc_power`
-    AtkHardPressCalcPower = 1072,
+    AtkHardPressCalcPower = 1074,
     /// `move_attack.ばかぢから_lower_attacker_atk_def`
-    AtkSuperpowerLowerAttackerAtkDef = 1073,
+    AtkSuperpowerLowerAttackerAtkDef = 1075,
     /// `move_attack.ばくれつパンチ_apply_confusion_to_defender`
-    AtkDynamicPunchApplyConfusionToDefender = 1074,
+    AtkDynamicPunchApplyConfusionToDefender = 1076,
     /// `move_status.バトンタッチ_check`
-    StBatonPassCheck = 1075,
+    StBatonPassCheck = 1077,
     /// `move_status.バトンタッチ_apply`
-    StBatonPassApply = 1076,
+    StBatonPassApply = 1078,
     /// `move_attack.バブルこうせん_lower_defender_spe`
-    AtkBubbleBeamLowerDefenderSpe = 1077,
+    AtkBubbleBeamLowerDefenderSpe = 1079,
     /// `move_attack.バリアーラッシュ_boost_attacker_def`
-    AtkPsyshieldBashBoostAttackerDef = 1078,
+    AtkPsyshieldBashBoostAttackerDef = 1080,
     /// `move_attack.バークアウト_lower_defender_spa`
-    AtkSnarlLowerDefenderSpa = 1079,
+    AtkSnarlLowerDefenderSpa = 1081,
     /// `move_attack.バーンアクセル_apply_burn_to_defender`
-    AtkBlazingTorqueApplyBurnToDefender = 1080,
+    AtkBlazingTorqueApplyBurnToDefender = 1082,
     /// `move_attack.パラボラチャージ_drain`
-    AtkParabolicChargeDrain = 1081,
+    AtkParabolicChargeDrain = 1083,
     /// `move_status.パワーシェア_equalize_stats`
-    StPowerSplitEqualizeStats = 1082,
+    StPowerSplitEqualizeStats = 1084,
     /// `move_status.パワートリック_swap_stats`
-    StPowerTrickSwapStats = 1083,
+    StPowerTrickSwapStats = 1085,
     /// `move_status.パワースワップ_swap_ranks`
-    StPowerSwapSwapRanks = 1084,
+    StPowerSwapSwapRanks = 1086,
     /// `move_status.ひかりのかべ_set_side_field`
-    StLightScreenSetSideField = 1085,
+    StLightScreenSetSideField = 1087,
     /// `move_attack.ひけんちえなみ_set_spikes`
-    AtkFn1086 = 1086,
+    AtkFn1088 = 1088,
     /// `move_status.ひっくりかえす_invert_ranks`
-    StTopsyTurvyInvertRanks = 1087,
+    StTopsyTurvyInvertRanks = 1089,
     /// `move_attack.ひのこ_apply_burn_to_defender`
-    AtkEmberApplyBurnToDefender = 1088,
+    AtkEmberApplyBurnToDefender = 1090,
     /// `move_attack.ひゃっきやこう_double_power_when_ailment`
-    AtkInfernalParadeDoublePowerWhenAilment = 1089,
+    AtkInfernalParadeDoublePowerWhenAilment = 1091,
     /// `move_attack.ひゃっきやこう_apply_burn_to_defender`
-    AtkInfernalParadeApplyBurnToDefender = 1090,
+    AtkInfernalParadeApplyBurnToDefender = 1092,
     /// `move_attack.ひやみず_lower_defender_atk`
-    AtkChillingWaterLowerDefenderAtk = 1091,
+    AtkChillingWaterLowerDefenderAtk = 1093,
     /// `move_attack.ひょうざんおろし_apply_flinch`
-    AtkMountainGaleApplyFlinch = 1092,
+    AtkMountainGaleApplyFlinch = 1094,
     /// `move_attack.ヒートスタンプ_calc_power`
-    AtkHeatCrashCalcPower = 1093,
+    AtkHeatCrashCalcPower = 1095,
     /// `move_attack.びりびりちくちく_apply_flinch`
-    AtkZingZapApplyFlinch = 1094,
+    AtkZingZapApplyFlinch = 1096,
     /// `move_status.ビルドアップ_boost_attacker_atk_def`
-    StBulkUpBoostAttackerAtkDef = 1095,
+    StBulkUpBoostAttackerAtkDef = 1097,
     /// `move_status.ファストガード_apply`
-    StQuickGuardApply = 1096,
+    StQuickGuardApply = 1098,
     /// `move_attack.ふいうち_try_move`
-    AtkSuckerPunchTryMove = 1097,
+    AtkSuckerPunchTryMove = 1099,
     /// `move_status.ふういん_apply`
-    StImprisonApply = 1098,
+    StImprisonApply = 1100,
     /// `move_status.フェアリーロック_activate_global_field`
-    StFairyLockActivateGlobalField = 1099,
+    StFairyLockActivateGlobalField = 1101,
     /// `move_attack.フェイタルクロー_apply_ailment_to_defender`
-    AtkDireClawApplyAilmentToDefender = 1100,
+    AtkDireClawApplyAilmentToDefender = 1102,
     /// `move_attack.フェイント_remove_protect`
-    AtkFeintRemoveProtect = 1101,
+    AtkFeintRemoveProtect = 1103,
     /// `move_status.フェザーダンス_lower_defender_atk`
-    StFeatherDanceLowerDefenderAtk = 1102,
+    StFeatherDanceLowerDefenderAtk = 1104,
     /// `move_attack.フォトンゲイザー_modify_move_category`
-    AtkPhotonGeyserModifyMoveCategory = 1103,
+    AtkPhotonGeyserModifyMoveCategory = 1105,
     /// `move_attack.フォトンゲイザー_disable_defender_ability`
-    AtkPhotonGeyserDisableDefenderAbility = 1104,
+    AtkPhotonGeyserDisableDefenderAbility = 1106,
     /// `move_attack.フォトンゲイザー_restore_defender_ability`
-    AtkPhotonGeyserRestoreDefenderAbility = 1105,
+    AtkPhotonGeyserRestoreDefenderAbility = 1107,
     /// `move_status.on_blow_apply`
-    StOnBlowApply = 1106,
+    StOnBlowApply = 1108,
     /// `move_status.on_blow_check_switch_target`
-    StOnBlowCheckSwitchTarget = 1107,
+    StOnBlowCheckSwitchTarget = 1109,
     /// `move_status.blow`
-    StBlow = 1108,
+    StBlow = 1110,
     /// `move_attack.ふくろだたき_hit_count`
-    AtkBeatUpHitCount = 1109,
+    AtkBeatUpHitCount = 1111,
     /// `move_attack.ふくろだたき_calc_power`
-    AtkBeatUpCalcPower = 1110,
+    AtkBeatUpCalcPower = 1112,
     /// `move_status.ふしょくガス_remove_item`
-    StCorrosiveGasRemoveItem = 1111,
+    StCorrosiveGasRemoveItem = 1113,
     /// `move_attack.ふぶき_accuracy`
-    AtkBlizzardAccuracy = 1112,
+    AtkBlizzardAccuracy = 1114,
     /// `move_attack.ふぶき_apply_freeze_to_defender`
-    AtkBlizzardApplyFreezeToDefender = 1113,
+    AtkBlizzardApplyFreezeToDefender = 1115,
     /// `move_attack.ふみつけ_apply_flinch`
-    AtkStompApplyFlinch = 1114,
+    AtkStompApplyFlinch = 1116,
     /// `move_attack.フライングプレス_add_flying_type`
-    AtkFlyingPressAddFlyingType = 1115,
+    AtkFlyingPressAddFlyingType = 1117,
     /// `move_status.フラフラダンス_apply`
-    StTeeterDanceApply = 1116,
+    StTeeterDanceApply = 1118,
     /// `move_status.フラワーヒール_heal_defender`
-    StFloralHealingHealDefender = 1117,
+    StFloralHealingHealDefender = 1119,
     /// `move_attack.フリーズドライ_water_effectiveness`
-    AtkFreezeDryWaterEffectiveness = 1118,
+    AtkFreezeDryWaterEffectiveness = 1120,
     /// `move_attack.フリーズボルト_apply_paralysis_to_defender`
-    AtkFreezeShockApplyParalysisToDefender = 1119,
+    AtkFreezeShockApplyParalysisToDefender = 1121,
     /// `move_status.ふるいたてる_boost_attacker_atk_spa`
-    StWorkUpBoostAttackerAtkSpa = 1120,
+    StWorkUpBoostAttackerAtkSpa = 1122,
     /// `move_attack.フルールカノン_sharply_lower_attacker_spa`
-    AtkFleurCannonSharplyLowerAttackerSpa = 1121,
+    AtkFleurCannonSharplyLowerAttackerSpa = 1123,
     /// `move_attack.フレアソング_boost_attacker_spa`
-    AtkTorchSongBoostAttackerSpa = 1122,
+    AtkTorchSongBoostAttackerSpa = 1124,
     /// `move_attack.フレアドライブ_thaw_attacker`
-    AtkFlareBlitzThawAttacker = 1123,
+    AtkFlareBlitzThawAttacker = 1125,
     /// `move_attack.フレアドライブ_recoil`
-    AtkFlareBlitzRecoil = 1124,
+    AtkFlareBlitzRecoil = 1126,
     /// `move_attack.フレアドライブ_apply_burn_to_defender`
-    AtkFlareBlitzApplyBurnToDefender = 1125,
+    AtkFlareBlitzApplyBurnToDefender = 1127,
     /// `move_attack.ふんえん_apply_burn_to_defender`
-    AtkLavaPlumeApplyBurnToDefender = 1126,
+    AtkLavaPlumeApplyBurnToDefender = 1128,
     /// `move_attack.ふんか_calc_power`
-    AtkEruptionCalcPower = 1127,
+    AtkEruptionCalcPower = 1129,
     /// `move_attack.ふんどのこぶし_calc_power`
-    AtkRageFistCalcPower = 1128,
+    AtkRageFistCalcPower = 1130,
     /// `move_attack.ぶきみなじゅもん_reduce_defender_pp`
-    AtkEerieSpellReduceDefenderPp = 1129,
+    AtkEerieSpellReduceDefenderPp = 1131,
     /// `move_attack.ぶちかまし_lower_attacker_def_spd`
-    AtkHeadlongRushLowerAttackerDefSpd = 1130,
+    AtkHeadlongRushLowerAttackerDefSpd = 1132,
     /// `move_attack.ブラッドムーン_apply_reuse_block`
-    AtkBloodMoonApplyReuseBlock = 1131,
+    AtkBloodMoonApplyReuseBlock = 1133,
     /// `move_attack.ブレイククロー_lower_defender_def`
-    AtkCrushClawLowerDefenderDef = 1132,
+    AtkCrushClawLowerDefenderDef = 1134,
     /// `move_attack.ブレイズキック_apply_burn_to_defender`
-    AtkBlazeKickApplyBurnToDefender = 1133,
+    AtkBlazeKickApplyBurnToDefender = 1135,
     /// `move_status.ブレイブチャージ_apply`
-    StTakeHeartApply = 1134,
+    StTakeHeartApply = 1136,
     /// `move_attack.ブレイブバード_recoil`
-    AtkBraveBirdRecoil = 1135,
+    AtkBraveBirdRecoil = 1137,
     /// `move_attack.プレゼント_roll_outcome`
-    AtkPresentRollOutcome = 1136,
+    AtkPresentRollOutcome = 1138,
     /// `move_attack.プレゼント_check_heal_full`
-    AtkPresentCheckHealFull = 1137,
+    AtkPresentCheckHealFull = 1139,
     /// `move_attack.プレゼント_apply_heal`
-    AtkPresentApplyHeal = 1138,
+    AtkPresentApplyHeal = 1140,
     /// `move_attack.ヘドロウェーブ_apply_poison_to_defender`
-    AtkSludgeWaveApplyPoisonToDefender = 1139,
+    AtkSludgeWaveApplyPoisonToDefender = 1141,
     /// `move_attack.ヘドロこうげき_apply_poison_to_defender`
-    AtkSludgeApplyPoisonToDefender = 1140,
+    AtkSludgeApplyPoisonToDefender = 1142,
     /// `move_attack.ヘドロばくだん_apply_poison_to_defender`
-    AtkSludgeBombApplyPoisonToDefender = 1141,
+    AtkSludgeBombApplyPoisonToDefender = 1143,
     /// `move_status.へびにらみ_apply_ailment_to_defender`
-    StGlareApplyAilmentToDefender = 1142,
+    StGlareApplyAilmentToDefender = 1144,
     /// `move_attack.ヘビーボンバー_calc_power`
-    AtkHeavySlamCalcPower = 1143,
+    AtkHeavySlamCalcPower = 1145,
     /// `move_status.へんしん_can_apply`
-    StTransformCanApply = 1144,
+    StTransformCanApply = 1146,
     /// `move_status.へんしん_apply`
-    StTransformApply = 1145,
+    StTransformApply = 1147,
     /// `move_attack.ベノムショック_double_power_when_poisoned`
-    AtkVenoshockDoublePowerWhenPoisoned = 1146,
+    AtkVenoshockDoublePowerWhenPoisoned = 1148,
     /// `move_attack.ホイールスピン_sharply_lower_attacker_spe`
-    AtkSpinOutSharplyLowerAttackerSpe = 1147,
+    AtkSpinOutSharplyLowerAttackerSpe = 1149,
     /// `move_attack.ほうでん_apply_paralysis_to_defender`
-    AtkDischargeApplyParalysisToDefender = 1148,
+    AtkDischargeApplyParalysisToDefender = 1150,
     /// `move_attack.ほうふく_check_can_use`
-    AtkComeuppanceCheckCanUse = 1149,
+    AtkComeuppanceCheckCanUse = 1151,
     /// `move_attack.ほうふく_modify_damage`
-    AtkComeuppanceModifyDamage = 1150,
+    AtkComeuppanceModifyDamage = 1152,
     /// `move_status.ほおばる_check_has_berry`
-    StStuffCheeksCheckHasBerry = 1151,
+    StStuffCheeksCheckHasBerry = 1153,
     /// `move_status.ほおばる_check_defense_max`
-    StStuffCheeksCheckDefenseMax = 1152,
+    StStuffCheeksCheckDefenseMax = 1154,
     /// `move_status.ほおばる_consume_berry_and_boost`
-    StStuffCheeksConsumeBerryAndBoost = 1153,
+    StStuffCheeksConsumeBerryAndBoost = 1155,
     /// `move_status.ほたるび_boost_attacker_spa`
-    StTailGlowBoostAttackerSpa = 1154,
+    StTailGlowBoostAttackerSpa = 1156,
     /// `move_attack.ほっぺすりすり_apply_paralysis_to_defender`
-    AtkNuzzleApplyParalysisToDefender = 1155,
+    AtkNuzzleApplyParalysisToDefender = 1157,
     /// `move_attack.ほのおのキバ_apply_burn_to_defender`
-    AtkFireFangApplyBurnToDefender = 1156,
+    AtkFireFangApplyBurnToDefender = 1158,
     /// `move_attack.ほのおのキバ_apply_flinch`
-    AtkFireFangApplyFlinch = 1157,
+    AtkFireFangApplyFlinch = 1159,
     /// `move_attack.ほのおのパンチ_apply_burn_to_defender`
-    AtkFirePunchApplyBurnToDefender = 1158,
+    AtkFirePunchApplyBurnToDefender = 1160,
     /// `move_attack.ほのおのまい_boost_attacker_spa`
-    AtkFieryDanceBoostAttackerSpa = 1159,
+    AtkFieryDanceBoostAttackerSpa = 1161,
     /// `move_attack.ほのおのムチ_lower_defender_def`
-    AtkFireLashLowerDefenderDef = 1160,
+    AtkFireLashLowerDefenderDef = 1162,
     /// `move_status.ほろびのうた_can_apply`
-    StPerishSongCanApply = 1161,
+    StPerishSongCanApply = 1163,
     /// `move_status.ほろびのうた_apply`
-    StPerishSongApply = 1162,
+    StPerishSongApply = 1164,
     /// `move_status.ぼうぎょしれい_boost_attacker_def_spd`
-    StDefendOrderBoostAttackerDefSpd = 1163,
+    StDefendOrderBoostAttackerDefSpd = 1165,
     /// `move_attack.ぼうふう_accuracy`
-    AtkHurricaneAccuracy = 1164,
+    AtkHurricaneAccuracy = 1166,
     /// `move_attack.ぼうふう_apply_confusion_to_defender`
-    AtkHurricaneApplyConfusionToDefender = 1165,
+    AtkHurricaneApplyConfusionToDefender = 1167,
     /// `move_attack.ボルテッカー_recoil`
-    AtkVoltTackleRecoil = 1166,
+    AtkVoltTackleRecoil = 1168,
     /// `move_attack.ボルテッカー_apply_paralysis_to_defender`
-    AtkVoltTackleApplyParalysisToDefender = 1167,
+    AtkVoltTackleApplyParalysisToDefender = 1169,
     /// `move_attack.ポイズンアクセル_apply_poison_to_defender`
-    AtkNoxiousTorqueApplyPoisonToDefender = 1168,
+    AtkNoxiousTorqueApplyPoisonToDefender = 1170,
     /// `move_attack.ポイズンテール_apply_poison_to_defender`
-    AtkPoisonTailApplyPoisonToDefender = 1169,
+    AtkPoisonTailApplyPoisonToDefender = 1171,
     /// `move_attack.ポルターガイスト_check_item`
-    AtkPoltergeistCheckItem = 1170,
+    AtkPoltergeistCheckItem = 1172,
     /// `move_status.まきびし_set_field`
-    StSpikesSetField = 1171,
+    StSpikesSetField = 1173,
     /// `move_attack.マジカルアクセル_apply_confusion_to_defender`
-    AtkMagicalTorqueApplyConfusionToDefender = 1172,
+    AtkMagicalTorqueApplyConfusionToDefender = 1174,
     /// `move_attack.マジカルフレイム_lower_defender_spa`
-    AtkMysticalFireLowerDefenderSpa = 1173,
+    AtkMysticalFireLowerDefenderSpa = 1175,
     /// `move_status.マジックルーム_activate_global_field`
-    StMagicRoomActivateGlobalField = 1174,
+    StMagicRoomActivateGlobalField = 1176,
     /// `move_attack.マッドショット_lower_defender_spe`
-    AtkMudShotLowerDefenderSpe = 1175,
+    AtkMudShotLowerDefenderSpe = 1177,
     /// `move_status.まねっこ_can_use`
-    StCopycatCanUse = 1176,
+    StCopycatCanUse = 1178,
     /// `move_status.まねっこ_execute`
-    StCopycatExecute = 1177,
+    StCopycatExecute = 1179,
     /// `move_status.まねっこ_suppress_pp`
-    StCopycatSuppressPp = 1178,
+    StCopycatSuppressPp = 1180,
     /// `move_status.まほうのこな_can_apply`
-    StMagicPowderCanApply = 1179,
+    StMagicPowderCanApply = 1181,
     /// `move_status.まほうのこな_apply`
-    StMagicPowderApply = 1180,
+    StMagicPowderApply = 1182,
     /// `move_status.まもる_apply`
-    StProtectApply = 1181,
+    StProtectApply = 1183,
     /// `move_status.まるくなる_apply`
-    StDefenseCurlApply = 1182,
+    StDefenseCurlApply = 1184,
     /// `move_status.みかづきのいのり_apply`
-    StLunarBlessingApply = 1183,
+    StLunarBlessingApply = 1185,
     /// `move_status.みかづきのまい_can_apply`
-    StLunarDanceCanApply = 1184,
+    StLunarDanceCanApply = 1186,
     /// `move_status.みかづきのまい_apply`
-    StLunarDanceApply = 1185,
+    StLunarDanceApply = 1187,
     /// `move_status.みがわり_check`
-    StSubstituteCheck = 1186,
+    StSubstituteCheck = 1188,
     /// `move_status.みがわり_apply`
-    StSubstituteApply = 1187,
+    StSubstituteApply = 1189,
     /// `move_status.みきり_apply`
-    StDetectApply = 1188,
+    StDetectApply = 1190,
     /// `move_attack.ミストバースト_pay_hp`
-    AtkMistyExplosionPayHp = 1189,
+    AtkMistyExplosionPayHp = 1191,
     /// `move_attack.ミストバースト_calc_power`
-    AtkMistyExplosionCalcPower = 1190,
+    AtkMistyExplosionCalcPower = 1192,
     /// `move_status.ミストフィールド_activate_terrain`
-    StMistyTerrainActivateTerrain = 1191,
+    StMistyTerrainActivateTerrain = 1193,
     /// `move_attack.ミストボール_lower_defender_spa`
-    AtkMistBallLowerDefenderSpa = 1192,
+    AtkMistBallLowerDefenderSpa = 1194,
     /// `move_attack.みずあめボム_apply_volatile_to_defender`
-    AtkSyrupBombApplyVolatileToDefender = 1193,
+    AtkSyrupBombApplyVolatileToDefender = 1195,
     /// `move_attack.みずのはどう_apply_confusion_to_defender`
-    AtkWaterPulseApplyConfusionToDefender = 1194,
+    AtkWaterPulseApplyConfusionToDefender = 1196,
     /// `move_status.みずびたし_can_apply`
-    StSoakCanApply = 1195,
+    StSoakCanApply = 1197,
     /// `move_status.みずびたし_apply`
-    StSoakApply = 1196,
+    StSoakApply = 1198,
     /// `move_status.みちづれ_連続使用失敗チェック`
-    StFn1197 = 1197,
+    StFn1199 = 1199,
     /// `move_status.みちづれ_apply`
-    StDestinyBondApply = 1198,
+    StDestinyBondApply = 1200,
     /// `move_attack.みねうち_modify_damage`
-    AtkFalseSwipeModifyDamage = 1199,
+    AtkFalseSwipeModifyDamage = 1201,
     /// `move_attack.みらいよち_charge`
-    AtkFutureSightCharge = 1200,
+    AtkFutureSightCharge = 1202,
     /// `move_attack.みらいよち_fail_check`
-    AtkFutureSightFailCheck = 1201,
+    AtkFutureSightFailCheck = 1203,
     /// `move_attack.ミラーコート_check_can_use`
-    AtkMirrorCoatCheckCanUse = 1202,
+    AtkMirrorCoatCheckCanUse = 1204,
     /// `move_attack.ミラーコート_modify_damage`
-    AtkMirrorCoatModifyDamage = 1203,
+    AtkMirrorCoatModifyDamage = 1205,
     /// `move_attack.ミラーショット_lower_defender_accuracy`
-    AtkMirrorShotLowerDefenderAccuracy = 1204,
+    AtkMirrorShotLowerDefenderAccuracy = 1206,
     /// `move_status.ミラータイプ_can_apply`
-    StReflectTypeCanApply = 1205,
+    StReflectTypeCanApply = 1207,
     /// `move_status.ミラータイプ_apply`
-    StReflectTypeApply = 1206,
+    StReflectTypeApply = 1208,
     /// `move_status.ミルクのみ_self_heal`
-    StMilkDrinkSelfHeal = 1207,
+    StMilkDrinkSelfHeal = 1209,
     /// `move_attack.みわくのボイス_apply_confusion_to_defender`
-    AtkAlluringVoiceApplyConfusionToDefender = 1208,
+    AtkAlluringVoiceApplyConfusionToDefender = 1210,
     /// `move_status.みをけずる_can_apply`
-    StFilletAwayCanApply = 1209,
+    StFilletAwayCanApply = 1211,
     /// `move_status.みをけずる_apply`
-    StFilletAwayApply = 1210,
+    StFilletAwayApply = 1212,
     /// `move_attack.むしのさざめき_lower_defender_spd`
-    AtkBugBuzzLowerDefenderSpd = 1211,
+    AtkBugBuzzLowerDefenderSpd = 1213,
     /// `move_attack.むしのていこう_lower_defender_spa`
-    AtkStruggleBugLowerDefenderSpa = 1212,
+    AtkStruggleBugLowerDefenderSpa = 1214,
     /// `move_attack.むねんのつるぎ_drain`
-    AtkBitterBladeDrain = 1213,
+    AtkBitterBladeDrain = 1215,
     /// `move_attack.ムーンフォース_lower_defender_spa`
-    AtkMoonblastLowerDefenderSpa = 1214,
+    AtkMoonblastLowerDefenderSpa = 1216,
     /// `move_status.めいそう_boost_attacker_spa_spd`
-    StCalmMindBoostAttackerSpaSpd = 1215,
+    StCalmMindBoostAttackerSpaSpd = 1217,
     /// `move_attack.メガドレイン_drain`
-    AtkMegaDrainDrain = 1216,
+    AtkMegaDrainDrain = 1218,
     /// `move_attack.めざめるダンス_modify_type`
-    AtkRevelationDanceModifyType = 1217,
+    AtkRevelationDanceModifyType = 1219,
     /// `move_attack.メタルクロー_boost_attacker_atk`
-    AtkMetalClawBoostAttackerAtk = 1218,
+    AtkMetalClawBoostAttackerAtk = 1220,
     /// `move_attack.メタルバースト_check_can_use`
-    AtkMetalBurstCheckCanUse = 1219,
+    AtkMetalBurstCheckCanUse = 1221,
     /// `move_attack.メタルバースト_modify_damage`
-    AtkMetalBurstModifyDamage = 1220,
+    AtkMetalBurstModifyDamage = 1222,
     /// `move_attack.メテオドライブ_disable_defender_ability`
-    AtkSunsteelStrikeDisableDefenderAbility = 1221,
+    AtkSunsteelStrikeDisableDefenderAbility = 1223,
     /// `move_attack.メテオドライブ_restore_defender_ability`
-    AtkSunsteelStrikeRestoreDefenderAbility = 1222,
+    AtkSunsteelStrikeRestoreDefenderAbility = 1224,
     /// `move_attack.メテオビーム_boost_spa`
-    AtkMeteorBeamBoostSpa = 1223,
+    AtkMeteorBeamBoostSpa = 1225,
     /// `move_attack.メテオビーム_charge`
-    AtkMeteorBeamCharge = 1224,
+    AtkMeteorBeamCharge = 1226,
     /// `move_status.メロメロ_check_gender`
-    StAttractCheckGender = 1225,
+    StAttractCheckGender = 1227,
     /// `move_status.メロメロ_apply`
-    StAttractApply = 1226,
+    StAttractApply = 1228,
     /// `move_attack.もえあがるいかり_apply_flinch`
-    AtkFieryWrathApplyFlinch = 1227,
+    AtkFieryWrathApplyFlinch = 1229,
     /// `move_attack.もえつきる_thaw_attacker`
-    AtkBurnUpThawAttacker = 1228,
+    AtkBurnUpThawAttacker = 1230,
     /// `move_attack.もえつきる_fail_if_no_fire_type`
-    AtkBurnUpFailIfNoFireType = 1229,
+    AtkBurnUpFailIfNoFireType = 1231,
     /// `move_attack.もえつきる_remove_fire_type`
-    AtkBurnUpRemoveFireType = 1230,
+    AtkBurnUpRemoveFireType = 1232,
     /// `move_status.もりののろい_can_apply`
-    StForestsCurseCanApply = 1231,
+    StForestsCurseCanApply = 1233,
     /// `move_status.もりののろい_apply`
-    StForestsCurseApply = 1232,
+    StForestsCurseApply = 1234,
     /// `move_attack.もろはのずつき_recoil`
-    AtkHeadSmashRecoil = 1233,
+    AtkHeadSmashRecoil = 1235,
     /// `move_attack.やきつくす_burn_item`
-    AtkIncinerateBurnItem = 1234,
+    AtkIncinerateBurnItem = 1236,
     /// `move_attack.やけっぱち_calc_power`
-    AtkTemperFlareCalcPower = 1235,
+    AtkTemperFlareCalcPower = 1237,
     /// `move_status.やどりぎのタネ_can_apply`
-    StLeechSeedCanApply = 1236,
+    StLeechSeedCanApply = 1238,
     /// `move_status.やどりぎのタネ_apply`
-    StLeechSeedApply = 1237,
+    StLeechSeedApply = 1239,
     /// `move_status.ゆきげしき_activate_weather`
-    StSnowscapeActivateWeather = 1238,
+    StSnowscapeActivateWeather = 1240,
     /// `move_attack.ゆきなだれ_calc_power`
-    AtkAvalancheCalcPower = 1239,
+    AtkAvalancheCalcPower = 1241,
     /// `move_status.ゆびをふる_select_and_execute`
-    StMetronomeSelectAndExecute = 1240,
+    StMetronomeSelectAndExecute = 1242,
     /// `move_status.ゆびをふる_suppress_pp`
-    StMetronomeSuppressPp = 1241,
+    StMetronomeSuppressPp = 1243,
     /// `move_status.ゆめくい_check_sleep`
-    StDreamEaterCheckSleep = 1242,
+    StDreamEaterCheckSleep = 1244,
     /// `move_attack.ゆめくい_drain`
-    AtkDreamEaterDrain = 1243,
+    AtkDreamEaterDrain = 1245,
     /// `move_attack.ようかいえき_lower_defender_spd`
-    AtkAcidLowerDefenderSpd = 1244,
+    AtkAcidLowerDefenderSpd = 1246,
     /// `move_attack.らいげき_apply_paralysis_to_defender`
-    AtkBoltStrikeApplyParalysisToDefender = 1245,
+    AtkBoltStrikeApplyParalysisToDefender = 1247,
     /// `move_attack.ライジングボルト_calc_power`
-    AtkRisingVoltageCalcPower = 1246,
+    AtkRisingVoltageCalcPower = 1248,
     /// `move_attack.らいめいげり_lower_defender_def`
-    AtkThunderousKickLowerDefenderDef = 1247,
+    AtkThunderousKickLowerDefenderDef = 1249,
     /// `move_attack.ラスターカノン_lower_defender_spd`
-    AtkFlashCannonLowerDefenderSpd = 1248,
+    AtkFlashCannonLowerDefenderSpd = 1250,
     /// `move_attack.ラスターパージ_lower_defender_spd`
-    AtkLusterPurgeLowerDefenderSpd = 1249,
+    AtkLusterPurgeLowerDefenderSpd = 1251,
     /// `move_status.リサイクル_can_apply`
-    StRecycleCanApply = 1250,
+    StRecycleCanApply = 1252,
     /// `move_status.リサイクル_restore_item`
-    StRecycleRestoreItem = 1251,
+    StRecycleRestoreItem = 1253,
     /// `move_status.リフレクター_set_side_field`
-    StReflectSetSideField = 1252,
+    StReflectSetSideField = 1254,
     /// `move_attack.りゅうせいぐん_sharply_lower_attacker_spa`
-    AtkDracoMeteorSharplyLowerAttackerSpa = 1253,
+    AtkDracoMeteorSharplyLowerAttackerSpa = 1255,
     /// `move_attack.りゅうのいぶき_apply_paralysis_to_defender`
-    AtkDragonBreathApplyParalysisToDefender = 1254,
+    AtkDragonBreathApplyParalysisToDefender = 1256,
     /// `move_status.りゅうのまい_boost_attacker_atk_spe`
-    StDragonDanceBoostAttackerAtkSpe = 1255,
+    StDragonDanceBoostAttackerAtkSpe = 1257,
     /// `move_attack.りんごさん_lower_defender_spd`
-    AtkAppleAcidLowerDefenderSpd = 1256,
+    AtkAppleAcidLowerDefenderSpd = 1258,
     /// `move_attack.りんしょう_calc_power`
-    AtkRoundCalcPower = 1257,
+    AtkRoundCalcPower = 1259,
     /// `move_attack.りんしょう_record_use`
-    AtkRoundRecordUse = 1258,
+    AtkRoundRecordUse = 1260,
     /// `move_attack.リーフストーム_sharply_lower_attacker_spa`
-    AtkLeafStormSharplyLowerAttackerSpa = 1259,
+    AtkLeafStormSharplyLowerAttackerSpa = 1261,
     /// `move_attack.ルミナコリジョン_sharply_lower_defender_spd`
-    AtkLuminaCrashSharplyLowerDefenderSpd = 1260,
+    AtkLuminaCrashSharplyLowerDefenderSpd = 1262,
     /// `move_attack.レイジングブル_modify_move_type`
-    AtkRagingBullModifyMoveType = 1261,
+    AtkRagingBullModifyMoveType = 1263,
     /// `move_attack.レイジングブル_break_screens`
-    AtkRagingBullBreakScreens = 1262,
+    AtkRagingBullBreakScreens = 1264,
     /// `move_attack.れいとうパンチ_apply_freeze_to_defender`
-    AtkIcePunchApplyFreezeToDefender = 1263,
+    AtkIcePunchApplyFreezeToDefender = 1265,
     /// `move_attack.れいとうビーム_apply_freeze_to_defender`
-    AtkIceBeamApplyFreezeToDefender = 1264,
+    AtkIceBeamApplyFreezeToDefender = 1266,
     /// `move_attack.れんごく_apply_burn_to_defender`
-    AtkInfernoApplyBurnToDefender = 1265,
+    AtkInfernoApplyBurnToDefender = 1267,
     /// `move_attack.れんぞくぎり_calc_power`
-    AtkFuryCutterCalcPower = 1266,
+    AtkFuryCutterCalcPower = 1268,
     /// `move_attack.れんぞくぎり_apply_count`
-    AtkFuryCutterApplyCount = 1267,
+    AtkFuryCutterApplyCount = 1269,
     /// `move_attack.れんぞくぎり_reset_on_miss`
-    AtkFuryCutterResetOnMiss = 1268,
+    AtkFuryCutterResetOnMiss = 1270,
     /// `move_status.ロックオン_apply`
-    StLockOnApply = 1269,
+    StLockOnApply = 1271,
     /// `move_status.ロックカット_boost_attacker_spe`
-    StRockPolishBoostAttackerSpe = 1270,
+    StRockPolishBoostAttackerSpe = 1272,
     /// `move_attack.ロッククライム_apply_confusion_to_defender`
-    AtkRockClimbApplyConfusionToDefender = 1271,
+    AtkRockClimbApplyConfusionToDefender = 1273,
     /// `move_attack.ローキック_lower_defender_spe`
-    AtkLowSweepLowerDefenderSpe = 1272,
+    AtkLowSweepLowerDefenderSpe = 1274,
     /// `move_status.ワイドガード_apply`
-    StWideGuardApply = 1273,
+    StWideGuardApply = 1275,
     /// `move_attack.ワイドフォース_calc_power`
-    AtkExpandingForceCalcPower = 1274,
+    AtkExpandingForceCalcPower = 1276,
     /// `move_attack.ワイドブレイカー_lower_defender_atk`
-    AtkBreakingSwipeLowerDefenderAtk = 1275,
+    AtkBreakingSwipeLowerDefenderAtk = 1277,
     /// `move_attack.ワイルドボルト_recoil`
-    AtkWildChargeRecoil = 1276,
+    AtkWildChargeRecoil = 1278,
     /// `move_status.わたほうし_lower_defender_spe`
-    StCottonSporeLowerDefenderSpe = 1277,
+    StCottonSporeLowerDefenderSpe = 1279,
     /// `move_status.わるだくみ_boost_attacker_spa`
-    StNastyPlotBoostAttackerSpa = 1278,
+    StNastyPlotBoostAttackerSpa = 1280,
     /// `move_attack.ワンダースチーム_apply_confusion_to_defender`
-    AtkStrangeSteamApplyConfusionToDefender = 1279,
+    AtkStrangeSteamApplyConfusionToDefender = 1281,
     /// `move_status.ワンダールーム_activate_global_field`
-    StWonderRoomActivateGlobalField = 1280,
+    StWonderRoomActivateGlobalField = 1282,
     /// `field.はれ_power_modifier`
-    FieldSunPowerModifier = 1281,
+    FieldSunPowerModifier = 1283,
     /// `field.はれ_prevent_freeze`
-    FieldSunPreventFreeze = 1282,
+    FieldSunPreventFreeze = 1284,
     /// `field.tick_weather`
-    FieldTickWeather = 1283,
+    FieldTickWeather = 1285,
     /// `field.あめ_power_modifier`
-    FieldRainPowerModifier = 1284,
+    FieldRainPowerModifier = 1286,
     /// `field.すなあらし_boost_spd`
-    FieldSandstormBoostSpd = 1285,
+    FieldSandstormBoostSpd = 1287,
     /// `field.すなあらし_turn_end`
-    FieldSandstormTurnEnd = 1286,
+    FieldSandstormTurnEnd = 1288,
     /// `field.ゆき_boost_def`
-    FieldSnowBoostDef = 1287,
+    FieldSnowBoostDef = 1289,
     /// `field.おおひでり_block_water_move`
-    FieldDesolateLandBlockWaterMove = 1288,
+    FieldDesolateLandBlockWaterMove = 1290,
     /// `field.おおあめ_block_fire_move`
-    FieldPrimordialSeaBlockFireMove = 1289,
+    FieldPrimordialSeaBlockFireMove = 1291,
     /// `field.らんきりゅう_type_modifier`
-    FieldDeltaStreamTypeModifier = 1290,
+    FieldDeltaStreamTypeModifier = 1292,
     /// `field.エレキフィールド_power_modifier`
-    FieldElectricTerrainPowerModifier = 1291,
+    FieldElectricTerrainPowerModifier = 1293,
     /// `field.エレキフィールド_prevent_sleep`
-    FieldElectricTerrainPreventSleep = 1292,
+    FieldElectricTerrainPreventSleep = 1294,
     /// `field.エレキフィールド_prevent_nemuke`
-    FieldElectricTerrainPreventNemuke = 1293,
+    FieldElectricTerrainPreventNemuke = 1295,
     /// `field.tick_terrain`
-    FieldTickTerrain = 1294,
+    FieldTickTerrain = 1296,
     /// `field.グラスフィールド_power_modifier`
-    FieldGrassyTerrainPowerModifier = 1295,
+    FieldGrassyTerrainPowerModifier = 1297,
     /// `field.グラスフィールド_boost_move_priority`
-    FieldGrassyTerrainBoostMovePriority = 1296,
+    FieldGrassyTerrainBoostMovePriority = 1298,
     /// `field.グラスフィールド_heal`
-    FieldGrassyTerrainHeal = 1297,
+    FieldGrassyTerrainHeal = 1299,
     /// `field.サイコフィールド_power_modifier`
-    FieldPsychicTerrainPowerModifier = 1298,
+    FieldPsychicTerrainPowerModifier = 1300,
     /// `field.サイコフィールド_block_priority_move`
-    FieldPsychicTerrainBlockPriorityMove = 1299,
+    FieldPsychicTerrainBlockPriorityMove = 1301,
     /// `field.ミストフィールド_power_modifier`
-    FieldMistyTerrainPowerModifier = 1300,
+    FieldMistyTerrainPowerModifier = 1302,
     /// `field.ミストフィールド_prevent_ailment`
-    FieldMistyTerrainPreventAilment = 1301,
+    FieldMistyTerrainPreventAilment = 1303,
     /// `field.ミストフィールド_prevent_confusion`
-    FieldMistyTerrainPreventConfusion = 1302,
+    FieldMistyTerrainPreventConfusion = 1304,
     /// `field.じゅうりょく_remove_volatiles`
-    FieldGravityRemoveVolatiles = 1303,
+    FieldGravityRemoveVolatiles = 1305,
     /// `field.じゅうりょく_modify_accuracy`
-    FieldGravityModifyAccuracy = 1304,
+    FieldGravityModifyAccuracy = 1306,
     /// `field.じゅうりょく_grounded`
-    FieldGravityGrounded = 1305,
+    FieldGravityGrounded = 1307,
     /// `field.じゅうりょく_tick`
-    FieldGravityTick = 1306,
+    FieldGravityTick = 1308,
     /// `field.トリックルーム_reverse_spe`
-    FieldTrickRoomReverseSpe = 1307,
+    FieldTrickRoomReverseSpe = 1309,
     /// `field.トリックルーム_tick`
-    FieldTrickRoomTick = 1308,
+    FieldTrickRoomTick = 1310,
     /// `field.フェアリーロック_check_trapped`
-    FieldFairyLockCheckTrapped = 1309,
+    FieldFairyLockCheckTrapped = 1311,
     /// `field.フェアリーロック_tick`
-    FieldFairyLockTick = 1310,
+    FieldFairyLockTick = 1312,
     /// `field.マジックルーム_apply`
-    FieldMagicRoomApply = 1311,
+    FieldMagicRoomApply = 1313,
     /// `field.マジックルーム_remove`
-    FieldMagicRoomRemove = 1312,
+    FieldMagicRoomRemove = 1314,
     /// `field.マジックルーム_tick`
-    FieldMagicRoomTick = 1313,
+    FieldMagicRoomTick = 1315,
     /// `field.ワンダールーム_def_modifier`
-    FieldWonderRoomDefModifier = 1314,
+    FieldWonderRoomDefModifier = 1316,
     /// `field.ワンダールーム_tick`
-    FieldWonderRoomTick = 1315,
+    FieldWonderRoomTick = 1317,
     /// `field.リフレクター_reduce_damage`
-    FieldReflectReduceDamage = 1316,
+    FieldReflectReduceDamage = 1318,
     /// `field.リフレクター_tick`
-    FieldReflectTick = 1317,
+    FieldReflectTick = 1319,
     /// `field.ひかりのかべ_reduce_damage`
-    FieldLightScreenReduceDamage = 1318,
+    FieldLightScreenReduceDamage = 1320,
     /// `field.ひかりのかべ_tick`
-    FieldLightScreenTick = 1319,
+    FieldLightScreenTick = 1321,
     /// `field.オーロラベール_reduce_damage`
-    FieldAuroraVeilReduceDamage = 1320,
+    FieldAuroraVeilReduceDamage = 1322,
     /// `field.オーロラベール_tick`
-    FieldAuroraVeilTick = 1321,
+    FieldAuroraVeilTick = 1323,
     /// `field.しんぴのまもり_prevent_ailment`
-    FieldSafeguardPreventAilment = 1322,
+    FieldSafeguardPreventAilment = 1324,
     /// `field.しんぴのまもり_prevent_confusion`
-    FieldSafeguardPreventConfusion = 1323,
+    FieldSafeguardPreventConfusion = 1325,
     /// `field.しんぴのまもり_tick`
-    FieldSafeguardTick = 1324,
+    FieldSafeguardTick = 1326,
     /// `field.しろいきり_prevent_stat_drop`
-    FieldMistPreventStatDrop = 1325,
+    FieldMistPreventStatDrop = 1327,
     /// `field.しろいきり_tick`
-    FieldMistTick = 1326,
+    FieldMistTick = 1328,
     /// `field.いやしのねがい_heal`
-    FieldHealingWishHeal = 1327,
+    FieldHealingWishHeal = 1329,
     /// `field.みかづきのまい_heal`
-    FieldLunarDanceHeal = 1328,
+    FieldLunarDanceHeal = 1330,
     /// `field.おいかぜ_boost_spe`
-    FieldTailwindBoostSpe = 1329,
+    FieldTailwindBoostSpe = 1331,
     /// `field.おいかぜ_tick`
-    FieldTailwindTick = 1330,
+    FieldTailwindTick = 1332,
     /// `field.ねがいごと_tick`
-    FieldWishTick = 1331,
+    FieldWishTick = 1333,
     /// `field.ねがいごと_heal`
-    FieldWishHeal = 1332,
+    FieldWishHeal = 1334,
     /// `field.みらいよち_tick`
-    FieldFutureSightTick = 1333,
+    FieldFutureSightTick = 1335,
     /// `field.みらいよち_damage`
-    FieldFutureSightDamage = 1334,
+    FieldFutureSightDamage = 1336,
     /// `field.はめつのねがい_tick`
-    FieldDoomDesireTick = 1335,
+    FieldDoomDesireTick = 1337,
     /// `field.はめつのねがい_damage`
-    FieldDoomDesireDamage = 1336,
+    FieldDoomDesireDamage = 1338,
     /// `field.まきびし_damage`
-    FieldSpikesDamage = 1337,
+    FieldSpikesDamage = 1339,
     /// `field.どくびし_apply_poison`
-    FieldToxicSpikesApplyPoison = 1338,
+    FieldToxicSpikesApplyPoison = 1340,
     /// `field.ステルスロック_damage`
-    FieldStealthRockDamage = 1339,
+    FieldStealthRockDamage = 1341,
     /// `field.ねばねばネット_reduce_spe`
-    FieldStickyWebReduceSpe = 1340,
+    FieldStickyWebReduceSpe = 1342,
     /// `ailment.どく_damage`
-    AilPoisonDamage = 1341,
+    AilPoisonDamage = 1343,
     /// `ailment.もうどく_damage`
-    AilToxicDamage = 1342,
+    AilToxicDamage = 1344,
     /// `ailment.まひ_speed`
-    AilParalysisSpeed = 1343,
+    AilParalysisSpeed = 1345,
     /// `ailment.まひ_action`
-    AilParalysisAction = 1344,
+    AilParalysisAction = 1346,
     /// `ailment.やけど_modifier`
-    AilBurnModifier = 1345,
+    AilBurnModifier = 1347,
     /// `ailment.やけど_damage`
-    AilBurnDamage = 1346,
+    AilBurnDamage = 1348,
     /// `ailment.ねむり_check_action`
-    AilSleepCheckAction = 1347,
+    AilSleepCheckAction = 1349,
     /// `ailment.こおり_action`
-    AilFreezeAction = 1348,
+    AilFreezeAction = 1350,
     /// `ailment.こおり_cure_by_thaw_move`
-    AilFreezeCureByThawMove = 1349,
+    AilFreezeCureByThawMove = 1351,
     /// `volatile.アクアリング_self_heal`
-    VolAquaRingSelfHeal = 1350,
+    VolAquaRingSelfHeal = 1352,
     /// `volatile.check_trapped_not_ghost`
-    VolCheckTrappedNotGhost = 1351,
+    VolCheckTrappedNotGhost = 1353,
     /// `volatile.force_command`
-    VolForceCommand = 1352,
+    VolForceCommand = 1354,
     /// `volatile.あなをほる_boost_power`
-    VolDigBoostPower = 1353,
+    VolDigBoostPower = 1355,
     /// `volatile.あなをほる_can_hit_hidden_target`
-    VolDigCanHitHiddenTarget = 1354,
+    VolDigCanHitHiddenTarget = 1356,
     /// `volatile.あなをほる_remove_volatile`
-    VolDigRemoveVolatile = 1355,
+    VolDigRemoveVolatile = 1357,
     /// `volatile.あばれる_tick`
-    VolThrashTick = 1356,
+    VolThrashTick = 1358,
     /// `volatile.あめまみれ_turn_end`
-    VolSyrupBombTurnEnd = 1357,
+    VolSyrupBombTurnEnd = 1359,
     /// `volatile.アンコール_restrict_commands`
-    VolEncoreRestrictCommands = 1358,
+    VolEncoreRestrictCommands = 1360,
     /// `volatile.アンコール_modify_move`
-    VolEncoreModifyMove = 1359,
+    VolEncoreModifyMove = 1361,
     /// `volatile.アンコール_tick_volatile`
-    VolEncoreTickVolatile = 1360,
+    VolEncoreTickVolatile = 1362,
     /// `volatile.いちゃもん_modify_command_options`
-    VolTormentModifyCommandOptions = 1361,
+    VolTormentModifyCommandOptions = 1363,
     /// `volatile.うちおとす_check_floating`
-    VolSmackDownCheckFloating = 1362,
+    VolSmackDownCheckFloating = 1364,
     /// `volatile.おんねん_remove_volatile`
-    VolGrudgeRemoveVolatile = 1363,
+    VolGrudgeRemoveVolatile = 1365,
     /// `volatile.おんねん_deplete_attacking_move_pp`
-    VolGrudgeDepleteAttackingMovePp = 1364,
+    VolGrudgeDepleteAttackingMovePp = 1366,
     /// `volatile.かいふくふうじ_block_heal`
-    VolHealBlockBlockHeal = 1365,
+    VolHealBlockBlockHeal = 1367,
     /// `volatile.かいふくふうじ_modify_command_options`
-    VolHealBlockModifyCommandOptions = 1366,
+    VolHealBlockModifyCommandOptions = 1368,
     /// `volatile.かいふくふうじ_try_action`
-    VolHealBlockTryAction = 1367,
+    VolHealBlockTryAction = 1369,
     /// `volatile.かいふくふうじ_tick_volatile`
-    VolHealBlockTickVolatile = 1368,
+    VolHealBlockTickVolatile = 1370,
     /// `volatile.かなしばり_modify_command_options`
-    VolDisableModifyCommandOptions = 1369,
+    VolDisableModifyCommandOptions = 1371,
     /// `volatile.かなしばり_try_action`
-    VolDisableTryAction = 1370,
+    VolDisableTryAction = 1372,
     /// `volatile.かなしばり_tick_volatile`
-    VolDisableTickVolatile = 1371,
+    VolDisableTickVolatile = 1373,
     /// `volatile.きゅうしょアップ_boost_critical_rank`
-    VolCritUpBoostCriticalRank = 1372,
+    VolCritUpBoostCriticalRank = 1374,
     /// `volatile.きょけんとつげき_guaranteed_hit`
-    VolGlaiveRushGuaranteedHit = 1373,
+    VolGlaiveRushGuaranteedHit = 1375,
     /// `volatile.きょけんとつげき_double_damage`
-    VolGlaiveRushDoubleDamage = 1374,
+    VolGlaiveRushDoubleDamage = 1376,
     /// `volatile.きょけんとつげき_remove`
-    VolGlaiveRushRemove = 1375,
+    VolGlaiveRushRemove = 1377,
     /// `volatile.くちばしキャノン_burn_on_contact`
-    VolBeakBlastBurnOnContact = 1376,
+    VolBeakBlastBurnOnContact = 1378,
     /// `volatile.くちばしキャノン_end_heating`
-    VolBeakBlastEndHeating = 1377,
+    VolBeakBlastEndHeating = 1379,
     /// `volatile.こだわり_restrict_commands`
-    VolChoiceLockRestrictCommands = 1378,
+    VolChoiceLockRestrictCommands = 1380,
     /// `volatile.ころがる_boost_power`
-    VolRolloutBoostPower = 1379,
+    VolRolloutBoostPower = 1381,
     /// `volatile.ころがる_check_interrupt`
-    VolRolloutCheckInterrupt = 1380,
+    VolRolloutCheckInterrupt = 1382,
     /// `volatile.こらえる_endure`
-    VolEndureEndure = 1381,
+    VolEndureEndure = 1383,
     /// `volatile.こらえる_remove_volatile`
-    VolEndureRemoveVolatile = 1382,
+    VolEndureRemoveVolatile = 1384,
     /// `volatile.こんらん_try_action`
-    VolConfusionTryAction = 1383,
+    VolConfusionTryAction = 1385,
     /// `volatile.コールドフレア_remove_volatile`
-    VolIceBurnRemoveVolatile = 1384,
+    VolIceBurnRemoveVolatile = 1386,
     /// `volatile.さわぐ_start`
-    VolUproarStart = 1385,
+    VolUproarStart = 1387,
     /// `volatile.さわぐ_remove_さわがしい`
-    VolUproarRemoveUproarState = 1386,
+    VolUproarRemoveUproarState = 1388,
     /// `volatile.さわぐ_apply_to_new_opponent`
-    VolUproarApplyToNewOpponent = 1387,
+    VolUproarApplyToNewOpponent = 1389,
     /// `volatile.さわぐ_tick_volatile`
-    VolUproarTickVolatile = 1388,
+    VolUproarTickVolatile = 1390,
     /// `volatile.さわぐ_prevent_sleep`
-    VolUproarPreventSleep = 1389,
+    VolUproarPreventSleep = 1391,
     /// `volatile.シャドーダイブ_can_hit_hidden_target`
-    VolShadowForceCanHitHiddenTarget = 1390,
+    VolShadowForceCanHitHiddenTarget = 1392,
     /// `volatile.シャドーダイブ_remove_volatile`
-    VolShadowForceRemoveVolatile = 1391,
+    VolShadowForceRemoveVolatile = 1393,
     /// `volatile.しおづけ_damage`
-    VolSaltCureDamage = 1392,
+    VolSaltCureDamage = 1394,
     /// `volatile.じごくづき_restrict_commands`
-    VolThroatChopRestrictCommands = 1393,
+    VolThroatChopRestrictCommands = 1395,
     /// `volatile.じごくづき_try_action`
-    VolThroatChopTryAction = 1394,
+    VolThroatChopTryAction = 1396,
     /// `volatile.じごくづき_tick_volatile`
-    VolThroatChopTickVolatile = 1395,
+    VolThroatChopTickVolatile = 1397,
     /// `volatile.じゅうでん_boost_electric`
-    VolChargeBoostElectric = 1396,
+    VolChargeBoostElectric = 1398,
     /// `volatile.そうでん_move_type`
-    VolElectrifyMoveType = 1397,
+    VolElectrifyMoveType = 1399,
     /// `volatile.そうでん_turn_end`
-    VolElectrifyTurnEnd = 1398,
+    VolElectrifyTurnEnd = 1400,
     /// `volatile.そらをとぶ_boost_power`
-    VolFlyBoostPower = 1399,
+    VolFlyBoostPower = 1401,
     /// `volatile.そらをとぶ_can_hit_hidden_target`
-    VolFlyCanHitHiddenTarget = 1400,
+    VolFlyCanHitHiddenTarget = 1402,
     /// `volatile.そらをとぶ_remove_volatile`
-    VolFlyRemoveVolatile = 1401,
+    VolFlyRemoveVolatile = 1403,
     /// `volatile.ソーラービーム_remove_volatile`
-    VolSolarBeamRemoveVolatile = 1402,
+    VolSolarBeamRemoveVolatile = 1404,
     /// `volatile.ソーラーブレード_remove_volatile`
-    VolSolarBladeRemoveVolatile = 1403,
+    VolSolarBladeRemoveVolatile = 1405,
     /// `volatile.ゴッドバード_remove_volatile`
-    VolSkyAttackRemoveVolatile = 1404,
+    VolSkyAttackRemoveVolatile = 1406,
     /// `volatile.メテオビーム_remove_volatile`
-    VolMeteorBeamRemoveVolatile = 1405,
+    VolMeteorBeamRemoveVolatile = 1407,
     /// `volatile.エレクトロビーム_remove_volatile`
-    VolElectroShotRemoveVolatile = 1406,
+    VolElectroShotRemoveVolatile = 1408,
+    /// `volatile.たこがため_lower_def_spd`
+    VolOctolockLowerDefSpd = 1409,
+    /// `volatile.たこがため_remove`
+    VolOctolockRemove = 1410,
     /// `volatile.タールショット_boost_fire`
-    VolTarShotBoostFire = 1407,
+    VolTarShotBoostFire = 1411,
     /// `volatile.ダイビング_boost_power`
-    VolDiveBoostPower = 1408,
+    VolDiveBoostPower = 1412,
     /// `volatile.ダイビング_can_hit_hidden_target`
-    VolDiveCanHitHiddenTarget = 1409,
+    VolDiveCanHitHiddenTarget = 1413,
     /// `volatile.ダイビング_remove_volatile`
-    VolDiveRemoveVolatile = 1410,
+    VolDiveRemoveVolatile = 1414,
     /// `volatile.ちいさくなる_guaranteed_hit`
-    VolMinimizeGuaranteedHit = 1411,
+    VolMinimizeGuaranteedHit = 1415,
     /// `volatile.ちいさくなる_boost_power`
-    VolMinimizeBoostPower = 1412,
+    VolMinimizeBoostPower = 1416,
     /// `volatile.ちょうはつ_modify_command_options`
-    VolTauntModifyCommandOptions = 1413,
+    VolTauntModifyCommandOptions = 1417,
     /// `volatile.ちょうはつ_try_action`
-    VolTauntTryAction = 1414,
+    VolTauntTryAction = 1418,
     /// `volatile.ちょうはつ_tick_volatile`
-    VolTauntTickVolatile = 1415,
+    VolTauntTickVolatile = 1419,
     /// `volatile.でんじふゆう_check_floating`
-    VolMagnetRiseCheckFloating = 1416,
+    VolMagnetRiseCheckFloating = 1420,
     /// `volatile.でんじふゆう_tick_volatile`
-    VolMagnetRiseTickVolatile = 1417,
+    VolMagnetRiseTickVolatile = 1421,
     /// `volatile.デカハンマー_modify_command_options`
-    VolGigatonHammerModifyCommandOptions = 1418,
+    VolGigatonHammerModifyCommandOptions = 1422,
     /// `volatile.デカハンマー_tick_volatile`
-    VolGigatonHammerTickVolatile = 1419,
+    VolGigatonHammerTickVolatile = 1423,
     /// `volatile.とくせいなし_disable_ability`
-    VolNoAbilityDisableAbility = 1420,
+    VolNoAbilityDisableAbility = 1424,
     /// `volatile.とくせいなし_enable_ability`
-    VolNoAbilityEnableAbility = 1421,
+    VolNoAbilityEnableAbility = 1425,
     /// `volatile.にげられない_remove_on_foe_switch`
-    VolTrappedRemoveOnFoeSwitch = 1422,
+    VolTrappedRemoveOnFoeSwitch = 1426,
     /// `volatile.ねむけ_tick_volatile`
-    VolYawnStateTickVolatile = 1423,
+    VolYawnStateTickVolatile = 1427,
     /// `volatile.ねむけ_remove_and_apply_sleep`
-    VolYawnStateRemoveAndApplySleep = 1424,
+    VolYawnStateRemoveAndApplySleep = 1428,
     /// `volatile.ねをはる_self_heal`
-    VolIngrainSelfHeal = 1425,
+    VolIngrainSelfHeal = 1429,
     /// `volatile.ねをはる_check_floating`
-    VolIngrainCheckFloating = 1426,
+    VolIngrainCheckFloating = 1430,
     /// `volatile.ねをはる_block_blow`
-    VolIngrainBlockBlow = 1427,
+    VolIngrainBlockBlow = 1431,
     /// `volatile.のろい_damage`
-    VolCurseDamage = 1428,
+    VolCurseDamage = 1432,
     /// `volatile.バインド_damage`
-    VolPartiallyTrappedDamage = 1429,
+    VolPartiallyTrappedDamage = 1433,
     /// `volatile.バインド_remove`
-    VolPartiallyTrappedRemove = 1430,
+    VolPartiallyTrappedRemove = 1434,
     /// `volatile.ひるみ_block_action`
-    VolFlinchBlockAction = 1431,
+    VolFlinchBlockAction = 1435,
     /// `volatile.ひるみ_remove_volatile`
-    VolFlinchRemoveVolatile = 1432,
+    VolFlinchRemoveVolatile = 1436,
     /// `volatile.ふういん_try_action`
-    VolImprisonTryAction = 1433,
+    VolImprisonTryAction = 1437,
     /// `volatile.フリーズボルト_remove_volatile`
-    VolFreezeShockRemoveVolatile = 1434,
+    VolFreezeShockRemoveVolatile = 1438,
     /// `volatile.ブラッドムーン_modify_command_options`
-    VolBloodMoonModifyCommandOptions = 1435,
+    VolBloodMoonModifyCommandOptions = 1439,
     /// `volatile.ブラッドムーン_tick_volatile`
-    VolBloodMoonTickVolatile = 1436,
+    VolBloodMoonTickVolatile = 1440,
     /// `volatile.ほろびのうた_tick_volatile`
-    VolPerishSongTickVolatile = 1437,
+    VolPerishSongTickVolatile = 1441,
     /// `volatile.ほろびのうた_faint`
-    VolPerishSongFaint = 1438,
+    VolPerishSongFaint = 1442,
     /// `volatile.マジックコート_reflect`
-    VolMagicCoatReflect = 1439,
+    VolMagicCoatReflect = 1443,
     /// `volatile.マジックコート_turn_end`
-    VolMagicCoatTurnEnd = 1440,
+    VolMagicCoatTurnEnd = 1444,
     /// `volatile.まるくなる_boost_power`
-    VolDefenseCurlBoostPower = 1441,
+    VolDefenseCurlBoostPower = 1445,
     /// `volatile.みがわり_immune`
-    VolSubstituteImmune = 1442,
+    VolSubstituteImmune = 1446,
     /// `volatile.みがわり_block_damage`
-    VolSubstituteBlockDamage = 1443,
+    VolSubstituteBlockDamage = 1447,
     /// `volatile.みちづれ_faint`
-    VolDestinyBondFaint = 1444,
+    VolDestinyBondFaint = 1448,
     /// `volatile.みちづれ_remove`
-    VolDestinyBondRemove = 1445,
+    VolDestinyBondRemove = 1449,
     /// `volatile.めいちゅうアップ_boost_accuracy`
-    VolAccuracyUpBoostAccuracy = 1446,
+    VolAccuracyUpBoostAccuracy = 1450,
     /// `volatile.めいちゅうアップ_clear_after_move`
-    VolAccuracyUpClearAfterMove = 1447,
+    VolAccuracyUpClearAfterMove = 1451,
     /// `volatile.メロメロ_try_action`
-    VolAttractTryAction = 1448,
+    VolAttractTryAction = 1452,
     /// `volatile.もらいび_modify_power`
-    VolFlashFireModifyPower = 1449,
+    VolFlashFireModifyPower = 1453,
     /// `volatile.やどりぎのタネ_drain_hp`
-    VolLeechSeedDrainHp = 1450,
+    VolLeechSeedDrainHp = 1454,
     /// `volatile.リチャージ_block_action`
-    VolRechargeBlockAction = 1451,
+    VolRechargeBlockAction = 1455,
     /// `volatile.れんぞくぎり_reset_on_turn_end`
-    VolFuryCutterResetOnTurnEnd = 1452,
+    VolFuryCutterResetOnTurnEnd = 1456,
     /// `volatile.ロックオン_guarantee_hit`
-    VolLockOnGuaranteeHit = 1453,
+    VolLockOnGuaranteeHit = 1457,
     /// `volatile.ロックオン_tick_volatile`
-    VolLockOnTickVolatile = 1454,
+    VolLockOnTickVolatile = 1458,
     /// `volatile.ロックオン_remove_volatile`
-    VolLockOnRemoveVolatile = 1455,
+    VolLockOnRemoveVolatile = 1459,
     /// `volatile.まもる_protect`
-    VolProtectProtect = 1456,
+    VolProtectProtect = 1460,
     /// `volatile.まもる_remove_volatile`
-    VolProtectRemoveVolatile = 1457,
+    VolProtectRemoveVolatile = 1461,
     /// `volatile.かえんのまもり_protect`
-    VolBurningBulwarkProtect = 1458,
+    VolBurningBulwarkProtect = 1462,
     /// `volatile.かえんのまもり_remove_volatile`
-    VolBurningBulwarkRemoveVolatile = 1459,
+    VolBurningBulwarkRemoveVolatile = 1463,
     /// `volatile.キングシールド_protect`
-    VolKingsShieldProtect = 1460,
+    VolKingsShieldProtect = 1464,
     /// `volatile.キングシールド_remove_volatile`
-    VolKingsShieldRemoveVolatile = 1461,
+    VolKingsShieldRemoveVolatile = 1465,
     /// `volatile.スレッドトラップ_protect`
-    VolSilkTrapProtect = 1462,
+    VolSilkTrapProtect = 1466,
     /// `volatile.スレッドトラップ_remove_volatile`
-    VolSilkTrapRemoveVolatile = 1463,
+    VolSilkTrapRemoveVolatile = 1467,
     /// `volatile.トーチカ_protect`
-    VolBanefulBunkerProtect = 1464,
+    VolBanefulBunkerProtect = 1468,
     /// `volatile.トーチカ_remove_volatile`
-    VolBanefulBunkerRemoveVolatile = 1465,
+    VolBanefulBunkerRemoveVolatile = 1469,
     /// `volatile.ニードルガード_protect`
-    VolSpikyShieldProtect = 1466,
+    VolSpikyShieldProtect = 1470,
     /// `volatile.ニードルガード_remove_volatile`
-    VolSpikyShieldRemoveVolatile = 1467,
+    VolSpikyShieldRemoveVolatile = 1471,
     /// `volatile.ファストガード_protect`
-    VolQuickGuardProtect = 1468,
+    VolQuickGuardProtect = 1472,
     /// `volatile.ファストガード_remove_volatile`
-    VolQuickGuardRemoveVolatile = 1469,
+    VolQuickGuardRemoveVolatile = 1473,
     /// `volatile.ワイドガード_protect`
-    VolWideGuardProtect = 1470,
+    VolWideGuardProtect = 1474,
     /// `volatile.ワイドガード_remove_volatile`
-    VolWideGuardRemoveVolatile = 1471,
+    VolWideGuardRemoveVolatile = 1475,
     /// `volatile.ハロウィン_add_type`
-    VolTrickOrTreatAddType = 1472,
+    VolTrickOrTreatAddType = 1476,
     /// `volatile.ハロウィン_remove_type`
-    VolTrickOrTreatRemoveType = 1473,
+    VolTrickOrTreatRemoveType = 1477,
     /// `volatile.はねやすめ_remove_flying`
-    VolRoostRemoveFlying = 1474,
+    VolRoostRemoveFlying = 1478,
     /// `volatile.はねやすめ_restore_flying`
-    VolRoostRestoreFlying = 1475,
+    VolRoostRestoreFlying = 1479,
     /// `volatile.まほうのこな_set_type`
-    VolMagicPowderSetType = 1476,
+    VolMagicPowderSetType = 1480,
     /// `volatile.まほうのこな_clear_type`
-    VolMagicPowderClearType = 1477,
+    VolMagicPowderClearType = 1481,
     /// `volatile.みずびたし_set_type`
-    VolSoakSetType = 1478,
+    VolSoakSetType = 1482,
     /// `volatile.みずびたし_clear_type`
-    VolSoakClearType = 1479,
+    VolSoakClearType = 1483,
     /// `volatile.もりののろい_add_type`
-    VolForestsCurseAddType = 1480,
+    VolForestsCurseAddType = 1484,
     /// `volatile.もりののろい_remove_type`
-    VolForestsCurseRemoveType = 1481,
+    VolForestsCurseRemoveType = 1485,
 }
-pub(crate) const HANDLER_FN_NAMES: [&str; 1482] = [
+pub(crate) const HANDLER_FN_NAMES: [&str; 1486] = [
     "ability.ARシステム_apply_type",
     "ability.ARシステム_prevent_item_change",
     "ability.アイスフェイス_block_physical",
@@ -3872,6 +3880,8 @@ pub(crate) const HANDLER_FN_NAMES: [&str; 1482] = [
     "move_attack.たきのぼり_apply_flinch",
     "move_status.たくわえる_check_can_use",
     "move_status.たくわえる_apply",
+    "move_status.たこがため_check_ghost",
+    "move_status.たこがため_apply",
     "move_attack.たたりめ_double_power_when_ailment",
     "move_attack.たつまき_apply_flinch",
     "move_status.たてこもる_boost_attacker_def",
@@ -4377,6 +4387,8 @@ pub(crate) const HANDLER_FN_NAMES: [&str; 1482] = [
     "volatile.ゴッドバード_remove_volatile",
     "volatile.メテオビーム_remove_volatile",
     "volatile.エレクトロビーム_remove_volatile",
+    "volatile.たこがため_lower_def_spd",
+    "volatile.たこがため_remove",
     "volatile.タールショット_boost_fire",
     "volatile.ダイビング_boost_power",
     "volatile.ダイビング_can_hit_hidden_target",
@@ -4453,7 +4465,7 @@ pub(crate) const HANDLER_FN_NAMES: [&str; 1482] = [
     "volatile.もりののろい_add_type",
     "volatile.もりののろい_remove_type",
 ];
-pub(crate) const HANDLER_FN_ALL: [HandlerFn; 1482] = [
+pub(crate) const HANDLER_FN_ALL: [HandlerFn; 1486] = [
     HandlerFn::AbilityRKSSystemApplyType,
     HandlerFn::AbilityRKSSystemPreventItemChange,
     HandlerFn::AbilityIceFaceBlockPhysical,
@@ -5356,6 +5368,8 @@ pub(crate) const HANDLER_FN_ALL: [HandlerFn; 1482] = [
     HandlerFn::AtkWaterfallApplyFlinch,
     HandlerFn::StStockpileCheckCanUse,
     HandlerFn::StStockpileApply,
+    HandlerFn::StOctolockCheckGhost,
+    HandlerFn::StOctolockApply,
     HandlerFn::AtkHexDoublePowerWhenAilment,
     HandlerFn::AtkTwisterApplyFlinch,
     HandlerFn::StShelterBoostAttackerDef,
@@ -5540,7 +5554,7 @@ pub(crate) const HANDLER_FN_ALL: [HandlerFn; 1482] = [
     HandlerFn::StPowerTrickSwapStats,
     HandlerFn::StPowerSwapSwapRanks,
     HandlerFn::StLightScreenSetSideField,
-    HandlerFn::AtkFn1086,
+    HandlerFn::AtkFn1088,
     HandlerFn::StTopsyTurvyInvertRanks,
     HandlerFn::AtkEmberApplyBurnToDefender,
     HandlerFn::AtkInfernalParadeDoublePowerWhenAilment,
@@ -5651,7 +5665,7 @@ pub(crate) const HANDLER_FN_ALL: [HandlerFn; 1482] = [
     HandlerFn::AtkWaterPulseApplyConfusionToDefender,
     HandlerFn::StSoakCanApply,
     HandlerFn::StSoakApply,
-    HandlerFn::StFn1197,
+    HandlerFn::StFn1199,
     HandlerFn::StDestinyBondApply,
     HandlerFn::AtkFalseSwipeModifyDamage,
     HandlerFn::AtkFutureSightCharge,
@@ -5861,6 +5875,8 @@ pub(crate) const HANDLER_FN_ALL: [HandlerFn; 1482] = [
     HandlerFn::VolSkyAttackRemoveVolatile,
     HandlerFn::VolMeteorBeamRemoveVolatile,
     HandlerFn::VolElectroShotRemoveVolatile,
+    HandlerFn::VolOctolockLowerDefSpd,
+    HandlerFn::VolOctolockRemove,
     HandlerFn::VolTarShotBoostFire,
     HandlerFn::VolDiveBoostPower,
     HandlerFn::VolDiveCanHitHiddenTarget,
@@ -5937,7 +5953,7 @@ pub(crate) const HANDLER_FN_ALL: [HandlerFn; 1482] = [
     HandlerFn::VolForestsCurseAddType,
     HandlerFn::VolForestsCurseRemoveType,
 ];
-pub(crate) const HANDLER_FN_BY_NAME: [(&str, HandlerFn); 1482] = [
+pub(crate) const HANDLER_FN_BY_NAME: [(&str, HandlerFn); 1486] = [
     ("ability.ARシステム_apply_type", HandlerFn::AbilityRKSSystemApplyType),
     ("ability.ARシステム_prevent_item_change", HandlerFn::AbilityRKSSystemPreventItemChange),
     ("ability.announce_ability_triggered", HandlerFn::AbilityAnnounceAbilityTriggered),
@@ -6771,7 +6787,7 @@ pub(crate) const HANDLER_FN_BY_NAME: [(&str, HandlerFn); 1482] = [
     ("move_attack.はるのあらし_lower_defender_atk", HandlerFn::AtkSpringtideStormLowerDefenderAtk),
     ("move_attack.ばかぢから_lower_attacker_atk_def", HandlerFn::AtkSuperpowerLowerAttackerAtkDef),
     ("move_attack.ばくれつパンチ_apply_confusion_to_defender", HandlerFn::AtkDynamicPunchApplyConfusionToDefender),
-    ("move_attack.ひけんちえなみ_set_spikes", HandlerFn::AtkFn1086),
+    ("move_attack.ひけんちえなみ_set_spikes", HandlerFn::AtkFn1088),
     ("move_attack.ひのこ_apply_burn_to_defender", HandlerFn::AtkEmberApplyBurnToDefender),
     ("move_attack.ひゃっきやこう_apply_burn_to_defender", HandlerFn::AtkInfernalParadeApplyBurnToDefender),
     ("move_attack.ひゃっきやこう_double_power_when_ailment", HandlerFn::AtkInfernalParadeDoublePowerWhenAilment),
@@ -7107,6 +7123,8 @@ pub(crate) const HANDLER_FN_BY_NAME: [(&str, HandlerFn); 1482] = [
     ("move_status.そうでん_try_move", HandlerFn::StElectrifyTryMove),
     ("move_status.たくわえる_apply", HandlerFn::StStockpileApply),
     ("move_status.たくわえる_check_can_use", HandlerFn::StStockpileCheckCanUse),
+    ("move_status.たこがため_apply", HandlerFn::StOctolockApply),
+    ("move_status.たこがため_check_ghost", HandlerFn::StOctolockCheckGhost),
     ("move_status.たてこもる_boost_attacker_def", HandlerFn::StShelterBoostAttackerDef),
     ("move_status.ちいさくなる_apply", HandlerFn::StMinimizeApply),
     ("move_status.ちからをすいとる_apply", HandlerFn::StStrengthSapApply),
@@ -7200,7 +7218,7 @@ pub(crate) const HANDLER_FN_BY_NAME: [(&str, HandlerFn); 1482] = [
     ("move_status.みずびたし_apply", HandlerFn::StSoakApply),
     ("move_status.みずびたし_can_apply", HandlerFn::StSoakCanApply),
     ("move_status.みちづれ_apply", HandlerFn::StDestinyBondApply),
-    ("move_status.みちづれ_連続使用失敗チェック", HandlerFn::StFn1197),
+    ("move_status.みちづれ_連続使用失敗チェック", HandlerFn::StFn1199),
     ("move_status.みをけずる_apply", HandlerFn::StFilletAwayApply),
     ("move_status.みをけずる_can_apply", HandlerFn::StFilletAwayCanApply),
     ("move_status.めいそう_boost_attacker_spa_spd", HandlerFn::StCalmMindBoostAttackerSpaSpd),
@@ -7335,6 +7353,8 @@ pub(crate) const HANDLER_FN_BY_NAME: [(&str, HandlerFn); 1482] = [
     ("volatile.そらをとぶ_boost_power", HandlerFn::VolFlyBoostPower),
     ("volatile.そらをとぶ_can_hit_hidden_target", HandlerFn::VolFlyCanHitHiddenTarget),
     ("volatile.そらをとぶ_remove_volatile", HandlerFn::VolFlyRemoveVolatile),
+    ("volatile.たこがため_lower_def_spd", HandlerFn::VolOctolockLowerDefSpd),
+    ("volatile.たこがため_remove", HandlerFn::VolOctolockRemove),
     ("volatile.ちいさくなる_boost_power", HandlerFn::VolMinimizeBoostPower),
     ("volatile.ちいさくなる_guaranteed_hit", HandlerFn::VolMinimizeGuaranteedHit),
     ("volatile.ちょうはつ_modify_command_options", HandlerFn::VolTauntModifyCommandOptions),
@@ -7421,7 +7441,7 @@ pub(crate) const HANDLER_FN_BY_NAME: [(&str, HandlerFn); 1482] = [
     ("volatile.ワイドガード_protect", HandlerFn::VolWideGuardProtect),
     ("volatile.ワイドガード_remove_volatile", HandlerFn::VolWideGuardRemoveVolatile),
 ];
-crate::id_impl!(HandlerFn, 1482, HANDLER_FN_NAMES, HANDLER_FN_ALL, HANDLER_FN_BY_NAME);
+crate::id_impl!(HandlerFn, 1486, HANDLER_FN_NAMES, HANDLER_FN_ALL, HANDLER_FN_BY_NAME);
 
 /// 致死率計算用ハンドラ関数 (`lethal.<関数名>`)。
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]

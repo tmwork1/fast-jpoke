@@ -85,6 +85,8 @@ pub enum StatReason {
     Intimidate,
     /// `ミラーアーマー`
     MirrorArmor,
+    /// `たこがため` (ミラーアーマーで跳ね返せない)
+    Octolock,
     /// `びんじょう`
     Opportunist,
     /// `ものまねハーブ`

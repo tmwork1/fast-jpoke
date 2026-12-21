@@ -143,6 +143,7 @@ pub fn stat_reason_str(r: StatReason) -> &'static str {
         StatReason::MirrorArmor => "ミラーアーマー",
         StatReason::Opportunist => "びんじょう",
         StatReason::MirrorHerb => "ものまねハーブ",
+        StatReason::Octolock => "たこがため",
         StatReason::Moody => "ムラっけ",
         StatReason::Berserk => "ぎゃくじょう",
         StatReason::SyrupBomb => "あめまみれ",

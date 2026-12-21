@@ -3868,852 +3868,856 @@ pub enum Move {
     ClangingScales = 293,
     /// `スケッチ`
     Sketch = 294,
+    /// `スターアサルト`
+    MeteorAssault = 295,
     /// `スチームバースト`
-    SteamEruption = 295,
+    SteamEruption = 296,
     /// `すてゼリフ`
-    PartingShot = 296,
+    PartingShot = 297,
     /// `すてみタックル`
-    DoubleEdge = 297,
+    DoubleEdge = 298,
     /// `ステルスロック`
-    StealthRock = 298,
+    StealthRock = 299,
     /// `ストーンエッジ`
-    StoneEdge = 299,
+    StoneEdge = 300,
     /// `すなあつめ`
-    ShoreUp = 300,
+    ShoreUp = 301,
     /// `すなあらし`
-    Sandstorm = 301,
+    Sandstorm = 302,
     /// `すなかけ`
-    SandAttack = 302,
+    SandAttack = 303,
     /// `すなじごく`
-    SandTomb = 303,
+    SandTomb = 304,
     /// `スパーク`
-    Spark = 304,
+    Spark = 305,
     /// `スピードスター`
-    Swift = 305,
+    Swift = 306,
     /// `スピードスワップ`
-    SpeedSwap = 306,
+    SpeedSwap = 307,
     /// `スマートホーン`
-    SmartStrike = 307,
+    SmartStrike = 308,
     /// `スモッグ`
-    Smog = 308,
+    Smog = 309,
     /// `すりかえ`
-    Switcheroo = 309,
+    Switcheroo = 310,
     /// `スレッドトラップ`
-    SilkTrap = 310,
+    SilkTrap = 311,
     /// `ずつき`
-    Headbutt = 311,
+    Headbutt = 312,
     /// `せいちょう`
-    Growth = 312,
+    Growth = 313,
     /// `せいなるつるぎ`
-    SacredSword = 313,
+    SacredSword = 314,
     /// `せいなるほのお`
-    SacredFire = 314,
+    SacredFire = 315,
     /// `ぜったいれいど`
-    SheerCold = 315,
+    SheerCold = 316,
     /// `そうでん`
-    Electrify = 316,
+    Electrify = 317,
     /// `ソウルクラッシュ`
-    SpiritBreak = 317,
+    SpiritBreak = 318,
     /// `ソウルビート`
-    ClangorousSoul = 318,
+    ClangorousSoul = 319,
     /// `そらをとぶ`
-    Fly = 319,
+    Fly = 320,
     /// `ソーラービーム`
-    SolarBeam = 320,
+    SolarBeam = 321,
     /// `ソーラーブレード`
-    SolarBlade = 321,
+    SolarBlade = 322,
     /// `たいあたり`
-    Tackle = 322,
+    Tackle = 323,
     /// `タキオンカッター`
-    TachyonCutter = 323,
+    TachyonCutter = 324,
     /// `たきのぼり`
-    Waterfall = 324,
+    Waterfall = 325,
     /// `たくわえる`
-    Stockpile = 325,
+    Stockpile = 326,
+    /// `たこがため`
+    Octolock = 327,
     /// `たたきつける`
-    Slam = 326,
+    Slam = 328,
     /// `たたりめ`
-    Hex = 327,
+    Hex = 329,
     /// `たつまき`
-    Twister = 328,
+    Twister = 330,
     /// `たてこもる`
-    Shelter = 329,
+    Shelter = 331,
     /// `タネばくだん`
-    SeedBomb = 330,
+    SeedBomb = 332,
     /// `タネマシンガン`
-    BulletSeed = 331,
+    BulletSeed = 333,
     /// `タマゴうみ`
-    SoftBoiled = 332,
+    SoftBoiled = 334,
     /// `タールショット`
-    TarShot = 333,
+    TarShot = 335,
     /// `だいちのちから`
-    EarthPower = 334,
+    EarthPower = 336,
     /// `だいちのはどう`
-    TerrainPulse = 335,
+    TerrainPulse = 337,
     /// `だいばくはつ`
-    Explosion = 336,
+    Explosion = 338,
     /// `ダイビング`
-    Dive = 337,
+    Dive = 339,
     /// `だいふんげき`
-    RagingFury = 338,
+    RagingFury = 340,
     /// `ダイマックスほう`
-    DynamaxCannon = 339,
+    DynamaxCannon = 341,
     /// `だいもんじ`
-    FireBlast = 340,
+    FireBlast = 342,
     /// `ダイヤストーム`
-    DiamondStorm = 341,
+    DiamondStorm = 343,
     /// `だくりゅう`
-    MuddyWater = 342,
+    MuddyWater = 344,
     /// `ダストシュート`
-    GunkShot = 343,
+    GunkShot = 345,
     /// `ダブルアタック`
-    DoubleHit = 344,
+    DoubleHit = 346,
     /// `ダブルウイング`
-    DualWingbeat = 345,
+    DualWingbeat = 347,
     /// `ダメおし`
-    Assurance = 346,
+    Assurance = 348,
     /// `だんがいのつるぎ`
-    PrecipiceBlades = 347,
+    PrecipiceBlades = 349,
     /// `ダークホール`
-    DarkVoid = 348,
+    DarkVoid = 350,
     /// `ちいさくなる`
-    Minimize = 349,
+    Minimize = 351,
     /// `ちからをすいとる`
-    StrengthSap = 350,
+    StrengthSap = 352,
     /// `ちきゅうなげ`
-    SeismicToss = 351,
+    SeismicToss = 353,
     /// `チャージビーム`
-    ChargeBeam = 352,
+    ChargeBeam = 354,
     /// `チャームボイス`
-    DisarmingVoice = 353,
+    DisarmingVoice = 355,
     /// `ちょうおんぱ`
-    Supersonic = 354,
+    Supersonic = 356,
     /// `ちょうのまい`
-    QuiverDance = 355,
+    QuiverDance = 357,
     /// `ちょうはつ`
-    Taunt = 356,
+    Taunt = 358,
     /// `ついばむ`
-    Pluck = 357,
+    Pluck = 359,
     /// `ツインビーム`
-    TwinBeam = 358,
+    TwinBeam = 360,
     /// `つきのひかり`
-    Moonlight = 359,
+    Moonlight = 361,
     /// `つけあがる`
-    PowerTrip = 360,
+    PowerTrip = 362,
     /// `つじぎり`
-    NightSlash = 361,
+    NightSlash = 363,
     /// `ツタこんぼう`
-    IvyCudgel = 362,
+    IvyCudgel = 364,
     /// `つっぱり`
-    ArmThrust = 363,
+    ArmThrust = 365,
     /// `つつく`
-    Peck = 364,
+    Peck = 366,
     /// `つのでつく`
-    HornAttack = 365,
+    HornAttack = 367,
     /// `つのドリル`
-    HornDrill = 366,
+    HornDrill = 368,
     /// `つばさでうつ`
-    WingAttack = 367,
+    WingAttack = 369,
     /// `つばめがえし`
-    AerialAce = 368,
+    AerialAce = 370,
     /// `つぶらなひとみ`
-    BabyDollEyes = 369,
+    BabyDollEyes = 371,
     /// `つぼをつく`
-    Acupressure = 370,
+    Acupressure = 372,
     /// `つめとぎ`
-    HoneClaws = 371,
+    HoneClaws = 373,
     /// `つららおとし`
-    IcicleCrash = 372,
+    IcicleCrash = 374,
     /// `つららばり`
-    IcicleSpear = 373,
+    IcicleSpear = 375,
     /// `つるぎのまい`
-    SwordsDance = 374,
+    SwordsDance = 376,
     /// `つるのムチ`
-    VineWhip = 375,
+    VineWhip = 377,
     /// `テクスチャー`
-    Conversion = 376,
+    Conversion = 378,
     /// `テクスチャー２`
-    Conversion2 = 377,
+    Conversion2 = 379,
     /// `てだすけ`
-    HelpingHand = 378,
+    HelpingHand = 380,
     /// `てっていこうせん`
-    SteelBeam = 379,
+    SteelBeam = 381,
     /// `てっぺき`
-    IronDefense = 380,
+    IronDefense = 382,
     /// `テラクラスター`
-    TeraStarstorm = 381,
+    TeraStarstorm = 383,
     /// `テラバースト`
-    TeraBlast = 382,
+    TeraBlast = 384,
     /// `テレポート`
-    Teleport = 383,
+    Teleport = 385,
     /// `てんしのキッス`
-    SweetKiss = 384,
+    SweetKiss = 386,
     /// `であいがしら`
-    FirstImpression = 385,
+    FirstImpression = 387,
     /// `デカハンマー`
-    GigatonHammer = 386,
+    GigatonHammer = 388,
     /// `デコレーション`
-    Decorate = 387,
+    Decorate = 389,
     /// `デスウイング`
-    OblivionWing = 388,
+    OblivionWing = 390,
     /// `でんきショック`
-    ThunderShock = 389,
+    ThunderShock = 391,
     /// `でんげきは`
-    ShockWave = 390,
+    ShockWave = 392,
     /// `でんこうせっか`
-    QuickAttack = 391,
+    QuickAttack = 393,
     /// `でんこうそうげき`
-    DoubleShock = 392,
+    DoubleShock = 394,
     /// `でんじは`
-    ThunderWave = 393,
+    ThunderWave = 395,
     /// `でんじふゆう`
-    MagnetRise = 394,
+    MagnetRise = 396,
     /// `でんじほう`
-    ZapCannon = 395,
+    ZapCannon = 397,
     /// `とおせんぼう`
-    Block = 396,
+    Block = 398,
     /// `とおぼえ`
-    Howl = 397,
+    Howl = 399,
     /// `ときのほうこう`
-    RoarOfTime = 398,
+    RoarOfTime = 400,
     /// `とぐろをまく`
-    Coil = 399,
+    Coil = 401,
     /// `とける`
-    AcidArmor = 400,
+    AcidArmor = 402,
     /// `とっしん`
-    TakeDown = 401,
+    TakeDown = 403,
     /// `とっておき`
-    LastResort = 402,
+    LastResort = 404,
     /// `とどめばり`
-    FellStinger = 403,
+    FellStinger = 405,
     /// `とびかかる`
-    Lunge = 404,
+    Lunge = 406,
     /// `とびげり`
-    JumpKick = 405,
+    JumpKick = 407,
     /// `とびつく`
-    Pounce = 406,
+    Pounce = 408,
     /// `とびはねる`
-    Bounce = 407,
+    Bounce = 409,
     /// `とびひざげり`
-    HighJumpKick = 408,
+    HighJumpKick = 410,
     /// `ともえなげ`
-    CircleThrow = 409,
+    CircleThrow = 411,
     /// `トライアタック`
-    TriAttack = 410,
+    TriAttack = 412,
     /// `トラバサミ`
-    SnapTrap = 411,
+    SnapTrap = 413,
     /// `トリック`
-    Trick = 412,
+    Trick = 414,
     /// `トリックフラワー`
-    FlowerTrick = 413,
+    FlowerTrick = 415,
     /// `トリックルーム`
-    TrickRoom = 414,
+    TrickRoom = 416,
     /// `トリプルアクセル`
-    TripleAxel = 415,
+    TripleAxel = 417,
     /// `トリプルキック`
-    TripleKick = 416,
+    TripleKick = 418,
     /// `トリプルダイブ`
-    TripleDive = 417,
+    TripleDive = 419,
     /// `トロピカルキック`
-    TropKick = 418,
+    TropKick = 420,
     /// `とんぼがえり`
-    UTurn = 419,
+    UTurn = 421,
     /// `トーチカ`
-    BanefulBunker = 420,
+    BanefulBunker = 422,
     /// `どくガス`
-    PoisonGas = 421,
+    PoisonGas = 423,
     /// `どくづき`
-    PoisonJab = 422,
+    PoisonJab = 424,
     /// `どくどく`
-    Toxic = 423,
+    Toxic = 425,
     /// `どくどくのキバ`
-    PoisonFang = 424,
+    PoisonFang = 426,
     /// `どくのいと`
-    ToxicThread = 425,
+    ToxicThread = 427,
     /// `どくのこな`
-    PoisonPowder = 426,
+    PoisonPowder = 428,
     /// `どくばり`
-    PoisonSting = 427,
+    PoisonSting = 429,
     /// `どくばりセンボン`
-    BarbBarrage = 428,
+    BarbBarrage = 430,
     /// `どくびし`
-    ToxicSpikes = 429,
+    ToxicSpikes = 431,
     /// `どげざつき`
-    FalseSurrender = 430,
+    FalseSurrender = 432,
     /// `ドゲザン`
-    KowtowCleave = 431,
+    KowtowCleave = 433,
     /// `ドラゴンアロー`
-    DragonDarts = 432,
+    DragonDarts = 434,
     /// `ドラゴンエナジー`
-    DragonEnergy = 433,
+    DragonEnergy = 435,
     /// `ドラゴンエール`
-    DragonCheer = 434,
+    DragonCheer = 436,
     /// `ドラゴンクロー`
-    DragonClaw = 435,
+    DragonClaw = 437,
     /// `ドラゴンダイブ`
-    DragonRush = 436,
+    DragonRush = 438,
     /// `ドラゴンテール`
-    DragonTail = 437,
+    DragonTail = 439,
     /// `ドラゴンハンマー`
-    DragonHammer = 438,
+    DragonHammer = 440,
     /// `ドラムアタック`
-    DrumBeating = 439,
+    DrumBeating = 441,
     /// `ドリルくちばし`
-    DrillPeck = 440,
+    DrillPeck = 442,
     /// `ドリルライナー`
-    DrillRun = 441,
+    DrillRun = 443,
     /// `ドレインキッス`
-    DrainingKiss = 442,
+    DrainingKiss = 444,
     /// `ドレインパンチ`
-    DrainPunch = 443,
+    DrainPunch = 445,
     /// `どろかけ`
-    MudSlap = 444,
+    MudSlap = 446,
     /// `どろばくだん`
-    MudBomb = 445,
+    MudBomb = 447,
     /// `どろぼう`
-    Thief = 446,
+    Thief = 448,
     /// `ドわすれ`
-    Amnesia = 447,
+    Amnesia = 449,
     /// `ないしょばなし`
-    Confide = 448,
+    Confide = 450,
     /// `ナイトバースト`
-    NightDaze = 449,
+    NightDaze = 451,
     /// `ナイトヘッド`
-    NightShade = 450,
+    NightShade = 452,
     /// `なかまづくり`
-    Entrainment = 451,
+    Entrainment = 453,
     /// `なかよくする`
-    PlayNice = 452,
+    PlayNice = 454,
     /// `なきごえ`
-    Growl = 453,
+    Growl = 455,
     /// `なげつける`
-    Fling = 454,
+    Fling = 456,
     /// `なまける`
-    SlackOff = 455,
+    SlackOff = 457,
     /// `なみだめ`
-    TearfulLook = 456,
+    TearfulLook = 458,
     /// `なみのり`
-    Surf = 457,
+    Surf = 459,
     /// `なやみのタネ`
-    WorrySeed = 458,
+    WorrySeed = 460,
     /// `なりきり`
-    RolePlay = 459,
+    RolePlay = 461,
     /// `にぎりつぶす`
-    CrushGrip = 460,
+    CrushGrip = 462,
     /// `ニトロチャージ`
-    FlameCharge = 461,
+    FlameCharge = 463,
     /// `にどげり`
-    DoubleKick = 462,
+    DoubleKick = 464,
     /// `にほんばれ`
-    SunnyDay = 463,
+    SunnyDay = 465,
     /// `にらみつける`
-    Leer = 464,
+    Leer = 466,
     /// `ニードルガード`
-    SpikyShield = 465,
+    SpikyShield = 467,
     /// `ねがいごと`
-    Wish = 466,
+    Wish = 468,
     /// `ねこだまし`
-    FakeOut = 467,
+    FakeOut = 469,
     /// `ネコにこばん`
-    PayDay = 468,
+    PayDay = 470,
     /// `ねごと`
-    SleepTalk = 469,
+    SleepTalk = 471,
     /// `ネズミざん`
-    PopulationBomb = 470,
+    PopulationBomb = 472,
     /// `ねっさのあらし`
-    SandsearStorm = 471,
+    SandsearStorm = 473,
     /// `ねっさのだいち`
-    ScorchingSands = 472,
+    ScorchingSands = 474,
     /// `ねっとう`
-    Scald = 473,
+    Scald = 475,
     /// `ねっぷう`
-    HeatWave = 474,
+    HeatWave = 476,
     /// `ねばねばネット`
-    StickyWeb = 475,
+    StickyWeb = 477,
     /// `ねむりごな`
-    SleepPowder = 476,
+    SleepPowder = 478,
     /// `ねむる`
-    Rest = 477,
+    Rest = 479,
     /// `ねらいうち`
-    SnipeShot = 478,
+    SnipeShot = 480,
     /// `ねをはる`
-    Ingrain = 479,
+    Ingrain = 481,
     /// `ねんりき`
-    Confusion = 480,
+    Confusion = 482,
     /// `のしかかり`
-    BodySlam = 481,
+    BodySlam = 483,
     /// `のみこむ`
-    Swallow = 482,
+    Swallow = 484,
     /// `のろい`
-    Curse = 483,
+    Curse = 485,
     /// `はいすいのじん`
-    NoRetreat = 484,
+    NoRetreat = 486,
     /// `ハイドロカノン`
-    HydroCannon = 485,
+    HydroCannon = 487,
     /// `ハイドロスチーム`
-    HydroSteam = 486,
+    HydroSteam = 488,
     /// `ハイドロポンプ`
-    HydroPump = 487,
+    HydroPump = 489,
     /// `ハイパードリル`
-    HyperDrill = 488,
+    HyperDrill = 490,
     /// `ハイパーボイス`
-    HyperVoice = 489,
+    HyperVoice = 491,
     /// `はいよるいちげき`
-    SkitterSmack = 490,
+    SkitterSmack = 492,
     /// `はかいこうせん`
-    HyperBeam = 491,
+    HyperBeam = 493,
     /// `はがねのつばさ`
-    SteelWing = 492,
+    SteelWing = 494,
     /// `はきだす`
-    SpitUp = 493,
+    SpitUp = 495,
     /// `ハサミギロチン`
-    Guillotine = 494,
+    Guillotine = 496,
     /// `はさむ`
-    ViseGrip = 495,
+    ViseGrip = 497,
     /// `はたきおとす`
-    KnockOff = 496,
+    KnockOff = 498,
     /// `はたく`
-    Pound = 497,
+    Pound = 499,
     /// `はっけい`
-    ForcePalm = 498,
+    ForcePalm = 500,
     /// `はっぱカッター`
-    RazorLeaf = 499,
+    RazorLeaf = 501,
     /// `ハッピータイム`
-    HappyHour = 500,
+    HappyHour = 502,
     /// `はどうだん`
-    AuraSphere = 501,
+    AuraSphere = 503,
     /// `はなびらのまい`
-    PetalDance = 502,
+    PetalDance = 504,
     /// `はなふぶき`
-    PetalBlizzard = 503,
+    PetalBlizzard = 505,
     /// `はねやすめ`
-    Roost = 504,
+    Roost = 506,
     /// `はねる`
-    Splash = 505,
+    Splash = 507,
     /// `ハバネロエキス`
-    SpicyExtract = 506,
+    SpicyExtract = 508,
     /// `はめつのねがい`
-    DoomDesire = 507,
+    DoomDesire = 509,
     /// `はめつのひかり`
-    LightOfRuin = 508,
+    LightOfRuin = 510,
     /// `はやてがえし`
-    UpperHand = 509,
+    UpperHand = 511,
     /// `はらだいこ`
-    BellyDrum = 510,
+    BellyDrum = 512,
     /// `はるのあらし`
-    SpringtideStorm = 511,
+    SpringtideStorm = 513,
     /// `ハロウィン`
-    TrickOrTreat = 512,
+    TrickOrTreat = 514,
     /// `ハートスワップ`
-    HeartSwap = 513,
+    HeartSwap = 515,
     /// `ハードプラント`
-    FrenzyPlant = 514,
+    FrenzyPlant = 516,
     /// `ハードプレス`
-    HardPress = 515,
+    HardPress = 517,
     /// `ばかぢから`
-    Superpower = 516,
+    Superpower = 518,
     /// `ばくおんぱ`
-    Boomburst = 517,
+    Boomburst = 519,
     /// `ばくれつパンチ`
-    DynamicPunch = 518,
+    DynamicPunch = 520,
     /// `バトンタッチ`
-    BatonPass = 519,
+    BatonPass = 521,
     /// `バブルこうせん`
-    BubbleBeam = 520,
+    BubbleBeam = 522,
     /// `バリアーラッシュ`
-    PsyshieldBash = 521,
+    PsyshieldBash = 523,
     /// `バレットパンチ`
-    BulletPunch = 522,
+    BulletPunch = 524,
     /// `バークアウト`
-    Snarl = 523,
+    Snarl = 525,
     /// `バーンアクセル`
-    BlazingTorque = 524,
+    BlazingTorque = 526,
     /// `パラボラチャージ`
-    ParabolicCharge = 525,
+    ParabolicCharge = 527,
     /// `パワフルエッジ`
-    MightyCleave = 526,
+    MightyCleave = 528,
     /// `パワーウィップ`
-    PowerWhip = 527,
+    PowerWhip = 529,
     /// `パワーシェア`
-    PowerSplit = 528,
+    PowerSplit = 530,
     /// `パワーシフト`
-    PowerShift = 529,
+    PowerShift = 531,
     /// `パワージェム`
-    PowerGem = 530,
+    PowerGem = 532,
     /// `パワースワップ`
-    PowerSwap = 531,
+    PowerSwap = 533,
     /// `パワートリック`
-    PowerTrick = 532,
+    PowerTrick = 534,
     /// `ひかりのかべ`
-    LightScreen = 533,
+    LightScreen = 535,
     /// `ひけん・ちえなみ`
-    CeaselessEdge = 534,
+    CeaselessEdge = 536,
     /// `ひっかく`
-    Scratch = 535,
+    Scratch = 537,
     /// `ひっくりかえす`
-    TopsyTurvy = 536,
+    TopsyTurvy = 538,
     /// `ひのこ`
-    Ember = 537,
+    Ember = 539,
     /// `ひゃっきやこう`
-    InfernalParade = 538,
+    InfernalParade = 540,
     /// `ひやみず`
-    ChillingWater = 539,
+    ChillingWater = 541,
     /// `ひょうざんおろし`
-    MountainGale = 540,
+    MountainGale = 542,
     /// `ヒートスタンプ`
-    HeatCrash = 541,
+    HeatCrash = 543,
     /// `びりびりちくちく`
-    ZingZap = 542,
+    ZingZap = 544,
     /// `ビルドアップ`
-    BulkUp = 543,
+    BulkUp = 545,
     /// `ファストガード`
-    QuickGuard = 544,
+    QuickGuard = 546,
     /// `ふいうち`
-    SuckerPunch = 545,
+    SuckerPunch = 547,
     /// `ふういん`
-    Imprison = 546,
+    Imprison = 548,
     /// `フェアリーロック`
-    FairyLock = 547,
+    FairyLock = 549,
     /// `フェイタルクロー`
-    DireClaw = 548,
+    DireClaw = 550,
     /// `フェイント`
-    Feint = 549,
+    Feint = 551,
     /// `フェザーダンス`
-    FeatherDance = 550,
+    FeatherDance = 552,
     /// `フォトンゲイザー`
-    PhotonGeyser = 551,
+    PhotonGeyser = 553,
     /// `ふきとばし`
-    Whirlwind = 552,
+    Whirlwind = 554,
     /// `ふくろだたき`
-    BeatUp = 553,
+    BeatUp = 555,
     /// `ふしょくガス`
-    CorrosiveGas = 554,
+    CorrosiveGas = 556,
     /// `ふぶき`
-    Blizzard = 555,
+    Blizzard = 557,
     /// `ふみつけ`
-    Stomp = 556,
+    Stomp = 558,
     /// `フライングプレス`
-    FlyingPress = 557,
+    FlyingPress = 559,
     /// `フラフラダンス`
-    TeeterDance = 558,
+    TeeterDance = 560,
     /// `フラワーヒール`
-    FloralHealing = 559,
+    FloralHealing = 561,
     /// `フリーズドライ`
-    FreezeDry = 560,
+    FreezeDry = 562,
     /// `フリーズボルト`
-    FreezeShock = 561,
+    FreezeShock = 563,
     /// `ふるいたてる`
-    WorkUp = 562,
+    WorkUp = 564,
     /// `フルールカノン`
-    FleurCannon = 563,
+    FleurCannon = 565,
     /// `フレアソング`
-    TorchSong = 564,
+    TorchSong = 566,
     /// `フレアドライブ`
-    FlareBlitz = 565,
+    FlareBlitz = 567,
     /// `ふんえん`
-    LavaPlume = 566,
+    LavaPlume = 568,
     /// `ふんか`
-    Eruption = 567,
+    Eruption = 569,
     /// `ふんどのこぶし`
-    RageFist = 568,
+    RageFist = 570,
     /// `ぶきみなじゅもん`
-    EerieSpell = 569,
+    EerieSpell = 571,
     /// `ぶちかまし`
-    HeadlongRush = 570,
+    HeadlongRush = 572,
     /// `ブラストバーン`
-    BlastBurn = 571,
+    BlastBurn = 573,
     /// `ブラッドムーン`
-    BloodMoon = 572,
+    BloodMoon = 574,
     /// `ブリザードランス`
-    GlacialLance = 573,
+    GlacialLance = 575,
     /// `ブレイククロー`
-    CrushClaw = 574,
+    CrushClaw = 576,
     /// `ブレイズキック`
-    BlazeKick = 575,
+    BlazeKick = 577,
     /// `ブレイブチャージ`
-    TakeHeart = 576,
+    TakeHeart = 578,
     /// `ブレイブバード`
-    BraveBird = 577,
+    BraveBird = 579,
     /// `ぶんまわす`
-    BrutalSwing = 578,
+    BrutalSwing = 580,
     /// `プリズムレーザー`
-    PrismaticLaser = 579,
+    PrismaticLaser = 581,
     /// `プレゼント`
-    Present = 580,
+    Present = 582,
     /// `ヘドロウェーブ`
-    SludgeWave = 581,
+    SludgeWave = 583,
     /// `ヘドロこうげき`
-    Sludge = 582,
+    Sludge = 584,
     /// `ヘドロばくだん`
-    SludgeBomb = 583,
+    SludgeBomb = 585,
     /// `へびにらみ`
-    Glare = 584,
+    Glare = 586,
     /// `ヘビーボンバー`
-    HeavySlam = 585,
+    HeavySlam = 587,
     /// `へんしん`
-    Transform = 586,
+    Transform = 588,
     /// `ベノムショック`
-    Venoshock = 587,
+    Venoshock = 589,
     /// `ホイールスピン`
-    SpinOut = 588,
+    SpinOut = 590,
     /// `ほうでん`
-    Discharge = 589,
+    Discharge = 591,
     /// `ほうふく`
-    Comeuppance = 590,
+    Comeuppance = 592,
     /// `ほえる`
-    Roar = 591,
+    Roar = 593,
     /// `ほおばる`
-    StuffCheeks = 592,
+    StuffCheeks = 594,
     /// `ほしがる`
-    Covet = 593,
+    Covet = 595,
     /// `ほたるび`
-    TailGlow = 594,
+    TailGlow = 596,
     /// `ほっぺすりすり`
-    Nuzzle = 595,
+    Nuzzle = 597,
     /// `ほのおのうず`
-    FireSpin = 596,
+    FireSpin = 598,
     /// `ほのおのキバ`
-    FireFang = 597,
+    FireFang = 599,
     /// `ほのおのちかい`
-    FirePledge = 598,
+    FirePledge = 600,
     /// `ほのおのパンチ`
-    FirePunch = 599,
+    FirePunch = 601,
     /// `ほのおのまい`
-    FieryDance = 600,
+    FieryDance = 602,
     /// `ほのおのムチ`
-    FireLash = 601,
+    FireLash = 603,
     /// `ほろびのうた`
-    PerishSong = 602,
+    PerishSong = 604,
     /// `ぼうぎょしれい`
-    DefendOrder = 603,
+    DefendOrder = 605,
     /// `ぼうふう`
-    Hurricane = 604,
+    Hurricane = 606,
     /// `ボディプレス`
-    BodyPress = 605,
+    BodyPress = 607,
     /// `ボルテッカー`
-    VoltTackle = 606,
+    VoltTackle = 608,
     /// `ボルトチェンジ`
-    VoltSwitch = 607,
+    VoltSwitch = 609,
     /// `ボーンラッシュ`
-    BoneRush = 608,
+    BoneRush = 610,
     /// `ポイズンアクセル`
-    NoxiousTorque = 609,
+    NoxiousTorque = 611,
     /// `ポイズンテール`
-    PoisonTail = 610,
+    PoisonTail = 612,
     /// `ポルターガイスト`
-    Poltergeist = 611,
+    Poltergeist = 613,
     /// `まきつく`
-    Wrap = 612,
+    Wrap = 614,
     /// `まきびし`
-    Spikes = 613,
+    Spikes = 615,
     /// `マグマストーム`
-    MagmaStorm = 614,
+    MagmaStorm = 616,
     /// `マジカルアクセル`
-    MagicalTorque = 615,
+    MagicalTorque = 617,
     /// `マジカルシャイン`
-    DazzlingGleam = 616,
+    DazzlingGleam = 618,
     /// `マジカルフレイム`
-    MysticalFire = 617,
+    MysticalFire = 619,
     /// `マジカルリーフ`
-    MagicalLeaf = 618,
+    MagicalLeaf = 620,
     /// `マジックルーム`
-    MagicRoom = 619,
+    MagicRoom = 621,
     /// `マッドショット`
-    MudShot = 620,
+    MudShot = 622,
     /// `マッハパンチ`
-    MachPunch = 621,
+    MachPunch = 623,
     /// `まとわりつく`
-    Infestation = 622,
+    Infestation = 624,
     /// `まねっこ`
-    Copycat = 623,
+    Copycat = 625,
     /// `まほうのこな`
-    MagicPowder = 624,
+    MagicPowder = 626,
     /// `まもる`
-    Protect = 625,
+    Protect = 627,
     /// `まるくなる`
-    DefenseCurl = 626,
+    DefenseCurl = 628,
     /// `みかづきのいのり`
-    LunarBlessing = 627,
+    LunarBlessing = 629,
     /// `みかづきのまい`
-    LunarDance = 628,
+    LunarDance = 630,
     /// `みがわり`
-    Substitute = 629,
+    Substitute = 631,
     /// `みきり`
-    Detect = 630,
+    Detect = 632,
     /// `ミサイルばり`
-    PinMissile = 631,
+    PinMissile = 633,
     /// `ミストバースト`
-    MistyExplosion = 632,
+    MistyExplosion = 634,
     /// `ミストフィールド`
-    MistyTerrain = 633,
+    MistyTerrain = 635,
     /// `ミストボール`
-    MistBall = 634,
+    MistBall = 636,
     /// `みずあめボム`
-    SyrupBomb = 635,
+    SyrupBomb = 637,
     /// `みずしゅりけん`
-    WaterShuriken = 636,
+    WaterShuriken = 638,
     /// `みずでっぽう`
-    WaterGun = 637,
+    WaterGun = 639,
     /// `みずのちかい`
-    WaterPledge = 638,
+    WaterPledge = 640,
     /// `みずのはどう`
-    WaterPulse = 639,
+    WaterPulse = 641,
     /// `みずびたし`
-    Soak = 640,
+    Soak = 642,
     /// `みだれづき`
-    FuryAttack = 641,
+    FuryAttack = 643,
     /// `みだれひっかき`
-    FurySwipes = 642,
+    FurySwipes = 644,
     /// `みちづれ`
-    DestinyBond = 643,
+    DestinyBond = 645,
     /// `みねうち`
-    FalseSwipe = 644,
+    FalseSwipe = 646,
     /// `みらいよち`
-    FutureSight = 645,
+    FutureSight = 647,
     /// `ミラーコート`
-    MirrorCoat = 646,
+    MirrorCoat = 648,
     /// `ミラーショット`
-    MirrorShot = 647,
+    MirrorShot = 649,
     /// `ミラータイプ`
-    ReflectType = 648,
+    ReflectType = 650,
     /// `ミルクのみ`
-    MilkDrink = 649,
+    MilkDrink = 651,
     /// `みわくのボイス`
-    AlluringVoice = 650,
+    AlluringVoice = 652,
     /// `みをけずる`
-    FilletAway = 651,
+    FilletAway = 653,
     /// `むしくい`
-    BugBite = 652,
+    BugBite = 654,
     /// `むしのさざめき`
-    BugBuzz = 653,
+    BugBuzz = 655,
     /// `むしのていこう`
-    StruggleBug = 654,
+    StruggleBug = 656,
     /// `むねんのつるぎ`
-    BitterBlade = 655,
+    BitterBlade = 657,
     /// `ムーンフォース`
-    Moonblast = 656,
+    Moonblast = 658,
     /// `めいそう`
-    CalmMind = 657,
+    CalmMind = 659,
     /// `メガトンキック`
-    MegaKick = 658,
+    MegaKick = 660,
     /// `メガトンパンチ`
-    MegaPunch = 659,
+    MegaPunch = 661,
     /// `メガドレイン`
-    MegaDrain = 660,
+    MegaDrain = 662,
     /// `メガホーン`
-    Megahorn = 661,
+    Megahorn = 663,
     /// `めざめるダンス`
-    RevelationDance = 662,
+    RevelationDance = 664,
     /// `メタルクロー`
-    MetalClaw = 663,
+    MetalClaw = 665,
     /// `メタルバースト`
-    MetalBurst = 664,
+    MetalBurst = 666,
     /// `メテオドライブ`
-    SunsteelStrike = 665,
+    SunsteelStrike = 667,
     /// `メテオビーム`
-    MeteorBeam = 666,
+    MeteorBeam = 668,
     /// `メロメロ`
-    Attract = 667,
+    Attract = 669,
     /// `もえあがるいかり`
-    FieryWrath = 668,
+    FieryWrath = 670,
     /// `もえつきる`
-    BurnUp = 669,
+    BurnUp = 671,
     /// `ものまね`
-    Mimic = 670,
+    Mimic = 672,
     /// `もりののろい`
-    ForestsCurse = 671,
+    ForestsCurse = 673,
     /// `もろはのずつき`
-    HeadSmash = 672,
+    HeadSmash = 674,
     /// `やきつくす`
-    Incinerate = 673,
+    Incinerate = 675,
     /// `やけっぱち`
-    TemperFlare = 674,
+    TemperFlare = 676,
     /// `やどりぎのタネ`
-    LeechSeed = 675,
+    LeechSeed = 677,
     /// `やまあらし`
-    StormThrow = 676,
+    StormThrow = 678,
     /// `ゆきげしき`
-    Snowscape = 677,
+    Snowscape = 679,
     /// `ゆきなだれ`
-    Avalanche = 678,
+    Avalanche = 680,
     /// `ゆびをふる`
-    Metronome = 679,
+    Metronome = 681,
     /// `ゆめくい`
-    DreamEater = 680,
+    DreamEater = 682,
     /// `ようかいえき`
-    Acid = 681,
+    Acid = 683,
     /// `ようせいのかぜ`
-    FairyWind = 682,
+    FairyWind = 684,
     /// `らいげき`
-    BoltStrike = 683,
+    BoltStrike = 685,
     /// `ライジングボルト`
-    RisingVoltage = 684,
+    RisingVoltage = 686,
     /// `らいめいげり`
-    ThunderousKick = 685,
+    ThunderousKick = 687,
     /// `ラスターカノン`
-    FlashCannon = 686,
+    FlashCannon = 688,
     /// `ラスターパージ`
-    LusterPurge = 687,
+    LusterPurge = 689,
     /// `リサイクル`
-    Recycle = 688,
+    Recycle = 690,
     /// `リフレクター`
-    Reflect = 689,
+    Reflect = 691,
     /// `りゅうせいぐん`
-    DracoMeteor = 690,
+    DracoMeteor = 692,
     /// `りゅうのいぶき`
-    DragonBreath = 691,
+    DragonBreath = 693,
     /// `りゅうのはどう`
-    DragonPulse = 692,
+    DragonPulse = 694,
     /// `りゅうのまい`
-    DragonDance = 693,
+    DragonDance = 695,
     /// `りんごさん`
-    AppleAcid = 694,
+    AppleAcid = 696,
     /// `りんしょう`
-    Round = 695,
+    Round = 697,
     /// `リーフストーム`
-    LeafStorm = 696,
+    LeafStorm = 698,
     /// `リーフブレード`
-    LeafBlade = 697,
+    LeafBlade = 699,
     /// `ルミナコリジョン`
-    LuminaCrash = 698,
+    LuminaCrash = 700,
     /// `レイジングブル`
-    RagingBull = 699,
+    RagingBull = 701,
     /// `れいとうパンチ`
-    IcePunch = 700,
+    IcePunch = 702,
     /// `れいとうビーム`
-    IceBeam = 701,
+    IceBeam = 703,
     /// `れんごく`
-    Inferno = 702,
+    Inferno = 704,
     /// `れんぞくぎり`
-    FuryCutter = 703,
+    FuryCutter = 705,
     /// `ロックオン`
-    LockOn = 704,
+    LockOn = 706,
     /// `ロックカット`
-    RockPolish = 705,
+    RockPolish = 707,
     /// `ロッククライム`
-    RockClimb = 706,
+    RockClimb = 708,
     /// `ロックブラスト`
-    RockBlast = 707,
+    RockBlast = 709,
     /// `ローキック`
-    LowSweep = 708,
+    LowSweep = 710,
     /// `ワイドガード`
-    WideGuard = 709,
+    WideGuard = 711,
     /// `ワイドフォース`
-    ExpandingForce = 710,
+    ExpandingForce = 712,
     /// `ワイドブレイカー`
-    BreakingSwipe = 711,
+    BreakingSwipe = 713,
     /// `ワイルドボルト`
-    WildCharge = 712,
+    WildCharge = 714,
     /// `わたほうし`
-    CottonSpore = 713,
+    CottonSpore = 715,
     /// `わるだくみ`
-    NastyPlot = 714,
+    NastyPlot = 716,
     /// `ワンダースチーム`
-    StrangeSteam = 715,
+    StrangeSteam = 717,
     /// `ワンダールーム`
-    WonderRoom = 716,
+    WonderRoom = 718,
 }
-pub(crate) const MOVE_NAMES: [&str; 717] = [
+pub(crate) const MOVE_NAMES: [&str; 719] = [
     "わるあがき",
     "_こんらん",
     "10まんばりき",
@@ -5009,6 +5013,7 @@ pub(crate) const MOVE_NAMES: [&str; 717] = [
     "スケイルショット",
     "スケイルノイズ",
     "スケッチ",
+    "スターアサルト",
     "スチームバースト",
     "すてゼリフ",
     "すてみタックル",
@@ -5040,6 +5045,7 @@ pub(crate) const MOVE_NAMES: [&str; 717] = [
     "タキオンカッター",
     "たきのぼり",
     "たくわえる",
+    "たこがため",
     "たたきつける",
     "たたりめ",
     "たつまき",
@@ -5432,7 +5438,7 @@ pub(crate) const MOVE_NAMES: [&str; 717] = [
     "ワンダースチーム",
     "ワンダールーム",
 ];
-pub(crate) const MOVE_ALL: [Move; 717] = [
+pub(crate) const MOVE_ALL: [Move; 719] = [
     Move::Struggle,
     Move::ConfusionSelfHit,
     Move::HighHorsepower,
@@ -5728,6 +5734,7 @@ pub(crate) const MOVE_ALL: [Move; 717] = [
     Move::ScaleShot,
     Move::ClangingScales,
     Move::Sketch,
+    Move::MeteorAssault,
     Move::SteamEruption,
     Move::PartingShot,
     Move::DoubleEdge,
@@ -5759,6 +5766,7 @@ pub(crate) const MOVE_ALL: [Move; 717] = [
     Move::TachyonCutter,
     Move::Waterfall,
     Move::Stockpile,
+    Move::Octolock,
     Move::Slam,
     Move::Hex,
     Move::Twister,
@@ -6151,7 +6159,7 @@ pub(crate) const MOVE_ALL: [Move; 717] = [
     Move::StrangeSteam,
     Move::WonderRoom,
 ];
-pub(crate) const MOVE_BY_NAME: [(&str, Move); 717] = [
+pub(crate) const MOVE_BY_NAME: [(&str, Move); 719] = [
     ("10まんばりき", Move::HighHorsepower),
     ("10まんボルト", Move::Thunderbolt),
     ("3ぼんのや", Move::TripleArrows),
@@ -6354,6 +6362,7 @@ pub(crate) const MOVE_BY_NAME: [(&str, Move); 717] = [
     ("たいあたり", Move::Tackle),
     ("たきのぼり", Move::Waterfall),
     ("たくわえる", Move::Stockpile),
+    ("たこがため", Move::Octolock),
     ("たたきつける", Move::Slam),
     ("たたりめ", Move::Hex),
     ("たつまき", Move::Twister),
@@ -6691,6 +6700,7 @@ pub(crate) const MOVE_BY_NAME: [(&str, Move); 717] = [
     ("スケイルショット", Move::ScaleShot),
     ("スケイルノイズ", Move::ClangingScales),
     ("スケッチ", Move::Sketch),
+    ("スターアサルト", Move::MeteorAssault),
     ("スチームバースト", Move::SteamEruption),
     ("ステルスロック", Move::StealthRock),
     ("ストーンエッジ", Move::StoneEdge),
@@ -6870,7 +6880,7 @@ pub(crate) const MOVE_BY_NAME: [(&str, Move); 717] = [
     ("ワンダースチーム", Move::StrangeSteam),
     ("ワンダールーム", Move::WonderRoom),
 ];
-crate::id_impl!(Move, 717, MOVE_NAMES, MOVE_ALL, MOVE_BY_NAME);
+crate::id_impl!(Move, 719, MOVE_NAMES, MOVE_ALL, MOVE_BY_NAME);
 
 /// 種族・フォルム (jpoke `POKEDEX` 順)。
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -13427,92 +13437,94 @@ pub enum Volatile {
     ElectroShot = 32,
     /// `たくわえる`
     Stockpile = 33,
+    /// `たこがため`
+    Octolock = 34,
     /// `タールショット`
-    TarShot = 34,
+    TarShot = 35,
     /// `ダイビング`
-    Dive = 35,
+    Dive = 36,
     /// `ちいさくなる`
-    Minimize = 36,
+    Minimize = 37,
     /// `ちょうはつ`
-    Taunt = 37,
+    Taunt = 38,
     /// `でんじふゆう`
-    MagnetRise = 38,
+    MagnetRise = 39,
     /// `デカハンマー`
-    GigatonHammer = 39,
+    GigatonHammer = 40,
     /// `とくせいなし`
-    NoAbility = 40,
+    NoAbility = 41,
     /// `にげられない`
-    Trapped = 41,
+    Trapped = 42,
     /// `ねむけ`
-    YawnState = 42,
+    YawnState = 43,
     /// `ねをはる`
-    Ingrain = 43,
+    Ingrain = 44,
     /// `のろい`
-    Curse = 44,
+    Curse = 45,
     /// `バインド`
-    PartiallyTrapped = 45,
+    PartiallyTrapped = 46,
     /// `ひるみ`
-    Flinch = 46,
+    Flinch = 47,
     /// `ふういん`
-    Imprison = 47,
+    Imprison = 48,
     /// `フリーズボルト`
-    FreezeShock = 48,
+    FreezeShock = 49,
     /// `ブラッドムーン`
-    BloodMoon = 49,
+    BloodMoon = 50,
     /// `へんしん`
-    Transform = 50,
+    Transform = 51,
     /// `ほろびのうた`
-    PerishSong = 51,
+    PerishSong = 52,
     /// `マジックコート`
-    MagicCoat = 52,
+    MagicCoat = 53,
     /// `まるくなる`
-    DefenseCurl = 53,
+    DefenseCurl = 54,
     /// `みがわり`
-    Substitute = 54,
+    Substitute = 55,
     /// `みちづれ`
-    DestinyBond = 55,
+    DestinyBond = 56,
     /// `めいちゅうアップ`
-    AccuracyUp = 56,
+    AccuracyUp = 57,
     /// `メロメロ`
-    Attract = 57,
+    Attract = 58,
     /// `もらいび`
-    FlashFire = 58,
+    FlashFire = 59,
     /// `やどりぎのタネ`
-    LeechSeed = 59,
+    LeechSeed = 60,
     /// `リチャージ`
-    Recharge = 60,
+    Recharge = 61,
     /// `れんぞくぎり`
-    FuryCutter = 61,
+    FuryCutter = 62,
     /// `ロックオン`
-    LockOn = 62,
+    LockOn = 63,
     /// `まもる`
-    Protect = 63,
+    Protect = 64,
     /// `かえんのまもり`
-    BurningBulwark = 64,
+    BurningBulwark = 65,
     /// `キングシールド`
-    KingsShield = 65,
+    KingsShield = 66,
     /// `スレッドトラップ`
-    SilkTrap = 66,
+    SilkTrap = 67,
     /// `トーチカ`
-    BanefulBunker = 67,
+    BanefulBunker = 68,
     /// `ニードルガード`
-    SpikyShield = 68,
+    SpikyShield = 69,
     /// `ファストガード`
-    QuickGuard = 69,
+    QuickGuard = 70,
     /// `ワイドガード`
-    WideGuard = 70,
+    WideGuard = 71,
     /// `ハロウィン`
-    TrickOrTreat = 71,
+    TrickOrTreat = 72,
     /// `はねやすめ`
-    Roost = 72,
+    Roost = 73,
     /// `まほうのこな`
-    MagicPowder = 73,
+    MagicPowder = 74,
     /// `みずびたし`
-    Soak = 74,
+    Soak = 75,
     /// `もりののろい`
-    ForestsCurse = 75,
+    ForestsCurse = 76,
 }
-pub(crate) const VOLATILE_NAMES: [&str; 76] = [
+pub(crate) const VOLATILE_NAMES: [&str; 77] = [
     "",
     "アクアリング",
     "あなをほる",
@@ -13547,6 +13559,7 @@ pub(crate) const VOLATILE_NAMES: [&str; 76] = [
     "メテオビーム",
     "エレクトロビーム",
     "たくわえる",
+    "たこがため",
     "タールショット",
     "ダイビング",
     "ちいさくなる",
@@ -13590,7 +13603,7 @@ pub(crate) const VOLATILE_NAMES: [&str; 76] = [
     "みずびたし",
     "もりののろい",
 ];
-pub(crate) const VOLATILE_ALL: [Volatile; 76] = [
+pub(crate) const VOLATILE_ALL: [Volatile; 77] = [
     Volatile::None,
     Volatile::AquaRing,
     Volatile::Dig,
@@ -13625,6 +13638,7 @@ pub(crate) const VOLATILE_ALL: [Volatile; 76] = [
     Volatile::MeteorBeam,
     Volatile::ElectroShot,
     Volatile::Stockpile,
+    Volatile::Octolock,
     Volatile::TarShot,
     Volatile::Dive,
     Volatile::Minimize,
@@ -13668,7 +13682,7 @@ pub(crate) const VOLATILE_ALL: [Volatile; 76] = [
     Volatile::Soak,
     Volatile::ForestsCurse,
 ];
-pub(crate) const VOLATILE_BY_NAME: [(&str, Volatile); 76] = [
+pub(crate) const VOLATILE_BY_NAME: [(&str, Volatile); 77] = [
     ("", Volatile::None),
     ("あなをほる", Volatile::Dig),
     ("あばれる", Volatile::Thrash),
@@ -13695,6 +13709,7 @@ pub(crate) const VOLATILE_BY_NAME: [(&str, Volatile); 76] = [
     ("そうでん", Volatile::Electrify),
     ("そらをとぶ", Volatile::Fly),
     ("たくわえる", Volatile::Stockpile),
+    ("たこがため", Volatile::Octolock),
     ("ちいさくなる", Volatile::Minimize),
     ("ちょうはつ", Volatile::Taunt),
     ("でんじふゆう", Volatile::MagnetRise),
@@ -13746,7 +13761,7 @@ pub(crate) const VOLATILE_BY_NAME: [(&str, Volatile); 76] = [
     ("ロックオン", Volatile::LockOn),
     ("ワイドガード", Volatile::WideGuard),
 ];
-crate::id_impl!(Volatile, 76, VOLATILE_NAMES, VOLATILE_ALL, VOLATILE_BY_NAME);
+crate::id_impl!(Volatile, 77, VOLATILE_NAMES, VOLATILE_ALL, VOLATILE_BY_NAME);
 
 /// 状態異常 (jpoke `AILMENTS` 順)。
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]

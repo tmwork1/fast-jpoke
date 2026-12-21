@@ -190,6 +190,15 @@ def test_sync_setters(battle):
         battle.set_hp(0, 5, 1)
 
 
+def test_modify_stats_mirror_armor_without_source():
+    """ミラーアーマーの個体に能力ランク低下を同期しても例外にならず、そのまま下がる。"""
+    armor = {"name": "アーマーガア", "ability": "ミラーアーマー", "moves": ["てっぺき"]}
+    b = n.Battle([armor], [SNORLAX], n_selected=1)
+    b.start(([0], [0]))
+    assert b.modify_stats(0, 0, {"def": -1})
+    assert b.team(0)[0]["boosts"]["def"] == -1 and not any(b.team(1)[0]["boosts"].values())
+
+
 def test_copy_is_independent_and_deterministic(battle):
     c = battle.copy()
     battle.play_out(50)

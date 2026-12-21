@@ -69,6 +69,27 @@ pub fn タマゴうみ_heal_self(b: &mut Battle, c: &mut AttackCtx, v: PyVal) ->
     HR::cont(v)
 }
 
+/// `たこがため_apply`: にげられない + たこがため。すでににげられない状態なら失敗。
+pub fn たこがため_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
+    let d = def(c);
+    let init = VolatileInit {
+        source: Some(c.attacker),
+        ..Default::default()
+    };
+    if !b.apply_volatile(d, Volatile::Trapped, init) {
+        return HR::cont(PyVal::Bool(false));
+    }
+    apply_volatile_to_defender(b, c, v, Volatile::Octolock, VolatileInit::default(), 1.0)
+}
+
+/// `たこがため_check_ghost` (ON_TRY_MOVE_2): ゴーストタイプには無効。
+pub fn たこがため_check_ghost(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+    if b.has_type(def(c), Type::Ghost) {
+        return fail(b, c, "たこがため");
+    }
+    HR::cont(v)
+}
+
 /// `タールショット_apply` (`:1539`)。
 pub fn タールショット_apply(b: &mut Battle, c: &mut AttackCtx, _v: PyVal) -> HR<PyVal> {
     let d = def(c);

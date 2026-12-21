@@ -24841,7 +24841,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         mega_base: None,
         megas: &[],
         learnset_start: 63287,
-        learnset_len: 48,
+        learnset_len: 49,
     },
     SpeciesData {
         id: Species::Sinistea,
@@ -24863,7 +24863,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63335,
+        learnset_start: 63336,
         learnset_len: 38,
     },
     SpeciesData {
@@ -24886,7 +24886,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63373,
+        learnset_start: 63374,
         learnset_len: 46,
     },
     SpeciesData {
@@ -24909,7 +24909,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63419,
+        learnset_start: 63420,
         learnset_len: 42,
     },
     SpeciesData {
@@ -24932,7 +24932,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63461,
+        learnset_start: 63462,
         learnset_len: 40,
     },
     SpeciesData {
@@ -24955,7 +24955,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63501,
+        learnset_start: 63502,
         learnset_len: 59,
     },
     SpeciesData {
@@ -24978,7 +24978,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63560,
+        learnset_start: 63561,
         learnset_len: 59,
     },
     SpeciesData {
@@ -25001,7 +25001,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63619,
+        learnset_start: 63620,
         learnset_len: 43,
     },
     SpeciesData {
@@ -25024,7 +25024,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63662,
+        learnset_start: 63663,
         learnset_len: 44,
     },
     SpeciesData {
@@ -25047,7 +25047,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63706,
+        learnset_start: 63707,
         learnset_len: 64,
     },
     SpeciesData {
@@ -25070,7 +25070,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63770,
+        learnset_start: 63771,
         learnset_len: 64,
     },
     SpeciesData {
@@ -25093,7 +25093,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63834,
+        learnset_start: 63835,
         learnset_len: 66,
     },
     SpeciesData {
@@ -25116,7 +25116,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63900,
+        learnset_start: 63901,
         learnset_len: 74,
     },
     SpeciesData {
@@ -25139,7 +25139,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 63974,
+        learnset_start: 63975,
         learnset_len: 62,
     },
     SpeciesData {
@@ -25162,8 +25162,8 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64036,
-        learnset_len: 48,
+        learnset_start: 64037,
+        learnset_len: 49,
     },
     SpeciesData {
         id: Species::MrRime,
@@ -25185,7 +25185,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64084,
+        learnset_start: 64086,
         learnset_len: 93,
     },
     SpeciesData {
@@ -25208,7 +25208,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64177,
+        learnset_start: 64179,
         learnset_len: 69,
     },
     SpeciesData {
@@ -25231,7 +25231,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64246,
+        learnset_start: 64248,
         learnset_len: 24,
     },
     SpeciesData {
@@ -25254,7 +25254,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64270,
+        learnset_start: 64272,
         learnset_len: 49,
     },
     SpeciesData {
@@ -25277,7 +25277,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64319,
+        learnset_start: 64321,
         learnset_len: 49,
     },
     SpeciesData {
@@ -25300,7 +25300,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[(Item::Falinksite, Species::FalinksMega)],
-        learnset_start: 64368,
+        learnset_start: 64370,
         learnset_len: 51,
     },
     SpeciesData {
@@ -25323,7 +25323,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: Some((Species::Falinks, Item::Falinksite)),
         megas: &[],
-        learnset_start: 64419,
+        learnset_start: 64421,
         learnset_len: 51,
     },
     SpeciesData {
@@ -25346,7 +25346,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64470,
+        learnset_start: 64472,
         learnset_len: 48,
     },
     SpeciesData {
@@ -25369,7 +25369,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64518,
+        learnset_start: 64520,
         learnset_len: 18,
     },
     SpeciesData {
@@ -25392,7 +25392,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64536,
+        learnset_start: 64538,
         learnset_len: 49,
     },
     SpeciesData {
@@ -25415,7 +25415,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64585,
+        learnset_start: 64587,
         learnset_len: 51,
     },
     SpeciesData {
@@ -25438,7 +25438,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64636,
+        learnset_start: 64638,
         learnset_len: 47,
     },
     SpeciesData {
@@ -25461,7 +25461,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64683,
+        learnset_start: 64685,
         learnset_len: 47,
     },
     SpeciesData {
@@ -25484,7 +25484,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64730,
+        learnset_start: 64732,
         learnset_len: 46,
     },
     SpeciesData {
@@ -25507,7 +25507,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64776,
+        learnset_start: 64778,
         learnset_len: 45,
     },
     SpeciesData {
@@ -25530,7 +25530,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64821,
+        learnset_start: 64823,
         learnset_len: 65,
     },
     SpeciesData {
@@ -25553,7 +25553,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64886,
+        learnset_start: 64888,
         learnset_len: 65,
     },
     SpeciesData {
@@ -25576,7 +25576,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64951,
+        learnset_start: 64953,
         learnset_len: 46,
     },
     SpeciesData {
@@ -25599,7 +25599,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 64997,
+        learnset_start: 64999,
         learnset_len: 54,
     },
     SpeciesData {
@@ -25622,7 +25622,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65051,
+        learnset_start: 65053,
         learnset_len: 54,
     },
     SpeciesData {
@@ -25645,7 +25645,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65105,
+        learnset_start: 65107,
         learnset_len: 52,
     },
     SpeciesData {
@@ -25668,7 +25668,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65157,
+        learnset_start: 65159,
         learnset_len: 47,
     },
     SpeciesData {
@@ -25691,7 +25691,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65204,
+        learnset_start: 65206,
         learnset_len: 44,
     },
     SpeciesData {
@@ -25714,7 +25714,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65248,
+        learnset_start: 65250,
         learnset_len: 40,
     },
     SpeciesData {
@@ -25737,7 +25737,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65288,
+        learnset_start: 65290,
         learnset_len: 53,
     },
     SpeciesData {
@@ -25760,7 +25760,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65341,
+        learnset_start: 65343,
         learnset_len: 53,
     },
     SpeciesData {
@@ -25783,7 +25783,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65394,
+        learnset_start: 65396,
         learnset_len: 22,
     },
     SpeciesData {
@@ -25806,7 +25806,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65416,
+        learnset_start: 65418,
         learnset_len: 55,
     },
     SpeciesData {
@@ -25829,7 +25829,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65471,
+        learnset_start: 65473,
         learnset_len: 63,
     },
     SpeciesData {
@@ -25852,7 +25852,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65534,
+        learnset_start: 65536,
         learnset_len: 54,
     },
     SpeciesData {
@@ -25875,7 +25875,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65588,
+        learnset_start: 65590,
         learnset_len: 54,
     },
     SpeciesData {
@@ -25898,7 +25898,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65642,
+        learnset_start: 65644,
         learnset_len: 60,
     },
     SpeciesData {
@@ -25921,7 +25921,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65702,
+        learnset_start: 65704,
         learnset_len: 60,
     },
     SpeciesData {
@@ -25944,7 +25944,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65762,
+        learnset_start: 65764,
         learnset_len: 47,
     },
     SpeciesData {
@@ -25967,7 +25967,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65809,
+        learnset_start: 65811,
         learnset_len: 47,
     },
     SpeciesData {
@@ -25990,7 +25990,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65856,
+        learnset_start: 65858,
         learnset_len: 38,
     },
     SpeciesData {
@@ -26013,7 +26013,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65894,
+        learnset_start: 65896,
         learnset_len: 62,
     },
     SpeciesData {
@@ -26036,7 +26036,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 65956,
+        learnset_start: 65958,
         learnset_len: 59,
     },
     SpeciesData {
@@ -26059,7 +26059,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66015,
+        learnset_start: 66017,
         learnset_len: 62,
     },
     SpeciesData {
@@ -26082,7 +26082,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66077,
+        learnset_start: 66079,
         learnset_len: 59,
     },
     SpeciesData {
@@ -26105,7 +26105,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66136,
+        learnset_start: 66138,
         learnset_len: 71,
     },
     SpeciesData {
@@ -26128,7 +26128,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66207,
+        learnset_start: 66209,
         learnset_len: 71,
     },
     SpeciesData {
@@ -26151,7 +26151,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66278,
+        learnset_start: 66280,
         learnset_len: 43,
     },
     SpeciesData {
@@ -26174,7 +26174,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66321,
+        learnset_start: 66323,
         learnset_len: 37,
     },
     SpeciesData {
@@ -26197,7 +26197,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66358,
+        learnset_start: 66360,
         learnset_len: 47,
     },
     SpeciesData {
@@ -26220,7 +26220,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66405,
+        learnset_start: 66407,
         learnset_len: 43,
     },
     SpeciesData {
@@ -26243,7 +26243,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66448,
+        learnset_start: 66450,
         learnset_len: 59,
     },
     SpeciesData {
@@ -26266,7 +26266,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66507,
+        learnset_start: 66509,
         learnset_len: 91,
     },
     SpeciesData {
@@ -26289,7 +26289,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66598,
+        learnset_start: 66600,
         learnset_len: 83,
     },
     SpeciesData {
@@ -26312,7 +26312,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66681,
+        learnset_start: 66683,
         learnset_len: 61,
     },
     SpeciesData {
@@ -26335,7 +26335,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66742,
+        learnset_start: 66744,
         learnset_len: 57,
     },
     SpeciesData {
@@ -26358,7 +26358,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66799,
+        learnset_start: 66801,
         learnset_len: 64,
     },
     SpeciesData {
@@ -26381,7 +26381,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66863,
+        learnset_start: 66865,
         learnset_len: 58,
     },
     SpeciesData {
@@ -26404,7 +26404,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66921,
+        learnset_start: 66923,
         learnset_len: 49,
     },
     SpeciesData {
@@ -26427,7 +26427,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 66970,
+        learnset_start: 66972,
         learnset_len: 49,
     },
     SpeciesData {
@@ -26450,7 +26450,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67019,
+        learnset_start: 67021,
         learnset_len: 62,
     },
     SpeciesData {
@@ -26473,7 +26473,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67081,
+        learnset_start: 67083,
         learnset_len: 60,
     },
     SpeciesData {
@@ -26496,7 +26496,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67141,
+        learnset_start: 67143,
         learnset_len: 44,
     },
     SpeciesData {
@@ -26519,7 +26519,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67185,
+        learnset_start: 67187,
         learnset_len: 44,
     },
     SpeciesData {
@@ -26542,7 +26542,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67229,
+        learnset_start: 67231,
         learnset_len: 36,
     },
     SpeciesData {
@@ -26565,7 +26565,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67265,
+        learnset_start: 67267,
         learnset_len: 37,
     },
     SpeciesData {
@@ -26588,7 +26588,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67302,
+        learnset_start: 67304,
         learnset_len: 66,
     },
     SpeciesData {
@@ -26611,7 +26611,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67368,
+        learnset_start: 67370,
         learnset_len: 37,
     },
     SpeciesData {
@@ -26634,7 +26634,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67405,
+        learnset_start: 67407,
         learnset_len: 35,
     },
     SpeciesData {
@@ -26657,7 +26657,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67440,
+        learnset_start: 67442,
         learnset_len: 56,
     },
     SpeciesData {
@@ -26680,7 +26680,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67496,
+        learnset_start: 67498,
         learnset_len: 32,
     },
     SpeciesData {
@@ -26703,7 +26703,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67528,
+        learnset_start: 67530,
         learnset_len: 33,
     },
     SpeciesData {
@@ -26726,7 +26726,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67561,
+        learnset_start: 67563,
         learnset_len: 59,
     },
     SpeciesData {
@@ -26749,7 +26749,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67620,
+        learnset_start: 67622,
         learnset_len: 34,
     },
     SpeciesData {
@@ -26772,7 +26772,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67654,
+        learnset_start: 67656,
         learnset_len: 39,
     },
     SpeciesData {
@@ -26795,7 +26795,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67693,
+        learnset_start: 67695,
         learnset_len: 39,
     },
     SpeciesData {
@@ -26818,7 +26818,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67732,
+        learnset_start: 67734,
         learnset_len: 39,
     },
     SpeciesData {
@@ -26841,7 +26841,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67771,
+        learnset_start: 67773,
         learnset_len: 49,
     },
     SpeciesData {
@@ -26864,7 +26864,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67820,
+        learnset_start: 67822,
         learnset_len: 25,
     },
     SpeciesData {
@@ -26887,7 +26887,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67845,
+        learnset_start: 67847,
         learnset_len: 44,
     },
     SpeciesData {
@@ -26910,7 +26910,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67889,
+        learnset_start: 67891,
         learnset_len: 40,
     },
     SpeciesData {
@@ -26933,7 +26933,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67929,
+        learnset_start: 67931,
         learnset_len: 43,
     },
     SpeciesData {
@@ -26956,7 +26956,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 67972,
+        learnset_start: 67974,
         learnset_len: 64,
     },
     SpeciesData {
@@ -26979,7 +26979,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68036,
+        learnset_start: 68038,
         learnset_len: 45,
     },
     SpeciesData {
@@ -27002,7 +27002,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68081,
+        learnset_start: 68083,
         learnset_len: 50,
     },
     SpeciesData {
@@ -27025,7 +27025,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68131,
+        learnset_start: 68133,
         learnset_len: 41,
     },
     SpeciesData {
@@ -27048,7 +27048,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68172,
+        learnset_start: 68174,
         learnset_len: 41,
     },
     SpeciesData {
@@ -27071,7 +27071,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68213,
+        learnset_start: 68215,
         learnset_len: 29,
     },
     SpeciesData {
@@ -27094,7 +27094,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68242,
+        learnset_start: 68244,
         learnset_len: 26,
     },
     SpeciesData {
@@ -27117,7 +27117,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68268,
+        learnset_start: 68270,
         learnset_len: 44,
     },
     SpeciesData {
@@ -27140,7 +27140,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68312,
+        learnset_start: 68314,
         learnset_len: 43,
     },
     SpeciesData {
@@ -27163,7 +27163,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68355,
+        learnset_start: 68357,
         learnset_len: 43,
     },
     SpeciesData {
@@ -27186,7 +27186,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68398,
+        learnset_start: 68400,
         learnset_len: 43,
     },
     SpeciesData {
@@ -27209,7 +27209,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68441,
+        learnset_start: 68443,
         learnset_len: 43,
     },
     SpeciesData {
@@ -27232,7 +27232,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68484,
+        learnset_start: 68486,
         learnset_len: 33,
     },
     SpeciesData {
@@ -27255,7 +27255,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68517,
+        learnset_start: 68519,
         learnset_len: 36,
     },
     SpeciesData {
@@ -27278,7 +27278,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68553,
+        learnset_start: 68555,
         learnset_len: 54,
     },
     SpeciesData {
@@ -27301,7 +27301,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68607,
+        learnset_start: 68609,
         learnset_len: 23,
     },
     SpeciesData {
@@ -27324,7 +27324,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68630,
+        learnset_start: 68632,
         learnset_len: 55,
     },
     SpeciesData {
@@ -27347,7 +27347,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68685,
+        learnset_start: 68687,
         learnset_len: 55,
     },
     SpeciesData {
@@ -27370,7 +27370,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68740,
+        learnset_start: 68742,
         learnset_len: 34,
     },
     SpeciesData {
@@ -27393,7 +27393,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68774,
+        learnset_start: 68776,
         learnset_len: 39,
     },
     SpeciesData {
@@ -27416,7 +27416,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68813,
+        learnset_start: 68815,
         learnset_len: 39,
     },
     SpeciesData {
@@ -27439,7 +27439,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68852,
+        learnset_start: 68854,
         learnset_len: 40,
     },
     SpeciesData {
@@ -27462,7 +27462,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68892,
+        learnset_start: 68894,
         learnset_len: 35,
     },
     SpeciesData {
@@ -27485,7 +27485,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68927,
+        learnset_start: 68929,
         learnset_len: 44,
     },
     SpeciesData {
@@ -27508,7 +27508,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 68971,
+        learnset_start: 68973,
         learnset_len: 47,
     },
     SpeciesData {
@@ -27531,7 +27531,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69018,
+        learnset_start: 69020,
         learnset_len: 55,
     },
     SpeciesData {
@@ -27554,7 +27554,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69073,
+        learnset_start: 69075,
         learnset_len: 38,
     },
     SpeciesData {
@@ -27577,7 +27577,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69111,
+        learnset_start: 69113,
         learnset_len: 36,
     },
     SpeciesData {
@@ -27600,7 +27600,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69147,
+        learnset_start: 69149,
         learnset_len: 51,
     },
     SpeciesData {
@@ -27623,7 +27623,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69198,
+        learnset_start: 69200,
         learnset_len: 49,
     },
     SpeciesData {
@@ -27646,7 +27646,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69247,
+        learnset_start: 69249,
         learnset_len: 48,
     },
     SpeciesData {
@@ -27669,7 +27669,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69295,
+        learnset_start: 69297,
         learnset_len: 31,
     },
     SpeciesData {
@@ -27692,7 +27692,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[(Item::Scovillainite, Species::ScovillainMega)],
-        learnset_start: 69326,
+        learnset_start: 69328,
         learnset_len: 48,
     },
     SpeciesData {
@@ -27715,7 +27715,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: Some((Species::Scovillain, Item::Scovillainite)),
         megas: &[],
-        learnset_start: 69374,
+        learnset_start: 69376,
         learnset_len: 48,
     },
     SpeciesData {
@@ -27738,7 +27738,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69422,
+        learnset_start: 69424,
         learnset_len: 27,
     },
     SpeciesData {
@@ -27761,7 +27761,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69449,
+        learnset_start: 69451,
         learnset_len: 60,
     },
     SpeciesData {
@@ -27784,7 +27784,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69509,
+        learnset_start: 69511,
         learnset_len: 37,
     },
     SpeciesData {
@@ -27807,7 +27807,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69546,
+        learnset_start: 69548,
         learnset_len: 57,
     },
     SpeciesData {
@@ -27830,7 +27830,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69603,
+        learnset_start: 69605,
         learnset_len: 39,
     },
     SpeciesData {
@@ -27853,7 +27853,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69642,
+        learnset_start: 69644,
         learnset_len: 37,
     },
     SpeciesData {
@@ -27876,7 +27876,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69679,
+        learnset_start: 69681,
         learnset_len: 47,
     },
     SpeciesData {
@@ -27899,7 +27899,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69726,
+        learnset_start: 69728,
         learnset_len: 32,
     },
     SpeciesData {
@@ -27922,7 +27922,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69758,
+        learnset_start: 69760,
         learnset_len: 33,
     },
     SpeciesData {
@@ -27945,7 +27945,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69791,
+        learnset_start: 69793,
         learnset_len: 54,
     },
     SpeciesData {
@@ -27968,7 +27968,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69845,
+        learnset_start: 69847,
         learnset_len: 36,
     },
     SpeciesData {
@@ -27991,7 +27991,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69881,
+        learnset_start: 69883,
         learnset_len: 58,
     },
     SpeciesData {
@@ -28014,7 +28014,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69939,
+        learnset_start: 69941,
         learnset_len: 58,
     },
     SpeciesData {
@@ -28037,7 +28037,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 69997,
+        learnset_start: 69999,
         learnset_len: 39,
     },
     SpeciesData {
@@ -28060,7 +28060,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70036,
+        learnset_start: 70038,
         learnset_len: 47,
     },
     SpeciesData {
@@ -28083,7 +28083,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70083,
+        learnset_start: 70085,
         learnset_len: 52,
     },
     SpeciesData {
@@ -28106,7 +28106,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70135,
+        learnset_start: 70137,
         learnset_len: 40,
     },
     SpeciesData {
@@ -28129,7 +28129,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70175,
+        learnset_start: 70177,
         learnset_len: 38,
     },
     SpeciesData {
@@ -28152,7 +28152,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[(Item::Glimmoranite, Species::GlimmoraMega)],
-        learnset_start: 70213,
+        learnset_start: 70215,
         learnset_len: 46,
     },
     SpeciesData {
@@ -28175,7 +28175,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: Some((Species::Glimmora, Item::Glimmoranite)),
         megas: &[],
-        learnset_start: 70259,
+        learnset_start: 70261,
         learnset_len: 46,
     },
     SpeciesData {
@@ -28198,7 +28198,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70305,
+        learnset_start: 70307,
         learnset_len: 45,
     },
     SpeciesData {
@@ -28221,7 +28221,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70350,
+        learnset_start: 70352,
         learnset_len: 52,
     },
     SpeciesData {
@@ -28244,7 +28244,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70402,
+        learnset_start: 70404,
         learnset_len: 49,
     },
     SpeciesData {
@@ -28267,7 +28267,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70451,
+        learnset_start: 70453,
         learnset_len: 42,
     },
     SpeciesData {
@@ -28290,7 +28290,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70493,
+        learnset_start: 70495,
         learnset_len: 40,
     },
     SpeciesData {
@@ -28313,7 +28313,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70533,
+        learnset_start: 70535,
         learnset_len: 44,
     },
     SpeciesData {
@@ -28336,7 +28336,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70577,
+        learnset_start: 70579,
         learnset_len: 40,
     },
     SpeciesData {
@@ -28359,7 +28359,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[(Item::Tatsugirinite, Species::TatsugiriCurlyMega)],
-        learnset_start: 70617,
+        learnset_start: 70619,
         learnset_len: 32,
     },
     SpeciesData {
@@ -28382,7 +28382,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70649,
+        learnset_start: 70651,
         learnset_len: 32,
     },
     SpeciesData {
@@ -28405,7 +28405,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70681,
+        learnset_start: 70683,
         learnset_len: 32,
     },
     SpeciesData {
@@ -28428,7 +28428,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: Some((Species::Tatsugiri, Item::Tatsugirinite)),
         megas: &[],
-        learnset_start: 70713,
+        learnset_start: 70715,
         learnset_len: 32,
     },
     SpeciesData {
@@ -28451,7 +28451,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70745,
+        learnset_start: 70747,
         learnset_len: 76,
     },
     SpeciesData {
@@ -28474,7 +28474,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70821,
+        learnset_start: 70823,
         learnset_len: 52,
     },
     SpeciesData {
@@ -28497,7 +28497,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70873,
+        learnset_start: 70875,
         learnset_len: 70,
     },
     SpeciesData {
@@ -28520,7 +28520,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 70943,
+        learnset_start: 70945,
         learnset_len: 80,
     },
     SpeciesData {
@@ -28543,7 +28543,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71023,
+        learnset_start: 71025,
         learnset_len: 80,
     },
     SpeciesData {
@@ -28566,7 +28566,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71103,
+        learnset_start: 71105,
         learnset_len: 53,
     },
     SpeciesData {
@@ -28589,7 +28589,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71156,
+        learnset_start: 71158,
         learnset_len: 53,
     },
     SpeciesData {
@@ -28612,7 +28612,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71209,
+        learnset_start: 71211,
         learnset_len: 76,
     },
     SpeciesData {
@@ -28635,7 +28635,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71285,
+        learnset_start: 71287,
         learnset_len: 46,
     },
     SpeciesData {
@@ -28658,7 +28658,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71331,
+        learnset_start: 71333,
         learnset_len: 43,
     },
     SpeciesData {
@@ -28681,7 +28681,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71374,
+        learnset_start: 71376,
         learnset_len: 52,
     },
     SpeciesData {
@@ -28704,7 +28704,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71426,
+        learnset_start: 71428,
         learnset_len: 48,
     },
     SpeciesData {
@@ -28727,7 +28727,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71474,
+        learnset_start: 71476,
         learnset_len: 47,
     },
     SpeciesData {
@@ -28750,7 +28750,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71521,
+        learnset_start: 71523,
         learnset_len: 36,
     },
     SpeciesData {
@@ -28773,7 +28773,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71557,
+        learnset_start: 71559,
         learnset_len: 48,
     },
     SpeciesData {
@@ -28796,7 +28796,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71605,
+        learnset_start: 71607,
         learnset_len: 52,
     },
     SpeciesData {
@@ -28819,7 +28819,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71657,
+        learnset_start: 71659,
         learnset_len: 47,
     },
     SpeciesData {
@@ -28842,7 +28842,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71704,
+        learnset_start: 71706,
         learnset_len: 72,
     },
     SpeciesData {
@@ -28865,7 +28865,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71776,
+        learnset_start: 71778,
         learnset_len: 30,
     },
     SpeciesData {
@@ -28888,7 +28888,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71806,
+        learnset_start: 71808,
         learnset_len: 31,
     },
     SpeciesData {
@@ -28911,7 +28911,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[(Item::Baxcalibrite, Species::BaxcaliburMega)],
-        learnset_start: 71837,
+        learnset_start: 71839,
         learnset_len: 51,
     },
     SpeciesData {
@@ -28934,7 +28934,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: Some((Species::Baxcalibur, Item::Baxcalibrite)),
         megas: &[],
-        learnset_start: 71888,
+        learnset_start: 71890,
         learnset_len: 51,
     },
     SpeciesData {
@@ -28957,7 +28957,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71939,
+        learnset_start: 71941,
         learnset_len: 14,
     },
     SpeciesData {
@@ -28980,7 +28980,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71953,
+        learnset_start: 71955,
         learnset_len: 42,
     },
     SpeciesData {
@@ -29003,7 +29003,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 71995,
+        learnset_start: 71997,
         learnset_len: 46,
     },
     SpeciesData {
@@ -29026,7 +29026,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72041,
+        learnset_start: 72043,
         learnset_len: 39,
     },
     SpeciesData {
@@ -29049,7 +29049,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72080,
+        learnset_start: 72082,
         learnset_len: 42,
     },
     SpeciesData {
@@ -29072,7 +29072,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72122,
+        learnset_start: 72124,
         learnset_len: 40,
     },
     SpeciesData {
@@ -29095,7 +29095,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72162,
+        learnset_start: 72164,
         learnset_len: 61,
     },
     SpeciesData {
@@ -29118,7 +29118,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72223,
+        learnset_start: 72225,
         learnset_len: 73,
     },
     SpeciesData {
@@ -29141,7 +29141,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72296,
+        learnset_start: 72298,
         learnset_len: 68,
     },
     SpeciesData {
@@ -29164,7 +29164,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72364,
+        learnset_start: 72366,
         learnset_len: 50,
     },
     SpeciesData {
@@ -29187,7 +29187,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72414,
+        learnset_start: 72416,
         learnset_len: 45,
     },
     SpeciesData {
@@ -29210,7 +29210,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72459,
+        learnset_start: 72461,
         learnset_len: 48,
     },
     SpeciesData {
@@ -29233,7 +29233,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72507,
+        learnset_start: 72509,
         learnset_len: 36,
     },
     SpeciesData {
@@ -29256,7 +29256,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72543,
+        learnset_start: 72545,
         learnset_len: 32,
     },
     SpeciesData {
@@ -29279,7 +29279,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72575,
+        learnset_start: 72577,
         learnset_len: 35,
     },
     SpeciesData {
@@ -29302,7 +29302,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72610,
+        learnset_start: 72612,
         learnset_len: 60,
     },
     SpeciesData {
@@ -29325,7 +29325,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72670,
+        learnset_start: 72672,
         learnset_len: 50,
     },
     SpeciesData {
@@ -29348,7 +29348,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72720,
+        learnset_start: 72722,
         learnset_len: 54,
     },
     SpeciesData {
@@ -29371,7 +29371,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72774,
+        learnset_start: 72776,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29394,7 +29394,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72827,
+        learnset_start: 72829,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29417,7 +29417,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72880,
+        learnset_start: 72882,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29440,7 +29440,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72933,
+        learnset_start: 72935,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29463,7 +29463,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 72986,
+        learnset_start: 72988,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29486,7 +29486,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73039,
+        learnset_start: 73041,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29509,7 +29509,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73092,
+        learnset_start: 73094,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29532,7 +29532,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73145,
+        learnset_start: 73147,
         learnset_len: 53,
     },
     SpeciesData {
@@ -29555,7 +29555,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[(Regulation::MC, &[Move::MirrorCoat, Move::MetalBurst]), (Regulation::MD, &[Move::MirrorCoat, Move::MetalBurst])],
         mega_base: None,
         megas: &[],
-        learnset_start: 73198,
+        learnset_start: 73200,
         learnset_len: 50,
     },
     SpeciesData {
@@ -29578,7 +29578,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73248,
+        learnset_start: 73250,
         learnset_len: 51,
     },
     SpeciesData {
@@ -29601,7 +29601,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73299,
+        learnset_start: 73301,
         learnset_len: 54,
     },
     SpeciesData {
@@ -29624,7 +29624,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73353,
+        learnset_start: 73355,
         learnset_len: 47,
     },
     SpeciesData {
@@ -29647,7 +29647,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73400,
+        learnset_start: 73402,
         learnset_len: 43,
     },
     SpeciesData {
@@ -29670,7 +29670,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73443,
+        learnset_start: 73445,
         learnset_len: 43,
     },
     SpeciesData {
@@ -29693,7 +29693,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73486,
+        learnset_start: 73488,
         learnset_len: 55,
     },
     SpeciesData {
@@ -29716,7 +29716,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73541,
+        learnset_start: 73543,
         learnset_len: 55,
     },
     SpeciesData {
@@ -29739,7 +29739,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73596,
+        learnset_start: 73598,
         learnset_len: 55,
     },
     SpeciesData {
@@ -29762,7 +29762,7 @@ pub static SPECIES_DATA: [SpeciesData; 1294] = [
         banned_moves: &[],
         mega_base: None,
         megas: &[],
-        learnset_start: 73651,
+        learnset_start: 73653,
         learnset_len: 27,
     },
 ];

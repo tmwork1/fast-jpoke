@@ -1129,3 +1129,12 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - `solve_matrix_game` (RM+、相手の型が複数の世界なら世界ごとに別戦略) と `inner_nash_k` (内部ノードの値を混合均衡に)。既定オフ。
 - `SearchConfig.prune`: 内部ノードの αβ。子の乱数は (i, j) の番号で決まるので、根の scores・行列・Φ の増分・reseed 系列は枝刈りなしとビット一致。
   bot の実ログ 477 判断で手・評価値が一致、約 4 倍速い。統合側は `SUPPORTED` の "PRUNE" / "ROOT_MATRIX" で対応を知らせる。
+
+## jpoke 追従: スターアサルト・たこがため、ミラーアーマーの例外 (branch sync/unsupported、2026-12-22)
+- jpoke `feature/bot-feedback-unsupported` に追従。codegen を再生成し、技 2 つと揮発状態たこがためを移植。固定シナリオ 3 件
+  (`octolock_*`・`meteor_assault`) と fuzz の対象 (`supported/integration.json`) に追加。
+- ミラーアーマー: 発生源の無い低下 (`Battle.modify_stats` は常に source=None) で panic していた。jpoke も同じ盤面で
+  AttributeError になる誤りだったので、jpoke から直した。発生源の無い低下と、たこがためによる低下はそのまま受ける。
+- `MOVES` に 2 技増えたので、ゆびをふるの抽選候補 (= 同じ seed での結果) は以前と変わる。
+- 未解決 (両者で一致する挙動): 発生源の無い低下は、しろいきりで消え、まけんき・かちきを発動させる。盤面の同期に
+  `modify_stats` を使うと、画面のランクと一致しないことがある。

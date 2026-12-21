@@ -382,7 +382,7 @@ pub static AILMENT_DATA: [AilmentData; 8] = [
     },
 ];
 
-pub static VOLATILE_DATA: [VolatileData; 76] = [
+pub static VOLATILE_DATA: [VolatileData; 77] = [
     VolatileData {
         id: Volatile::None,
         forced: false,
@@ -692,6 +692,15 @@ pub static VOLATILE_DATA: [VolatileData; 76] = [
         id: Volatile::Stockpile,
         forced: false,
         handlers: &[],
+        lethal_handlers: &[],
+    },
+    VolatileData {
+        id: Volatile::Octolock,
+        forced: false,
+        handlers: &[
+            HandlerDecl { event: EventKind::Event(Event::OnTurnEnd), func: HandlerFn::VolOctolockLowerDefSpd, arg: HandlerArg::None, source: HandlerSource::Volatile, role: Role::Source, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnSwitchOut), func: HandlerFn::VolOctolockRemove, arg: HandlerArg::None, source: HandlerSource::Volatile, role: Role::Source, side: Side::Foe, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+        ],
         lethal_handlers: &[],
     },
     VolatileData {
