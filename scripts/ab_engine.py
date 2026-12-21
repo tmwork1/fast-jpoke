@@ -55,13 +55,15 @@ BOOST_KEYS = ["atk", "def", "spa", "spd", "spe", "acc", "eva"]   # 観測側の�
 def bot_imports():
     if not _bot.ensure_importable():
         sys.exit("poke-champ-bot が見つかりません (FJ_POKE_CHAMP_BOT_SRC に bot の src を指定)")
-    from poke_champ_bot import battle_state, decision, offline_eval, paths
-    from poke_champ_bot.meta import Meta
+    import importlib
+    m = lambda n: importlib.import_module(f"{_bot.PACKAGE}.{n}")  # noqa: E731
+    battle_state, decision, offline_eval, paths = (m(n) for n in ("battle_state", "decision", "offline_eval", "paths"))
+    Meta = m("meta").Meta
     return battle_state, decision, offline_eval, paths, Meta
 
 
 def bot_root() -> Path:
-    return Path(_bot.find_bot_src() or Path(sys.modules["poke_champ_bot"].__file__).parents[1]).parent
+    return Path(_bot.find_bot_src() or Path(sys.modules[_bot.PACKAGE].__file__).parents[1]).parent
 
 
 def load_team(path: Path, bs) -> list:
