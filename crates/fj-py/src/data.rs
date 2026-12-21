@@ -219,24 +219,16 @@ pub fn get_mega_base(mega_name: &str) -> Option<(&'static str, &'static str)> {
     mega::mega_base(s).map(|(b, i)| (b.name(), i.name()))
 }
 
-/// jpoke `get_mega_forms` と同値 (`{stone: mega}`、毎回新しい dict)。`loose=True`: 括弧なし名で未登録なら
-/// `strip_form(base)==name` の全フォルムの和 (POKEDEX 順に dict.update。同じストーンは後勝ち)。
+/// jpoke `get_mega_forms` と同値 (`{stone: mega}`、毎回新しい dict)。フォルム違い種族は接尾辞なしの名前
+/// (`"シャリタツ"`) でも引ける (jpoke 2026-12-21 以降。完全一致を優先、同じストーンは先に現れるフォルム)。
+/// `loose` は互換のため受けるだけ (旧: 括弧なし名でフォルムの和。jpoke が同等の解決をするようになったので無効)。
 #[pyfunction]
 #[pyo3(signature = (name, *, loose = false))]
 pub fn get_mega_forms(py: Python<'_>, name: &str, loose: bool) -> PyResult<Py<PyAny>> {
+    let _ = loose;
     let out = PyDict::new(py);
-    let forms = Species::from_name(name).map_or(&[][..], mega::mega_forms);
-    for (stone, m) in forms {
+    for (stone, m) in mega::mega_forms_by_name(name) {
         out.set_item(stone.name(), m.name())?;
-    }
-    if loose && forms.is_empty() && !name.contains('(') {
-        for s in Species::ALL {
-            if strip_form(s.name()) == name {
-                for (stone, m) in mega::mega_forms(s) {
-                    out.set_item(stone.name(), m.name())?;
-                }
-            }
-        }
     }
     Ok(out.into_any().unbind())
 }

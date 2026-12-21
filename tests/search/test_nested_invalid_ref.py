@@ -2,9 +2,9 @@
 
 自分 (席 0) の とんぼがえり で交代フェーズの観測 (相手は後攻・生存 → `_mask_command` で required=MOVE) から
 探索すると、探索 sim で自分の交代先 (HP 1) が相手の技で倒れ、ターン末の自分の交代で入れ子探索が走る。
-入れ子の obs2 では相手の候補が from_observation 補完の SWITCH になり、required=MOVE と不一致で
-`InvalidCommandError` が `evaluate_commands` まで抜ける。Rust 側 `fj-search` の
-`search::tests::nested_inner_invalid_command` が同じ局面で `Abort::Invalid` (同じ席・コマンド) を確認する。
+入れ子の obs2 では相手の候補が from_observation 補完の SWITCH になる。以前は required=MOVE と不一致で
+`InvalidCommandError` が抜けたが、jpoke 2026-12-21 の `_filter_resume_commands` で再開 step では捨てられ、
+スコアが返る。Rust 側 `fj-search` の `search::tests::nested_inner_invalid_command` が同じ局面で同じ値 (bit 一致) を確認する。
 
 `python -m tests.search.test_nested_invalid_ref` で jpoke の結果を表示 (pytest `test_nested_invalid_ref` も同じ)。
 """
@@ -62,9 +62,13 @@ def run():
     raise RuntimeError("交代要求が来なかった")
 
 
+EXPECTED = {"SWITCH_1": -1.7617021276595743, "SWITCH_2": -1.7568665377176014}
+
+
 def test_nested_invalid_ref():
     kind, detail = run()
-    assert kind == "invalid", detail
+    assert kind == "scores", detail
+    assert detail == EXPECTED
 
 
 if __name__ == "__main__":

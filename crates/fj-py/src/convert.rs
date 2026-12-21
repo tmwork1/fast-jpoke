@@ -7,7 +7,8 @@ use fj_core::fj_data::{
 };
 use fj_core::log::json::J;
 use fj_core::{
-    BattleOption, Command, CriticalMode, DamageRoll, Gender, HpPolicy, Pokemon, PokemonBuild, Stat,
+    BattleOption, Command, CriticalMode, DamageRoll, EstimateEvs, Gender, HpPolicy,
+    ObservationEstimate, Pokemon, PokemonBuild, Stat,
 };
 use fj_search::{Belief, BeliefBuild};
 use pyo3::exceptions::{PyTypeError, PyValueError};
@@ -200,6 +201,93 @@ fn moves_list(v: &Bound<'_, PyAny>) -> PyResult<Vec<Move>> {
     }
     for x in xs {
         out.push(move_id(&x.extract::<String>()?)?);
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------- ObservationEstimate
+
+/// 属性 (jpoke / fast_jpoke の `ObservationEstimate`、任意のオブジェクト) または Mapping のキーを読む。無ければ None。
+fn attr_or_key<'py>(obj: &Bound<'py, PyAny>, key: &str) -> PyResult<Option<Bound<'py, PyAny>>> {
+    let v = if let Ok(d) = obj.cast::<PyDict>() {
+        d.get_item(key)?
+    } else if obj.hasattr(key)? {
+        Some(obj.getattr(key)?)
+    } else if obj.hasattr("get")? && obj.hasattr("items")? {
+        Some(obj.call_method1("get", (key,))?)
+    } else {
+        None
+    };
+    Ok(v.filter(|v| !v.is_none()))
+}
+
+/// jpoke `ObservationEstimate` 相当 (属性 nature / evs / item / ability / moves / selected を持つオブジェクト、
+/// または同じキーの Mapping)。jpoke と同じく `""`・空 dict・空リストは未指定扱い。
+/// evs: 6 要素リスト = 全置換、`{stat: 0..32}` = 指定分だけ (未指定は 0)。moves は何個でもよい (補うのは計 4 つまで)。
+pub fn observation_estimate(obj: &Bound<'_, PyAny>) -> PyResult<ObservationEstimate> {
+    let mut e = ObservationEstimate::default();
+    let name = |k: &str| -> PyResult<String> {
+        match attr_or_key(obj, k)? {
+            Some(v) => opt_str(&v, k),
+            None => Ok(String::new()),
+        }
+    };
+    let n = name("nature")?;
+    if !n.is_empty() {
+        e.nature = Some(nature(&n)?);
+    }
+    let it = name("item")?;
+    if !it.is_empty() {
+        e.item = Some(item(&it)?);
+    }
+    let ab = name("ability")?;
+    if !ab.is_empty() {
+        e.ability = Some(ability(&ab)?);
+    }
+    if let Some(v) = attr_or_key(obj, "evs")? {
+        if v.is_instance_of::<PyDict>() || v.hasattr("items")? {
+            let mut p = [None; 6];
+            for (k, x) in mapping_items(&v)? {
+                let st = stat(&k.extract::<String>()?)?;
+                if st.idx() >= 6 {
+                    return Err(bad(format!("evs: {} は指定できない", st.name())));
+                }
+                let i: i64 = x.extract()?;
+                p[st.idx()] = Some(
+                    u8::try_from(i).map_err(|_| bad(format!("evs: 0..255 の整数が必要 ({i})")))?,
+                );
+            }
+            e.evs = Some(EstimateEvs::Partial(p));
+        } else {
+            e.evs = Some(EstimateEvs::Full(six_stats(&v, "evs", [0; 6])?));
+        }
+    }
+    if let Some(v) = attr_or_key(obj, "moves")? {
+        for x in sequence_items(&v, "moves")? {
+            e.moves.push(move_id(&x.extract::<String>()?)?);
+        }
+    }
+    if let Some(v) = attr_or_key(obj, "selected")? {
+        e.selected = v.is_truthy()?;
+    }
+    Ok(e)
+}
+
+/// `{相手 team の添字: 推定値}` (Mapping) → `(添字, ObservationEstimate)` の列 (挿入順)。None は空。
+pub fn observation_estimates(
+    obj: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Vec<(u8, ObservationEstimate)>> {
+    let mut out = Vec::new();
+    let Some(obj) = obj.filter(|o| !o.is_none()) else {
+        return Ok(out);
+    };
+    for (k, v) in mapping_items(obj)? {
+        let i: i64 = k
+            .extract()
+            .map_err(|_| PyTypeError::new_err("estimates: キーは相手 team の添字 (int)"))?;
+        let i =
+            u8::try_from(i).map_err(|_| bad(format!("相手 team の範囲外の index です: {i}")))?;
+        out.push((i, observation_estimate(&v)?));
     }
     Ok(out)
 }

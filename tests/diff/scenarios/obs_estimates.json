@@ -1,0 +1,23 @@
+{
+ "name": "obs_estimates",
+ "note": "観測の推定値 (jpoke ObservationEstimate, 2026-12-21): 性格・努力値 (dict / list)・未公開の特性/持ち物・技の補完・未登場個体の選出残し。とんぼがえりの割り込み交代 (再開 step) も通る",
+ "seed": 21,
+ "teams": [
+  [{"name": "ガブリアス", "moves": ["じしん", "ドラゴンクロー", "とんぼがえり"]},
+   {"name": "カイリュー", "moves": ["しんそく", "ドラゴンクロー"]},
+   {"name": "メタグロス", "moves": ["コメットパンチ", "とんぼがえり"]}],
+  [{"name": "ウインディ", "ability": "いかく", "item": "オボンのみ", "moves": ["フレアドライブ", "しんそく", "とんぼがえり"]},
+   {"name": "サーフゴー", "moves": ["ゴールドラッシュ", "シャドーボール"]},
+   {"name": "カビゴン", "ability": "あついしぼう", "moves": ["のしかかり", "じしん"]}]
+ ],
+ "commands": [["MOVE_2", "SWITCH_0", "MOVE_0", "MOVE_1", "MOVE_1"], ["MOVE_2", "SWITCH_2", "MOVE_0"]],
+ "max_turns": 12,
+ "strict": false,
+ "obs_estimates": [
+  {"0": {"nature": "いじっぱり", "evs": {"atk": 32, "spe": 32}, "item": "こだわりスカーフ", "ability": "もらいび",
+         "moves": ["インファイト", "しんそく", "ワイルドボルト", "フレアドライブ", "じしん"]},
+   "1": {"selected": true, "evs": [32, 0, 0, 32, 0, 2], "nature": "ひかえめ"},
+   "2": {"selected": true, "item": "たべのこし", "ability": "めんえき"}},
+  {"1": {"selected": true, "nature": "ようき", "evs": {"hp": 16}}, "2": {"moves": ["じしん"]}}
+ ]
+}

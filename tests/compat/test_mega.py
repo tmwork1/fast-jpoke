@@ -19,8 +19,8 @@ def test_py_small():
 
 
 def test_loose():
-    # シャリタツは (そった) だけ登録。括弧なし名は loose でフォルムの和、括弧付き未登録名は対象外
-    assert py_get_mega_forms("シャリタツ") == {}
+    # シャリタツは (そった) だけ登録。括弧なし名でも引ける (jpoke 2026-12-21)、括弧付き未登録名は対象外。loose は無効
+    assert py_get_mega_forms("シャリタツ") == {"シャリタツナイト": "メガシャリタツ"}
     assert py_get_mega_forms("シャリタツ", loose=True) == {"シャリタツナイト": "メガシャリタツ"}
     assert py_get_mega_forms("シャリタツ(たれた)", loose=True) == {}
     assert py_get_mega_forms("リザードン", loose=True) == py_get_mega_forms("リザードン")

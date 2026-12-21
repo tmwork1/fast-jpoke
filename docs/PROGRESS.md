@@ -72,10 +72,8 @@
   depth 3 を常用するなら growth を `probe_result(...).depth_seconds` の depth3/depth2 比 p90 で再調整。
 
 ### 残課題
-- 上記 1 (depth 3 の IndexError) は jpoke 側のバグ。fj は意味論を合わせて `MoveIndexError` を送出し (bot は heuristic に落ちる)、
-  Rust の panic メッセージは stderr に出さない (fj-py の panic フック。`FAST_JPOKE_PANIC_TRACE=1` で表示)。上流で直したら追従する。
-- jpoke との API 差: 控えのなげつける (持ち物なし) の `calc_damages` は jpoke [0] / fj ValueError。
-  `FastSimulator` は未移植効果・対戦中 unsupported/panic を SimError (jpoke より厳格)、seed は u32、bot-full/bot-shadow 方策は非対応。
+- 上記 1 (depth 3 の IndexError) と控えのなげつけるの API 差は jpoke 2026-12-21 の修正に追従して解消 (末尾「jpoke 追従 2026-12-21」)。
+- `FastSimulator` は未移植効果・対戦中 unsupported/panic を SimError (jpoke より厳格)、seed は u32、bot-full/bot-shadow 方策は非対応。
 - bot の growth 未調整・depth 3 到達率 (逐次 38%)。Python 3.12 以上では `sum` の補償加算で blend の最終ビットが変わりうる (F5)。
 - `bench_search sample` は Windows 専用。
 
@@ -1034,3 +1032,59 @@ jpoke `core/lethal.py` (計算エンジン) と `handlers/lethal.py` の LethalF
   uv venv (CPython 3.11.15 / 3.13.11) に入れ、README の使用例が全て動くことを確認。
 - README を全面改訂 (概要・ビルド・使用例・速度・一致保証)。冒頭にサマリ節を追加。
 
+
+## jpoke 追従 2026-12-21 (ブランチ sync/jpoke-2026-12-21、jpoke 230614bef..b81c35672)
+
+`../jpoke/.internal/api_feedback/fast_jpoke_sync.md` の 5 件。codegen (`gen.py` / `gen_core.py` / `gen_compat.py --check`) は差分なし。
+
+### 対応
+1. **`calc_damages` の控え攻撃側**: fj は元から常に ValueError。文言を jpoke に合わせた (`… は場に出ていないため、ダメージを計算できません。`)。
+   「控えのなげつける」の API 差は解消。
+2. **`get_mega_forms` の接尾辞なし名**: `fj_data::mega::mega_forms_by_name` (完全一致優先 → `MEGA_STONES` 走査順で base を初出順、
+   同じストーンは先勝ち = jpoke `_MEGA_FORMS_BY_SPECIES`)。`get_mega_forms(name, loose=)` の `loose` は互換のため受けるだけ (無効)。
+   compat の Python 版も同じ規則。全種族 + 接尾辞なし名で jpoke と一致。`integrations.mega.mega_forms("シャリタツ", idx)` は
+   `["メガシャリタツ"]` になる (bot の team_preview も jpoke 経由で同じ結果)。
+3. **再開 step (`_filter_resume_commands`)**: `Battle::try_step` は `!is_new_turn()` なら `filter_resume_commands` で席ごとに
+   `Option<Command>` に絞り、捨てた席は検証も予約もしない (`step_inner` は `[Option<Command>; 2]`)。
+4. **turn_controller**: `run_switch_phase` 末尾で未消費の予約済み交代を実行、`run_move_phase` は観測由来盤面で予約の無い枠を
+   (割り込み解決も含め) 飛ばす、`step_inner` 末尾で `is_new_turn()` なら残り予約を全破棄。
+   - jpoke 参照局面 `tests/search/test_nested_invalid_ref.py` は InvalidCommand → スコアに変わり、fj も同値 (bit 一致、Rust
+     `nested_inner_invalid_command` を更新)。固定 core parity (`tests/search/data/core_parity.json`) を新 jpoke で再生成
+     (`extras-d2-23` の SWITCH_1 だけ変化、fj と一致)。
+   - **depth 3 の MoveIndexError**: 以前の再現 (記録 100 + 生成 100、瀕死除外 193 局面、max_depth=3・締切なし、並列 8) で
+     例外 23 → **0**。slow テストを `test_depth3_resume_step_has_no_move_slot_error` (逐次 = 並列、depth 3 完走) に置換。
+     `MoveIndexError` 型は残す (想定外の内部エラー用)。
+5. **観測の推定値**: fj-core `ObservationEstimate` / `EstimateEvs` (state/battle.rs)、`Battle::set_observation_estimates(observer, &[(idx, est)])`
+   (範囲外は Err)、`Battle.obs_estimates: [Option<Arc<[Option<ObservationEstimate>; 6]>>; 2]` (複製で共有)。`mask_seat` /
+   `mask_pokemon` / `mask_ability` / `mask_item` / `mask_moves` / `mask_command` を jpoke と同じ埋め方に (dict 努力値は jpoke と同じく
+   set_evs 2 回 = keep_ratio の丸め 2 回、補った技は revealed=false・計 4 つまで、選出は添字順に n_selected まで、候補手は
+   本来の合法手に MOVE_x / SWITCH があるときだけ)。
+   - fj 独自: 観測由来の盤面 (`build_observation` の結果) には推定値を持たせない (再マスクしないので不要。探索 sim の複製で
+     Arc の参照カウントを触らない)。推定値の登録がある席は `policy_commands` の近道を使わず観測を作る。
+   - PyO3: `fj.Battle.set_observation_estimates(observer, {idx: est} | None)`。est は `fast_jpoke.ObservationEstimate`
+     (python/fast_jpoke/observation.py、jpoke と同じ frozen dataclass)・jpoke の `ObservationEstimate`・同じキーの dict のどれでも可。
+   - `integrations.poke_champ_bot.decision`: `tunables()` に `OBS_FULL_LINEUP` / `OBS_KEEP_STATS` (既定 0)、`register_obs_estimates`
+     (bot `_register_obs_estimates` 5f6f94b と同じ規則)、`build_battle/probe/probe_result(..., estimates=None)` (None = bot の OBS_* に従う)。
+
+### 差分テスト
+- シナリオに `obs_estimates` (席ごと `{添字: {nature, evs, item, ability, moves, selected}}`) を追加し、jpoke / fj の両ランナー
+  (通常・観測) で登録。固定シナリオ `scenarios/obs_estimates.json` (推定値の全種 + とんぼがえりの再開 step)。
+- 観測差分の継続 step (`_cont`) は jpoke 側も再開時は `_filter_resume_commands` 後に検証 (Battle.step と同じ)。
+- bot A/B (jpoke `_probe` vs fj `probe`, OBS_* 3 通り、深さ固定・締切なし): depth 1 75 局面 × 3、depth 2 9 局面 × 3 とも
+  ビット一致。pytest `test_probe_obs_estimates_match_bot` (3 通り)。
+
+### テスト結果
+- `bash scripts/check.sh` 緑 (cargo test fj-core 426 / fj-data 6 / fj-search 27 + core_parity 1、pytest 240)。
+- `pytest -m slow` 1,405 passed (core parity 1,000 局面は新 jpoke で生成して全一致)。
+- `FJ_FUZZ_START=40000 FJ_FUZZ_N=1500 pytest tests/diff -k fuzz`: 9,000 passed (diff 3 種 + observe 3 種、不一致 0)。
+
+### 性能 (同じ機械で master と交互に計測。負荷のゆらぎ ±10% 程度)
+| 項目 | master | 本ブランチ |
+|---|---|---|
+| play_out champ (µs/step) | 4.09〜4.34 | 4.04〜4.32 |
+| Battle clone / branch (ns) | 667〜746 / 430〜562 | 624〜762 / 647〜787 |
+| probe depth 1 中央値 (200 局面) | 155 µs | 166 µs |
+| probe depth 2 完走 逐次 中央値 / p95 | 16.6 / 186 ms | 19.0 / 256 ms |
+- step はほぼ同等。branch は 1 回あたり +150〜200 ns 程度遅く見える (Battle が 16 B 増。原因未特定)。depth 2 の増分は
+  再開 step で以前は打ち切られていた入れ子探索が最後まで進む分 (InvalidCommand/MoveIndexError が無くなった) を含む。
+- depth 3 (193 局面、締切なし、並列 8): 中央値 258 ms / p90 3.6 s / max 26 s、例外 0。

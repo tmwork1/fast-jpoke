@@ -5,7 +5,7 @@
 前処理 (想定選出・kwargs・同期値) は bot と同じ規則を fast_jpoke のデータで行い、探索は `fj.Battle.probe`
 (反復深化・入れ子の割り込み交代 = Nested・相手の応手の集約・葉の補正) に任せる。
 
-TUNABLE (SWITCH_OHKO_PENALTY 以外の探索系: DEFAULT_GROWTH, OPP_WORST_WEIGHT, WIN_VALUE, ACTION_MAX_DEPTH, EVAL_*)
+TUNABLE (SWITCH_OHKO_PENALTY 以外の探索系: DEFAULT_GROWTH, OPP_WORST_WEIGHT, WIN_VALUE, ACTION_MAX_DEPTH, EVAL_*, OBS_*)
 は呼び出しごとに bot の `decision` モジュールの現在値を読む (config/algorithm.json・`apply_params` が効く)。
 bot が import できない環境では bot の既定値を使う。
 
@@ -23,8 +23,8 @@ import fast_jpoke as fj
 from fast_jpoke.integrations.poke_champ_bot._bot import bot_module, try_bot_module
 from fast_jpoke.integrations.poke_champ_bot.mega import mega_name
 
-__all__ = ["N_SELECTED", "DEFAULTS", "tunables", "search_config", "build_battle", "probe", "probe_result",
-           "choose_action", "choose_switch"]
+__all__ = ["N_SELECTED", "DEFAULTS", "tunables", "search_config", "build_battle", "register_obs_estimates",
+           "probe", "probe_result", "choose_action", "choose_switch"]
 
 N_SELECTED = 3
 _MAX_MOVES = 4
@@ -34,6 +34,7 @@ _FALLBACK_MOVE = "たいあたり"
 DEFAULTS: dict[str, float] = {
     "SWITCH_OHKO_PENALTY": 3.0, "MEGA_BONUS": 0.15, "DEFAULT_GROWTH": 100.0, "OPP_WORST_WEIGHT": 1.0,
     "WIN_VALUE": 100.0, "ACTION_MAX_DEPTH": 2, "EVAL_BOOST_W": 0.0, "EVAL_STATUS_W": 0.0,
+    "OBS_FULL_LINEUP": 0.0, "OBS_KEEP_STATS": 0.0,
 }
 
 
@@ -169,9 +170,35 @@ def _apply_field(battle: Any, state: Any) -> None:
             pass
 
 
+def register_obs_estimates(battle: Any, opp_mons: Sequence[tuple[Any, Any | None]], *,
+                           full_lineup: bool, keep_stats: bool) -> None:
+    """bot `decision._register_obs_estimates` (bot 5f6f94b) と同じ規則で、席 0 の観測の推定値を登録する。
+    ``opp_mons`` は相手チームの並び (`battle.team(1)` と同順、先頭 = 場) の (OpponentMonState, PokemonBuild | None)。
+    - keep_stats: 推定型の性格・努力値を観測に残す (jpoke の観測は まじめ・努力値0 に隠す)。
+    - full_lineup: HP が残る相手 (未登場の補った個体を含む) を観測の選出に残す (偽の確定勝ちを防ぐ)。"""
+    if not (full_lineup or keep_stats):
+        return
+    est = {}
+    for j, (st, b) in enumerate(opp_mons):
+        kw: dict = {}
+        if keep_stats and b is not None:
+            kw.update(nature=b.nature, evs=dict(b.evs) if b.evs else None)
+        if full_lineup and st.hp_ratio > 0:
+            kw["selected"] = True
+        if kw:
+            est[j] = fj.ObservationEstimate(**kw)
+    if est:
+        battle.set_observation_estimates(0, est)
+
+
 def build_battle(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *,
-                 lead: int | None) -> tuple[Any, list[int]]:
-    """bot `_probe` の 1〜3 (:369-400): 同期済みの `fj.Battle` と自分の選出 `sel` (手持ち添字、先頭 = 場)。"""
+                 lead: int | None, params: Mapping[str, float] | None = None,
+                 estimates: Mapping[int, Any] | None = None) -> tuple[Any, list[int]]:
+    """bot `_probe` の 1〜3 (:369-400): 同期済みの `fj.Battle` と自分の選出 `sel` (手持ち添字、先頭 = 場)。
+
+    観測の推定値: ``estimates`` (`{相手 team の添字: ObservationEstimate}`。jpoke / fast_jpoke どちらの型でも可) を
+    渡せばそれを登録する。None なら bot の `OBS_FULL_LINEUP` / `OBS_KEEP_STATS` (``params`` か bot の現在値。既定 0 = 登録
+    しない) に従って `register_obs_estimates` で作る (bot `_register_obs_estimates` と同じ)。"""
     own = state.own
     lead = own.active if lead is None else lead
     sel = [lead] + [i for i in own.selected if i != lead]
@@ -202,15 +229,22 @@ def build_battle(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any],
         hp = 0 if st.hp_ratio <= 0 else max(1, round(m["max_hp"] * min(1.0, st.hp_ratio)))
         _sync_mon(battle, 1, j, m["max_hp"], hp, st.ailment, st.boosts, j == opp_active)
     _apply_field(battle, state)
+    if estimates is not None:
+        battle.set_observation_estimates(0, estimates)
+    else:
+        p = tunables() if params is None else {**DEFAULTS, **params}
+        register_obs_estimates(battle, [(st, builds.get(st.species)) for st, _ in lineup[:n_sel]],
+                               full_lineup=bool(p["OBS_FULL_LINEUP"]), keep_stats=bool(p["OBS_KEEP_STATS"]))
     return battle, sel
 
 
 def probe_result(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *, lead: int | None,
                  max_depth: int, time_limit: float | None, growth: float | None,
                  risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
-                 threads: int | None = None, interrupt: str = "nested") -> Any:
+                 threads: int | None = None, interrupt: str = "nested",
+                 estimates: Mapping[int, Any] | None = None) -> Any:
     """`probe` の `fj.ProbeResult` 版 (到達深さ・ノード数・深さごとの秒を見る用)。"""
-    battle, sel = build_battle(state, own_team, builds, lead=lead)
+    battle, sel = build_battle(state, own_team, builds, lead=lead, params=params, estimates=estimates)
     if risks_out is not None:
         risks_out.update(battle.switch_risks(0, sel))
     cfg = search_config(max_depth=max_depth, time_limit=time_limit, growth=growth, params=params,
@@ -221,10 +255,13 @@ def probe_result(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any],
 def probe(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any], *, lead: int | None,
           max_depth: int, time_limit: float, growth: float | None,
           risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
-          threads: int | None = None, interrupt: str = "nested") -> dict:
-    """bot `decision._probe` の差し替え (同じ引数・戻り値)。``threads`` は根の並列数 (None = 逐次。結果は同じ)。"""
+          threads: int | None = None, interrupt: str = "nested",
+          estimates: Mapping[int, Any] | None = None) -> dict:
+    """bot `decision._probe` の差し替え (同じ引数・戻り値)。``threads`` は根の並列数 (None = 逐次。結果は同じ)。
+    ``estimates`` は `build_battle` 参照 (None = bot の OBS_* に従う)。"""
     res = probe_result(state, own_team, builds, lead=lead, max_depth=max_depth, time_limit=time_limit,
-                       growth=growth, risks_out=risks_out, params=params, threads=threads, interrupt=interrupt)
+                       growth=growth, risks_out=risks_out, params=params, threads=threads, interrupt=interrupt,
+                       estimates=estimates)
     cmd = _command_cls()
     return {cmd[k]: v for k, v in res.scores.items()}
 

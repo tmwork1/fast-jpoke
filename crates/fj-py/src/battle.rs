@@ -547,6 +547,22 @@ impl PyBattle {
                 .map_err(PyValueError::new_err)
         })
     }
+    /// jpoke `Battle.set_observation_estimates(observer, estimates)`: 席 `observer` の観測 (`probe` の探索を含む)
+    /// で相手の未公開情報 (性格・努力値・未公開の特性/持ち物/技・未登場の選出) の代わりに入れる推定値を登録する。
+    /// estimates: `{相手 team の添字: ObservationEstimate}` (jpoke の `ObservationEstimate`・`fast_jpoke.ObservationEstimate`・
+    /// 同じキーの dict のいずれでもよい)。None / 空なら登録を消す。範囲外の添字は ValueError。
+    #[pyo3(signature = (observer, estimates))]
+    fn set_observation_estimates(
+        &mut self,
+        observer: u8,
+        estimates: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<()> {
+        Self::check_seat(observer)?;
+        let est = convert::observation_estimates(estimates)?;
+        self.inner
+            .set_observation_estimates(observer, &est)
+            .map_err(bad)
+    }
     /// fj-search `policy::switch_risks` → `{team 添字: 被ダメ率}` (sel 順)。
     fn switch_risks(&mut self, py: Python<'_>, seat: u8, sel: Vec<u8>) -> PyResult<Py<PyAny>> {
         Self::check_seat(seat)?;

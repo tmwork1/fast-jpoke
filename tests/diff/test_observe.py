@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 
 from tests.diff.fj_runner import is_unimplemented, native
-from tests.diff.jpoke_runner import ScriptedPlayer, build_pokemon
+from tests.diff.jpoke_runner import ScriptedPlayer, apply_obs_estimates, build_pokemon
 from tests.diff.jpoke_hooks import install_recording_random
 from tests.diff.normalize import _diff, snapshot_from_jpoke
 from tests.diff.scenario import list_scenarios, load_scenario, normalize_scenario, to_json
@@ -137,14 +137,16 @@ class ObservingPlayer(ScriptedPlayer):
         if not a0 or not a1:
             return None
         from jpoke import Command
-        cmds = [Command[a0[0]], Command[a1[0]]]
-        for i, c in enumerate(cmds):
-            if not b.command_manager.validate_command_at(i, c):
+        cmds = {b.players[0]: Command[a0[0]], b.players[1]: Command[a1[0]]}
+        # 割り込み交代待ちからの再開 step は先に絞り込み、捨てたコマンドは検証しない (Battle.step と同じ)
+        kept = cmds if b.is_new_turn() else b._filter_resume_commands(cmds)
+        for i, p in enumerate(b.players):
+            if not b.command_manager.validate_command_at(i, kept.get(p)):
                 return {"invalid": i}
         n = len(b.event_logger.logs)
         self._frozen = True
         try:
-            b.step({b.players[0]: cmds[0], b.players[1]: cmds[1]})
+            b.step(cmds)
         finally:
             self._frozen = False
         snap = snapshot_from_jpoke(b, n)
@@ -162,6 +164,7 @@ def run_observe_jpoke(scenario: dict[str, Any]) -> list[dict[str, Any]]:
             ply.team.append(build_pokemon(spec))
         players.append(ply)
     battle = Battle(*players, seed=scenario["seed"], **scenario["options"])
+    apply_obs_estimates(battle, scenario)
     install_recording_random(battle)
     battle.start()
     max_turns = scenario["max_turns"]

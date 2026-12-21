@@ -378,7 +378,7 @@ impl Battle {
     }
     /// `query_calc_damages` の fallible 版 (PyO3 用)。攻撃側が場に居なければ実行前に `Err`
     /// (jpoke は `foe(attacker)` の ValueError。fj の `foe` は panic で、技ハンドラ登録の途中で盤面が壊れる)。
-    /// jpoke との差: 道具なしの なげつける だけは jpoke が foe を引かず `[0]` を返す (fj は Err)。
+    /// 攻撃側が場に居なければ技・持ち物によらず Err (jpoke 2026-12-21 以降の `ValueError` と同じ契約・文言)。
     pub fn try_query_calc_damages(
         &mut self,
         att: MonRef,
@@ -388,7 +388,7 @@ impl Battle {
     ) -> Result<DamageRolls, String> {
         if !self.is_active(att) {
             return Err(format!(
-                "{} は場に出ていないため、相手のポケモンを特定できません。",
+                "{} は場に出ていないため、ダメージを計算できません。",
                 self.mon(att).name().name()
             ));
         }

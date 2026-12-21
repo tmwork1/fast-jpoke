@@ -39,8 +39,16 @@ impl Battle {
     /// 探索 sim (Nested の入れ子交代) と PyO3 `Battle.step` が使う。開始前の呼び出しは panic のまま。
     /// 型検査に加え、範囲外の技スロット・交代先 (`command_in_range`) も実行前に `Err` にする
     /// (jpoke は実行途中の IndexError。fj は panic で盤面が壊れるため)。
+    /// 割り込み交代待ちの盤面からの再開 (`!is_new_turn()`) では、先に `filter_resume_commands` で
+    /// 意味を持つコマンドだけに絞り、捨てたコマンドは検証しない (jpoke `_filter_resume_commands`)。
     pub fn try_step(&mut self, cmds: [Command; 2]) -> Result<(), InvalidCommand> {
-        for (seat, &cmd) in cmds.iter().enumerate() {
+        let cmds = if self.is_new_turn() {
+            cmds.map(Some)
+        } else {
+            self.filter_resume_commands(cmds)
+        };
+        for (seat, cmd) in cmds.iter().enumerate() {
+            let Some(cmd) = *cmd else { continue };
             if !self.validate_command(seat as u8, cmd) || !self.command_in_range(seat as u8, cmd) {
                 return Err(InvalidCommand {
                     seat: seat as u8,
@@ -52,6 +60,35 @@ impl Battle {
         self.step_inner(cmds);
         Ok(())
     }
+    /// `Battle._filter_resume_commands` (`core/battle.py`): 割り込み交代待ちの盤面から再開する step の
+    /// コマンドを絞る (探索 sim の入れ子探索)。`None` = その席のコマンドは捨てる (予約しない)。
+    /// - 割り込みが保留中の席: 交代コマンドだけ残す (割り込みの解決で消費される)。
+    /// - 保留中でない席: 予約が残っていれば捨てる。空なら残す (観測は相手の予約を隠すため)。ただし交代は
+    ///   未交代かつ行動順が未決定 (`action_order` に交代以外で入った席が無い) のときだけ。
+    pub fn filter_resume_commands(&self, cmds: [Command; 2]) -> [Option<Command>; 2] {
+        let order_decided = self
+            .tc
+            .action_order
+            .iter()
+            .any(|&i| !self.state(i).has_switched);
+        let mut out = [None; 2];
+        for (seat, &c) in cmds.iter().enumerate() {
+            let st = self.state(seat as u8);
+            let keep = if st.has_interrupt() {
+                c.is_switch()
+            } else if st.command_reserved() {
+                false
+            } else if c.is_switch() {
+                !st.has_switched && !order_decided
+            } else {
+                true
+            };
+            if keep {
+                out[seat] = Some(c);
+            }
+        }
+        out
+    }
     /// `Battle.step()` (commands=None): 行動コマンドを `self.policies` で解決して 1 ターン進める
     /// (`core/battle.py:1272-1274` → `resolve_command("action")`)。
     pub fn step_auto(&mut self) {
@@ -60,7 +97,7 @@ impl Battle {
         }
         let cmds = self.resolve_action_commands();
         self.use_command_snapshot = false;
-        self.step_inner(cmds);
+        self.step_inner(cmds.map(Some));
     }
     /// `play_out(max_turns)` (`core/battle.py:1302-1321`)。開始済みであること (選出は `start` の引数)。
     /// 行動・交代とも `self.policies` に従う。
@@ -72,14 +109,16 @@ impl Battle {
     }
 
     /// `TurnController.step` (`core/turn_controller.py:162-204`)。
-    fn step_inner(&mut self, cmds: [Command; 2]) {
+    fn step_inner(&mut self, cmds: [Option<Command>; 2]) {
         assert!(
             self.turn >= 0,
             "Battle is not started. Call battle.start() before step()."
         );
         crate::prof!("step.begin_turn", self.begin_turn());
         for (seat, c) in cmds.into_iter().enumerate() {
-            self.states[seat].reserve_command(c);
+            if let Some(c) = c {
+                self.states[seat].reserve_command(c);
+            }
         }
         crate::prof!("step.switch_phase", self.run_switch_phase());
         crate::prof!("step.action_order", self.resolve_action_order_phase());
@@ -89,6 +128,13 @@ impl Battle {
         crate::prof!("step.move_phase", self.run_move_phase());
         crate::prof!("step.end_phase", self.run_end_phase());
         self.discard_stale_commands();
+        // ターンを終えた時点で残る予約は使われなかったもの (再開 step の交代が交代せずに残った等)。
+        // 次ターンへ持ち越さない (jpoke `TurnController.step` 末尾)。
+        if self.is_new_turn() {
+            for st in self.states.iter_mut() {
+                st.clear_reserved_commands();
+            }
+        }
     }
 
     /// `can_continue(max_turns)` (`core/battle.py:1323`)。
@@ -186,7 +232,7 @@ impl Battle {
             .iter()
             .map(|m| m.seat())
             .collect();
-        for idx in order {
+        for &idx in order.iter() {
             if self.winner.is_some() {
                 break;
             }
@@ -201,6 +247,21 @@ impl Battle {
                 self.override_ejectpack_interrupt(ip);
             }
             self.run_interrupt_switch(ip, true);
+        }
+        // 割り込み交代待ちの盤面から再開した step では、割り込みの解決前に順番が過ぎた席の予約済み交代が
+        // 未消費で残る。残すと行動順決定が技スロットとして解決するので、ここで実行する (通常のターンでは空振り)。
+        if self.is_new_turn() {
+            for &idx in order.iter() {
+                if self.winner.is_some() {
+                    break;
+                }
+                let st = self.state(idx);
+                if !st.has_switched && st.next_command().is_some_and(|c| c.is_switch()) {
+                    self.tc.action_order.push(idx);
+                    let cmd = self.state_mut(idx).pop_command().unwrap();
+                    self.run_switch_at(idx, cmd.index(), true);
+                }
+            }
         }
         self.discard_stale_commands();
     }
@@ -314,6 +375,11 @@ impl Battle {
             }
             let mut acted = None;
             if self.is_new_turn() {
+                if self.from_observation && !self.state(index).command_reserved() {
+                    // 観測は相手の予約を隠すので、再開 step では行動枠が残る席の予約が空のことがある
+                    // (再開 step の交代は `filter_resume_commands` が捨てる)。行動しない (割り込み解決もしない)。
+                    continue;
+                }
                 let cmd = self
                     .state_mut(index)
                     .pop_command()
@@ -394,6 +460,34 @@ mod tests {
         b.begin_deferred_winner_log();
         b.flush_winner_log();
         assert_eq!(b.tc.pending_winner_log, Some((0, 1)));
+    }
+
+    /// `_filter_resume_commands`: 保留中の席は交代だけ、保留中でない席は予約が空のときだけ (交代は行動順の決定前のみ)。
+    #[test]
+    fn filter_resume_commands_rules() {
+        let mut b = test_battle(vec![mon(100), mon(100)], vec![mon(100), mon(100)]);
+        b.states[0].interrupt = Interrupt::Pivot;
+        let f = |b: &crate::state::Battle, c0, c1| b.filter_resume_commands([c0, c1]);
+        assert_eq!(
+            f(&b, Command::Move(0), Command::Move(0)),
+            [None, Some(Command::Move(0))]
+        );
+        assert_eq!(
+            f(&b, Command::Switch(1), Command::Switch(1)),
+            [Some(Command::Switch(1)), Some(Command::Switch(1))]
+        );
+        // 行動順が決定済み (交代以外で行動枠に入った席がある) なら交代は捨てる
+        b.tc.action_order.push(1);
+        assert_eq!(
+            f(&b, Command::Switch(1), Command::Switch(1)),
+            [Some(Command::Switch(1)), None]
+        );
+        // 予約が残っている席は捨てる
+        b.states[1].reserve_command(Command::Move(0));
+        assert_eq!(
+            f(&b, Command::Switch(1), Command::Move(0)),
+            [Some(Command::Switch(1)), None]
+        );
     }
 
     #[test]
@@ -503,6 +597,7 @@ pub(crate) mod test_util {
             test: Default::default(),
             policies: Default::default(),
             obs_stub: Default::default(),
+            obs_estimates: Default::default(),
             late_field_activation: false,
             last_used_move: None,
             round_used_turn: None,

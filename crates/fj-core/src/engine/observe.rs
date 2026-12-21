@@ -11,9 +11,14 @@ use crate::event::EffectRef;
 use crate::log::dump::mt_crc32;
 use crate::log::json::{obj, J};
 use crate::rng::Random;
+use std::sync::Arc;
+
+use arrayvec::ArrayVec;
+
 use crate::state::{
-    AbilityState, Battle, CmdList, Command, CommandType, HpPolicy, ItemState, LazyRandom, MonRef,
-    MoveSlot, Phase, Pokemon, Subject,
+    AbilityState, Battle, CmdList, Command, CommandType, EstimateEvs, HpPolicy, ItemState,
+    LazyRandom, MonRef, MoveSlot, ObservationEstimate, ObservationEstimates, Phase, Pokemon,
+    Subject,
 };
 
 /// 観測で消えると自席の合法手計算 (`available_action_commands_at`) に影響しうるハンドラか:
@@ -139,7 +144,9 @@ impl Battle {
         new.observer = Some(seat);
         new.use_command_snapshot = true;
         let opp = 1 - seat;
-        new.mask_seat(opp);
+        // 観測由来の盤面は再マスクしないので推定値は持たせない (複製の Arc 参照カウントも省く)。
+        new.obs_estimates = [None, None];
+        new.mask_seat(opp, self.obs_estimates[seat as usize].as_deref());
         new.policies[opp as usize] = self.obs_stub[seat as usize].clone();
         new.from_observation = true;
         new
@@ -159,71 +166,138 @@ impl Battle {
         r
     }
 
-    /// `_mask(battle, seat)` (`core/observation_builder.py:95-125`)。
-    fn mask_seat(&mut self, seat: u8) {
+    /// `Battle.set_observation_estimates(observer, estimates)`: 席 `observer` の観測で相手の未公開情報の代わりに
+    /// 入れる推定値を登録する (相手 team の添字, 推定値)。空なら登録を消す。添字が相手 team の範囲外なら `Err`
+    /// (登録は変えない。jpoke `ValueError`)。同じ添字が重なれば後勝ち (dict と同じ)。複製 (`copy`/`branch`) に引き継がれる。
+    pub fn set_observation_estimates(
+        &mut self,
+        observer: u8,
+        estimates: &[(u8, ObservationEstimate)],
+    ) -> Result<(), String> {
+        let seat = observer as usize;
+        if estimates.is_empty() {
+            self.obs_estimates[seat] = None;
+            return Ok(());
+        }
+        let n_team = self.state(1 - observer).team.len();
+        let mut arr: ObservationEstimates = Default::default();
+        for (i, e) in estimates {
+            if *i as usize >= n_team {
+                return Err(format!("相手 team の範囲外の index です: {i}"));
+            }
+            arr[*i as usize] = Some(e.clone());
+        }
+        self.obs_estimates[seat] = Some(Arc::new(arr));
+        Ok(())
+    }
+
+    /// `_mask(battle, seat, estimates)` (`core/observation_builder.py:_mask`)。
+    fn mask_seat(&mut self, seat: u8, est: Option<&ObservationEstimates>) {
+        let get = |i: u8| est.and_then(|e| e.get(i as usize)).and_then(|x| x.as_ref());
         let active = self.state(seat).active;
         let n = self.state(seat).team.len() as u8;
-        // 場のポケモンの技の新旧添字 (OBSERVED_MOVE_INDEXES[active])。
+        // 場のポケモンの技の新旧添字 (OBSERVED_MOVE_INDEXES[active]) と推定で補った技の添字 (ESTIMATED_MOVE_INDEXES)。
         let mut active_map: [Option<u8>; 4] = [None; 4];
+        let mut active_added = ArrayVec::<u8, 4>::new();
         for i in 0..n {
             let is_active = active == Some(i);
-            let map = self.mask_pokemon(MonRef::new(seat, i), is_active);
+            let (map, added) = self.mask_pokemon(MonRef::new(seat, i), is_active, get(i));
             if is_active {
                 active_map = map;
+                active_added = added;
             }
         }
+        let n_selected = self.n_selected as usize;
         let st = self.state_mut(seat);
         let team = &st.team;
-        let sel: arrayvec::ArrayVec<u8, 6> = st
+        let mut sel: ArrayVec<u8, 6> = st
             .selected
             .iter()
             .copied()
             .filter(|&i| team[i as usize].revealed)
             .collect();
+        // 推定で選出に含める未登場の個体を、選出数まで後ろに足す (添字順)
+        if let Some(e) = est {
+            for (i, x) in e.iter().enumerate().take(team.len()) {
+                if sel.len() >= n_selected {
+                    break;
+                }
+                let i = i as u8;
+                if x.as_ref().is_some_and(|x| x.selected)
+                    && !sel.contains(&i)
+                    && !team[i as usize].revealed
+                {
+                    sel.push(i);
+                }
+            }
+        }
         st.selected = sel;
         if self.phase == Phase::Selection {
             return;
         }
-        self.mask_command(seat, active_map);
+        self.mask_command(seat, active_map, &active_added);
     }
 
-    /// `_mask_pokemon` (`:128-158`)。戻り値は技の新旧添字表 (旧 → 新)。
-    fn mask_pokemon(&mut self, mon: MonRef, is_active: bool) -> [Option<u8>; 4] {
+    /// `_mask_pokemon` (`:_mask_pokemon`)。戻り値は技の新旧添字表 (旧 → 新) と推定で補った技の添字。
+    fn mask_pokemon(
+        &mut self,
+        mon: MonRef,
+        is_active: bool,
+        est: Option<&ObservationEstimate>,
+    ) -> ([Option<u8>; 4], ArrayVec<u8, 4>) {
         let open_sheet = self.opt.open_sheet;
         let m = self.mon_mut(mon);
-        // 性格は再計算せず差し替え、set_evs の 1 回で再計算 (keep_ratio)。
-        m.nature = Nature::Serious;
-        m.set_evs([0; 6], HpPolicy::KeepRatio);
+        // 性格は再計算せず差し替え、set_evs で再計算 (keep_ratio)。dict 指定の努力値は jpoke と同じく
+        // 0 に戻す set_evs と指定分の set_evs の 2 回 (keep_ratio の丸めが 2 回入る)。
+        m.nature = est.and_then(|e| e.nature).unwrap_or(Nature::Serious);
+        match est.and_then(|e| e.evs) {
+            Some(EstimateEvs::Full(v)) => m.set_evs(v, HpPolicy::KeepRatio),
+            other => {
+                m.set_evs([0; 6], HpPolicy::KeepRatio);
+                if let Some(EstimateEvs::Partial(p)) = other {
+                    if p.iter().any(Option::is_some) {
+                        let mut v = m.evs;
+                        for (k, x) in p.iter().enumerate() {
+                            if let Some(x) = x {
+                                v[k] = *x;
+                            }
+                        }
+                        m.set_evs(v, HpPolicy::KeepRatio);
+                    }
+                }
+            }
+        }
         if !m.is_terastallized && !open_sheet {
             m.tera_type = m.base_types()[0];
         }
-        self.mask_ability(mon, is_active);
-        self.mask_item(mon, is_active);
-        self.mask_moves(mon)
+        self.mask_ability(mon, is_active, est.and_then(|e| e.ability));
+        self.mask_item(mon, is_active, est.and_then(|e| e.item));
+        self.mask_moves(mon, est.map_or(&[][..], |e| &e.moves))
     }
 
-    /// `_mask_ability` (`:161-200`)。
-    fn mask_ability(&mut self, mon: MonRef, is_active: bool) {
+    /// `_mask_ability` (`:_mask_ability`)。`estimated` は未公開の特性の代わりに入れる推定 (None = 特性なし)。
+    fn mask_ability(&mut self, mon: MonRef, is_active: bool, estimated: Option<Ability>) {
         let m = self.mon_mut(mon);
         if m.species.data().abilities.len() <= 1 {
             return;
         }
+        let estimated = estimated.unwrap_or(Ability::None);
         if !(m.ability.id == m.base_ability && m.ability.revealed) {
-            m.base_ability = Ability::None;
+            m.base_ability = estimated;
         }
         if !m.ability.revealed {
-            let mut a = AbilityState::new(Ability::None);
+            let mut a = AbilityState::new(estimated);
             a.revealed = false;
             self.replace_ability_raw(mon, a, is_active);
         }
     }
 
-    /// `_mask_item` (`:203-221`)。
-    fn mask_item(&mut self, mon: MonRef, is_active: bool) {
+    /// `_mask_item` (`:_mask_item`)。`estimated` は未公開の持ち物の代わりに入れる推定 (None = 持ち物なし)。
+    fn mask_item(&mut self, mon: MonRef, is_active: bool, estimated: Option<fj_data::Item>) {
         if self.mon(mon).item.revealed {
             return;
         }
-        let mut it = ItemState::new(fj_data::Item::None);
+        let mut it = ItemState::new(estimated.unwrap_or(fj_data::Item::None));
         it.revealed = false;
         self.replace_item_raw(mon, it, is_active);
     }
@@ -257,8 +331,12 @@ impl Battle {
         }
     }
 
-    /// `_mask_move` (`:224-252`): 公開済みの技だけに絞る。
-    fn mask_moves(&mut self, mon: MonRef) -> [Option<u8>; 4] {
+    /// `_mask_move` (`:_mask_move`): 公開済みの技だけに絞り、推定の技を後ろに補う (未公開扱い、計 4 つまで、重複は無視)。
+    fn mask_moves(
+        &mut self,
+        mon: MonRef,
+        estimated: &[fj_data::Move],
+    ) -> ([Option<u8>; 4], ArrayVec<u8, 4>) {
         let m = self.mon_mut(mon);
         let mut map = [None; 4];
         let mut k = 0u8;
@@ -269,14 +347,27 @@ impl Battle {
             }
         }
         m.moves.retain(|s| s.revealed);
+        let mut added = ArrayVec::new();
+        for &mv in estimated {
+            if m.moves.is_full() {
+                break;
+            }
+            if m.moves.iter().any(|s| s.id == mv) {
+                continue;
+            }
+            let mut slot = MoveSlot::new(mv);
+            slot.revealed = false;
+            m.moves.push(slot);
+            added.push((m.moves.len() - 1) as u8);
+        }
         if let Some(p) = m.mem_switch.pre_transform_moves.as_mut() {
             p.retain(|s| s.revealed);
         }
-        map
+        (map, added)
     }
 
-    /// `_mask_command` (`:255-305`)。
-    fn mask_command(&mut self, seat: u8, map: [Option<u8>; 4]) {
+    /// `_mask_command` (`:_mask_command`)。`added` = 場の個体に推定で補った技の添字。
+    fn mask_command(&mut self, seat: u8, map: [Option<u8>; 4], added: &[u8]) {
         let phase = self.phase;
         let second = self.is_second_actor(seat) == Some(true);
         let st = self.state_mut(seat);
@@ -308,6 +399,32 @@ impl Battle {
                 cmds.push(c.change_index(*n));
             }
         }
+        // 推定で補った技 (本来の合法手に通常の技コマンドがあるときだけ) と推定選出の控えへの交代
+        // (本来の合法手に交代があるときだけ) を候補手に加える。
+        if st
+            .last_available
+            .iter()
+            .any(|c| matches!(c, Command::Move(_)))
+        {
+            for &k in added {
+                let c = Command::Move(k);
+                if !cmds.contains(&c) {
+                    let _ = cmds.try_push(c);
+                }
+            }
+        }
+        if st.last_available.iter().any(|c| c.is_switch()) {
+            for &i in st.selected.iter() {
+                let mon = &st.team[i as usize];
+                if st.active == Some(i) || mon.revealed || !mon.alive() {
+                    continue;
+                }
+                let c = Command::Switch(i);
+                if !cmds.contains(&c) {
+                    let _ = cmds.try_push(c);
+                }
+            }
+        }
         if let Some(t) = st.required_command_type {
             if t != CommandType::Any {
                 cmds.retain(|c| c.is_type(Some(t)));
@@ -319,6 +436,10 @@ impl Battle {
     /// 相手の場のポケモンの未公開特性・持ち物が観測で消えると、自席の合法手が本体と変わりうるか。
     /// 偽なら観測上の自席の合法手は本体の `last_available` と同一 (観測構築を省ける)。
     pub(crate) fn observation_may_change_legality(&self, seat: u8) -> bool {
+        // 推定値 (推定の特性・持ち物) は本体と別のハンドラを登録しうるので、登録があれば常に観測を作る。
+        if self.obs_estimates[seat as usize].is_some() {
+            return true;
+        }
         let Some(o) = self.active(1 - seat) else {
             return false;
         };
@@ -517,6 +638,92 @@ mod tests {
         let obs = b.build_observation(0);
         assert_eq!(obs.state(1).required_command_type, None);
         assert!(obs.state(1).last_available.contains(&Command::Switch(1)));
+    }
+
+    /// 推定値 (jpoke `ObservationEstimate`): 性格・努力値・未公開の特性/持ち物・技の補完・未登場個体の選出残し・候補手。
+    #[test]
+    fn observation_estimates_fill_hidden_info() {
+        use crate::state::{EstimateEvs, ObservationEstimate};
+        use fj_data::Nature;
+        let mut b = remap_battle();
+        b.phase = Phase::Action;
+        b.n_selected = 2;
+        b.states[1].selected = [0u8, 1].into_iter().collect();
+        b.states[1].team[0].revealed = true;
+        b.states[1].team[1].revealed = false;
+        let est0 = ObservationEstimate {
+            nature: Some(Nature::Adamant),
+            evs: Some(EstimateEvs::Partial([
+                None,
+                Some(32),
+                None,
+                None,
+                None,
+                Some(32),
+            ])),
+            item: Some(Item::Leftovers),
+            ability: Some(Ability::LightningRod),
+            // 公開済みの 10まんボルトは重複で無視、計 4 つまで
+            moves: vec![
+                Move::Thunderbolt,
+                Move::Tackle,
+                Move::QuickAttack,
+                Move::IronTail,
+                Move::Surf,
+            ],
+            selected: false,
+        };
+        let est1 = ObservationEstimate {
+            selected: true,
+            ..Default::default()
+        };
+        // 範囲外は Err で登録を変えない
+        assert!(b
+            .set_observation_estimates(0, &[(5, est1.clone())])
+            .is_err());
+        assert!(b.obs_estimates[0].is_none());
+        b.set_observation_estimates(0, &[(0, est0), (1, est1)])
+            .unwrap();
+        assert!(b.observation_may_change_legality(0));
+        let obs = b.build_observation(0);
+        assert!(obs.obs_estimates[0].is_none());
+        let o = obs.mon(MonRef::new(1, 0));
+        assert_eq!(o.nature, Nature::Adamant);
+        assert_eq!(o.evs, [0, 32, 0, 0, 0, 32]);
+        assert_eq!((o.item.id, o.item.revealed), (Item::Leftovers, false));
+        assert_eq!(
+            (o.ability.id, o.ability.revealed),
+            (Ability::LightningRod, false)
+        );
+        assert_eq!(o.base_ability, Ability::LightningRod);
+        let ms: Vec<_> = o.moves.iter().map(|m| (m.id, m.revealed)).collect();
+        assert_eq!(
+            ms,
+            vec![
+                (Move::Thunderbolt, true),
+                (Move::Tackle, false),
+                (Move::QuickAttack, false),
+                (Move::IronTail, false)
+            ]
+        );
+        let st = obs.state(1);
+        assert_eq!(st.selected.as_slice(), &[0, 1]);
+        assert_eq!(
+            st.last_available.as_slice(),
+            &[
+                Command::Move(0),
+                Command::Terastal(0),
+                Command::Move(1),
+                Command::Move(2),
+                Command::Move(3),
+                Command::Switch(1)
+            ]
+        );
+        // 登録を消すと従来どおり
+        b.set_observation_estimates(0, &[]).unwrap();
+        let obs = b.build_observation(0);
+        assert_eq!(obs.mon(MonRef::new(1, 0)).nature, Nature::Serious);
+        assert_eq!(obs.state(1).selected.as_slice(), &[0]);
     }
 
     /// 代役: 観測の相手席は `obs_stub[seat]`。観測由来の盤面からの観測は素の複製 (再 mask・代役差し替えなし)。

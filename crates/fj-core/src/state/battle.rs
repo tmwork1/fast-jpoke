@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use arrayvec::ArrayVec;
-use fj_data::{Move, MoveCategory, Terrain, Type, Weather};
+use fj_data::{Ability, Item, Move, MoveCategory, Nature, Terrain, Type, Weather};
 
 use super::enums::{Command, Phase};
 use super::field::{GlobalFields, SideFields, TerrainField, WeatherField};
@@ -18,6 +18,36 @@ use crate::event::registry::Registry;
 use crate::log::LogSink;
 use crate::pyhash::{decision_seed, reseed};
 use crate::rng::Random;
+
+/// jpoke `ObservationEstimate` の努力値 (`list[int]` = 全置換 / `dict[Stat, int]` = 0 に戻してから指定分だけ上書き)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EstimateEvs {
+    Full([u8; 6]),
+    /// 添字 (H,A,B,C,D,S) ごとの値。`None` は未指定 (0)。全て `None` なら 0 のまま (jpoke の空 dict)。
+    Partial([Option<u8>; 6]),
+}
+
+/// jpoke `ObservationEstimate` (`core/observation_builder.py`): 観測で隠す相手 1 体の推定値 (推定型)。
+/// `Battle::set_observation_estimates` で観測者ごとに登録すると、`build_observation` が相手の未公開情報を
+/// 既定値 (まじめ・努力値 0・特性/持ち物なし・未公開の技なし) ではなくこの値で埋める (公開済みは上書きしない)。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ObservationEstimate {
+    /// None なら まじめ。
+    pub nature: Option<Nature>,
+    /// None なら全て 0。
+    pub evs: Option<EstimateEvs>,
+    /// 未公開の持ち物の推定 (None = 持ち物なし扱い)。
+    pub item: Option<Item>,
+    /// 未公開の特性の推定 (None = 特性なし扱い)。
+    pub ability: Option<Ability>,
+    /// 公開済みの技の後ろに補う技 (計 4 つまで。重複は無視)。補った技は相手の候補手 (`Move(k)` のみ) に加わる。
+    pub moves: Vec<Move>,
+    /// true なら未登場の個体でも観測の相手の選出に残す (選出数まで)。控えへの交代も相手の候補手に加わる。
+    pub selected: bool,
+}
+
+/// 観測者 1 席分の推定値 (相手 team の添字 → 推定値)。
+pub type ObservationEstimates = [Option<ObservationEstimate>; 6];
 
 /// 初回使用まで MT 初期化を遅延する Random (DESIGN §9.4)。
 #[derive(Clone, Debug)]
@@ -162,6 +192,9 @@ pub struct Battle {
     /// `obs_stub[seat]` = 席 seat の観測で相手席に置く代役方策 (jpoke `Player.make_opponent_stub()`,
     /// `core/observation_builder.py:47-55`)。既定 `FirstLegal` (= 素の `Player()`)。
     pub obs_stub: [SwitchPolicy; 2],
+    /// `_observation_estimates[seat]` = 席 seat の観測で相手の未公開情報に入れる推定値
+    /// (`set_observation_estimates`)。複製では共有 (不変)。観測由来の盤面には引き継がない (再マスクしないので不要)。
+    pub obs_estimates: [Option<Arc<ObservationEstimates>>; 2],
     // --- Battle 直下の対戦状態 (core/battle.py:232-245)
     pub late_field_activation: bool,
     /// `last_used_move_name` (`""` = None)。
@@ -227,6 +260,7 @@ impl Battle {
             test: TestOption::default(),
             policies: [SwitchPolicy::default(), SwitchPolicy::default()],
             obs_stub: [SwitchPolicy::default(), SwitchPolicy::default()],
+            obs_estimates: [None, None],
             late_field_activation: false,
             last_used_move: None,
             round_used_turn: None,
@@ -319,6 +353,7 @@ impl Battle {
             test,
             policies,
             obs_stub,
+            obs_estimates,
             late_field_activation,
             last_used_move,
             round_used_turn,
@@ -357,6 +392,7 @@ impl Battle {
             test: test.clone(),
             policies: policies.clone(),
             obs_stub: obs_stub.clone(),
+            obs_estimates: obs_estimates.clone(),
             late_field_activation: *late_field_activation,
             last_used_move: *last_used_move,
             round_used_turn: *round_used_turn,
