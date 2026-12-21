@@ -1129,3 +1129,11 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - `solve_matrix_game` (RM+、相手の型が複数の世界なら世界ごとに別戦略) と `inner_nash_k` (内部ノードの値を混合均衡に)。既定オフ。
 - `SearchConfig.prune`: 内部ノードの αβ。子の乱数は (i, j) の番号で決まるので、根の scores・行列・Φ の増分・reseed 系列は枝刈りなしとビット一致。
   bot の実ログ 477 判断で手・評価値が一致、約 4 倍速い。統合側は `SUPPORTED` の "PRUNE" / "ROOT_MATRIX" で対応を知らせる。
+
+## 学習した価値関数 (branch value-net、2026-12-22)
+
+- `crates/fj-search/src/value_net.rs`: 陣営ごと 86 特徴量 → `logit = f(自分,相手) - f(相手,自分)` (隠れ層なし / ReLU)。重みはテキストファイル。
+  `SearchConfig(vf_w, vf_path)`、葉 = `(1-vf_w)*従来 + vf_w*logit/k`。既定 `vf_w=0` で無効 (従来どおり)。
+- `Battle.vf_samples` (学習データ用の特徴量)、`SearchConfig.vf_value` (検査用)。学習・評価の手順は bot `scripts/value_net/`。
+- bot 統合: `VF_W` / `VF_MODEL` (重みは bot `decision.VF_DIR/vf<番号>.txt`)。観測は `OBS_FULL_LINEUP`・`OBS_KEEP_STATS` = 1 が前提。
+- 特徴量の定義や順番を変えたら `VERSION` を上げる (古い重みは読み込みエラーになる)。

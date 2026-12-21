@@ -68,7 +68,8 @@ impl PySearchConfig {
                         opp_worst_weight = 1.0, win_value = 100.0, eval_boost_w = 0.0,
                         eval_status_w = 0.0, interrupt = "nested", threads = None,
                         fv_w = 0.0, fv_params = None, inner_nash_k = None, inner_center = 0.0, inner_worst_w = 0.0,
-                        inner_iters = 100, collect_matrix = false, prune = false))]
+                        inner_iters = 100, collect_matrix = false, prune = false,
+                        vf_w = 0.0, vf_path = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
@@ -91,7 +92,14 @@ impl PySearchConfig {
         inner_iters: u32,
         collect_matrix: bool,
         prune: bool,
+        vf_w: f64,
+        vf_path: Option<&str>,
     ) -> PyResult<Self> {
+        let vf = match vf_path {
+            Some(p) if vf_w != 0.0 => Some(fj_search::ValueNet::load(p).map_err(bad)?),
+            None if vf_w != 0.0 => return Err(bad("vf_w != 0 には vf_path が必要")),
+            _ => None,
+        };
         let fv = fv_params_from(fv_params)?;
         if !(1..=8).contains(&max_depth) {
             return Err(bad(format!("max_depth: 1..8 ({max_depth})")));
@@ -147,8 +155,17 @@ impl PySearchConfig {
                 },
                 collect_matrix,
                 prune,
+                vf_w,
+                vf,
             },
         })
+    }
+
+    /// 学習した価値関数の値 (`Battle.vf_samples` の (自分, 相手) の特徴量から。検査用)。
+    fn vf_value(&self, me: Vec<f32>, op: Vec<f32>) -> PyResult<f64> {
+        let net = self.inner.vf.as_ref().ok_or_else(|| bad("vf_w = 0"))?;
+        let x = |v: Vec<f32>| v.try_into().map_err(|_| bad("特徴量の数が違う"));
+        Ok(net.value(&x(me)?, &x(op)?))
     }
 
     #[getter]
