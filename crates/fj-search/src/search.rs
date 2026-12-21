@@ -179,6 +179,9 @@ thread_local! {
     };
 }
 
+/// 枝刈りしない窓。
+const FULL: (f64, f64) = (f64::NEG_INFINITY, f64::INFINITY);
+
 /// Nested closure が捕捉する設定 (§2.4)。
 struct NestedCtx {
     me: u8,
@@ -368,6 +371,18 @@ impl<'a> Searcher<'a> {
         o: Command,
         plies: u8,
     ) -> Result<f64, Abort> {
+        self.step_and_eval_in(sim, m, o, plies, FULL)
+    }
+
+    /// `step_and_eval` の窓つき版。値が窓 `(lo, hi)` の外なら、外にあること (lo 以下の上界 / hi 以上の下界) だけが正しい。
+    fn step_and_eval_in(
+        &mut self,
+        sim: &mut Battle,
+        m: Command,
+        o: Command,
+        plies: u8,
+        window: (f64, f64),
+    ) -> Result<f64, Abort> {
         self.cfg.configure_sim(sim);
         let cmds = if self.me == 0 { [m, o] } else { [o, m] };
         let r = sim.try_step(cmds);
@@ -382,15 +397,20 @@ impl<'a> Searcher<'a> {
             return Err(a);
         }
         self.nodes += 1;
-        self.evaluate_node(sim, plies)
+        self.evaluate_node(sim, plies, window)
     }
 
     /// `_evaluate_node` (`tree_search_player.py:398-404`)。
-    pub fn evaluate_node(&mut self, sim: &mut Battle, plies: u8) -> Result<f64, Abort> {
+    fn evaluate_node(
+        &mut self,
+        sim: &mut Battle,
+        plies: u8,
+        window: (f64, f64),
+    ) -> Result<f64, Abort> {
         if sim.judge_winner().is_some() || plies <= 1 {
             return Ok(self.leaf_eval(sim));
         }
-        Ok(self.best_command(sim, plies - 1)?.1)
+        Ok(self.best_command_in(sim, plies - 1, window)?.1)
     }
 
     /// bot `_ProbePlayer.evaluate` (`decision.py`): jpoke の評価 (+ EVAL_*) に、有限なら `FV_W * Φ` を足す。
@@ -416,6 +436,63 @@ impl<'a> Searcher<'a> {
 
     /// `_best_command` (`tree_search_player.py:234-298`)。plies == max_plies なら toplevel 経路。
     pub fn best_command(&mut self, b: &mut Battle, plies: u8) -> Result<(Command, f64), Abort> {
+        self.best_command_in(b, plies, FULL)
+    }
+
+    /// 枝刈りしてよいか (値と手が枝刈りなしと一致する条件)。depth 1 で Φ の増分を集める間は全部の葉が要る。
+    fn can_prune(&self) -> bool {
+        self.cfg.prune
+            && self.cfg.max_nodes.is_none()
+            && matches!(self.cfg.aggregate, Aggregate::Minimax)
+            && matches!(self.cfg.inner, InnerValue::MaxMin)
+            && !(self.max_plies == 1 && self.ctl.fv.is_some())
+    }
+
+    /// `score_commands` + 最大の手の αβ 版。子の乱数は (i, j) の番号で決まる (`branch_nth`) ので、順番を変えても
+    /// 値は同じ。`window` の内側の値と、窓が `FULL` のときの手は枝刈りなしと一致する (同点は先の手)。
+    fn best_pruned(
+        &mut self,
+        b: &mut Battle,
+        my: &[Command],
+        opp: &[Command],
+        plies: u8,
+        (alpha, beta): (f64, f64),
+    ) -> Result<(Command, f64), Abort> {
+        let n = opp.len();
+        let mut order: ArrayVec<usize, 24> = (0..n).collect(); // 直前に手を潰した応手を先に試す
+        let mut best = (my[0], f64::NEG_INFINITY);
+        for (i, &m) in my.iter().enumerate() {
+            let need = best.1.max(alpha); // これを超えない手は選ばれない
+            let mut worst = f64::INFINITY;
+            for t in 0..n {
+                self.ctl.check_deadline()?;
+                let j = order[t];
+                let mut sim = b.branch_nth(crate::fork::branch_index(i, j, n));
+                let v =
+                    self.step_and_eval_in(&mut sim, m, opp[j], plies, (need, worst.min(beta)))?;
+                worst = py_min(worst, v);
+                if worst <= need {
+                    order[..=t].rotate_right(1);
+                    break;
+                }
+            }
+            if worst > best.1 {
+                best = (m, worst);
+                if worst >= beta {
+                    break;
+                }
+            }
+        }
+        b.advance_reseed((my.len() * n) as u32);
+        Ok(best)
+    }
+
+    fn best_command_in(
+        &mut self,
+        b: &mut Battle,
+        plies: u8,
+        window: (f64, f64),
+    ) -> Result<(Command, f64), Abort> {
         let (me, op) = (self.me, self.op());
         let (my, opp) = if plies == self.max_plies {
             let (my, opp) = self.toplevel_commands(b);
@@ -460,6 +537,9 @@ impl<'a> Searcher<'a> {
                 );
                 return Ok((my[i], v));
             }
+        }
+        if self.can_prune() {
+            return self.best_pruned(b, &my, &opp, plies, window);
         }
         let scores = self.score_commands(b, &my, &opp, plies, true)?;
         let mut best = (my[0], f64::NEG_INFINITY);
@@ -905,6 +985,46 @@ mod tests {
                 let row = &m.vals[i * m.opp.len()..(i + 1) * m.opp.len()];
                 assert_eq!(m.my[i], c);
                 assert_eq!(row.iter().fold(f64::INFINITY, |a, &v| py_min(a, v)), s);
+            }
+        }
+    }
+
+    /// 枝刈りは根の scores・行列・reseed_count・Φ の増分を変えず、ノード数だけ減らす。
+    #[test]
+    fn prune_is_exact() {
+        for seed in 1..=6 {
+            let b = if seed % 2 == 0 {
+                low_hp(battle3(seed))
+            } else {
+                battle3(seed)
+            };
+            for (depth, fv_w) in [(2, 0.0), (2, 0.5), (3, 0.0)] {
+                let off = SearchConfig {
+                    max_depth: depth,
+                    collect_matrix: true,
+                    fv_w,
+                    ..cfg(
+                        Threads::Sequential,
+                        if depth == 3 {
+                            InterruptMode::Fallback
+                        } else {
+                            InterruptMode::Nested
+                        },
+                        Aggregate::Minimax,
+                    )
+                };
+                let on = SearchConfig {
+                    prune: true,
+                    ..off.clone()
+                };
+                let (mut x, mut y) = (b.clone(), b.clone());
+                let r0 = iterative_deepening(&mut x, 0, &off).unwrap();
+                let r1 = iterative_deepening(&mut y, 0, &on).unwrap();
+                assert_eq!(bits(&r0.scores), bits(&r1.scores), "seed={seed} d={depth}");
+                assert_eq!(r0.matrix, r1.matrix);
+                assert_eq!(r0.fv_delta, r1.fv_delta);
+                assert_eq!(x.reseed_count, y.reseed_count);
+                assert!(r1.nodes < r0.nodes);
             }
         }
     }

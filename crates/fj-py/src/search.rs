@@ -68,7 +68,7 @@ impl PySearchConfig {
                         opp_worst_weight = 1.0, win_value = 100.0, eval_boost_w = 0.0,
                         eval_status_w = 0.0, interrupt = "nested", threads = None,
                         fv_w = 0.0, fv_params = None, inner_nash_k = None, inner_center = 0.0, inner_worst_w = 0.0,
-                        inner_iters = 100, collect_matrix = false))]
+                        inner_iters = 100, collect_matrix = false, prune = false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
@@ -90,6 +90,7 @@ impl PySearchConfig {
         inner_worst_w: f64,
         inner_iters: u32,
         collect_matrix: bool,
+        prune: bool,
     ) -> PyResult<Self> {
         let fv = fv_params_from(fv_params)?;
         if !(1..=8).contains(&max_depth) {
@@ -145,6 +146,7 @@ impl PySearchConfig {
                     Some(k) => return Err(bad(format!("inner_nash_k: 正の有限値 ({k})"))),
                 },
                 collect_matrix,
+                prune,
             },
         })
     }

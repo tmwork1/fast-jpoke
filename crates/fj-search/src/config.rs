@@ -107,6 +107,9 @@ pub struct SearchConfig {
     pub inner: InnerValue,
     /// 根の利得行列を `ProbeResult::matrix` に残す (scores は変わらない)。
     pub collect_matrix: bool,
+    /// 内部ノードと入れ子探索の αβ 枝刈り。根の scores・行列は枝刈りなしとビット一致 (nodes だけ減る)。
+    /// `InnerValue::MaxMin` + `Aggregate::Minimax` + `max_nodes` なしのときだけ効く。
+    pub prune: bool,
 }
 
 impl Default for SearchConfig {
@@ -127,6 +130,7 @@ impl Default for SearchConfig {
             fv: FvParams::default(),
             inner: InnerValue::MaxMin,
             collect_matrix: false,
+            prune: false,
         }
     }
 }

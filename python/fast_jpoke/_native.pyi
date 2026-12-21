@@ -55,6 +55,7 @@ class SearchConfig:
         inner_worst_w: float = 0.0,
         inner_iters: int = 100,
         collect_matrix: bool = False,
+        prune: bool = False,                 # 内部ノードの αβ (scores・matrix は不変、nodes だけ減る)
     ) -> None: ...
     @property
     def fv_w(self) -> float: ...

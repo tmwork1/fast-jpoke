@@ -47,6 +47,9 @@ FV_KEYS = ("FV_HORIZON", "FV_BOOST_W", "FV_STATUS_W", "FV_YAWN_W", "FV_YAWN_STAY
 # bot `decision._fast_unsupported` が見る「fast_jpoke が対応している jpoke 専用の TUNABLE」(DEFAULTS にもある)
 SUPPORTED = ("OBS_FULL_LINEUP", "OBS_KEEP_STATS", "FV_W", *FV_KEYS, "ROOT_MATRIX", "ROOT_INNER")
 
+# 内部ノードの αβ 枝刈り (根の評価値・利得行列は枝刈りなしとビット一致。探索ノード数だけ減る)
+PRUNE = False
+
 
 def tunables() -> dict[str, float]:
     """bot `decision` の現在値 (無ければ DEFAULTS)。"""
@@ -83,7 +86,7 @@ def search_config(*, max_depth: int, time_limit: float | None, growth: float | N
         interrupt=interrupt, threads=threads,
         fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS},
         inner_nash_k=float(p["ROOT_SIG_K"]) if p["ROOT_INNER"] else None, inner_center=center, inner_worst_w=float(p["ROOT_WORST_W"]),
-        collect_matrix=collect_matrix)
+        collect_matrix=collect_matrix, prune=PRUNE)
 
 
 # --------------------------------------------------------------------------- 盤面の再構築 (bot と同じ規則)
