@@ -72,7 +72,7 @@ def _command_cls():
 def search_config(*, max_depth: int, time_limit: float | None, growth: float | None,
                   params: Mapping[str, float] | None = None, threads: int | None = None,
                   interrupt: str = "nested", collect_matrix: bool = False,
-                  center: float = 0.0) -> Any:
+                  center: float = 0.0, prune: bool | None = None) -> Any:
     """bot `_ProbePlayer` (decision.py:125-202) の設定に相当する `fj.SearchConfig`。
     time_limit が None / inf なら締切なし (深さ固定の A/B 用)。"""
     p = tunables() if params is None else {**DEFAULTS, **params}
@@ -86,7 +86,7 @@ def search_config(*, max_depth: int, time_limit: float | None, growth: float | N
         interrupt=interrupt, threads=threads,
         fv_w=float(p["FV_W"]), fv_params={k: float(p[k]) for k in FV_KEYS},
         inner_nash_k=float(p["ROOT_SIG_K"]) if p["ROOT_INNER"] else None, inner_center=center, inner_worst_w=float(p["ROOT_WORST_W"]),
-        collect_matrix=collect_matrix, prune=PRUNE)
+        collect_matrix=collect_matrix, prune=PRUNE if prune is None else prune)
 
 
 # --------------------------------------------------------------------------- 盤面の再構築 (bot と同じ規則)
@@ -259,16 +259,18 @@ def probe_result(state: Any, own_team: Sequence[Any], builds: Mapping[str, Any],
                  max_depth: int, time_limit: float | None, growth: float | None,
                  risks_out: dict[int, float] | None = None, params: Mapping[str, float] | None = None,
                  threads: int | None = None, interrupt: str = "nested",
-                 estimates: Mapping[int, Any] | None = None, collect_matrix: bool = False) -> Any:
+                 estimates: Mapping[int, Any] | None = None, collect_matrix: bool = False,
+                 prune: bool | None = None) -> Any:
     """`probe` の `fj.ProbeResult` 版 (到達深さ・ノード数・深さごとの秒を見る用)。``collect_matrix`` で根の利得行列
-    (`ProbeResult.matrix`) も残す。"""
+    (`ProbeResult.matrix`) も残す。``prune`` は内部ノードの αβ (結果は不変。None = `PRUNE`)。"""
     battle, sel = build_battle(state, own_team, builds, lead=lead, params=params, estimates=estimates)
     if risks_out is not None:
         risks_out.update(battle.switch_risks(0, sel))
     # 互角の評価値: HP 割合の合計は自分の選出外の個体も数えるので、その分だけ 0 からずれている (ROOT_INNER で使う)
     center = sum(m["hp"] / m["max_hp"] for i, m in enumerate(battle.team(0)) if i not in sel and m["max_hp"])
     cfg = search_config(max_depth=max_depth, time_limit=time_limit, growth=growth, params=params,
-                        threads=threads, interrupt=interrupt, collect_matrix=collect_matrix, center=center)
+                        threads=threads, interrupt=interrupt, collect_matrix=collect_matrix, center=center,
+                        prune=prune)
     return battle.probe(0, cfg)
 
 
