@@ -108,7 +108,8 @@ def test_species(dump):
         # メガ
         base = D.get_mega_base(name)
         assert r["mega_base"] == (list(base) if base else None), name
-        assert r["megas"] == D.get_mega_forms(name), name
+        exact = {st: f[name] for st, f in D.MEGA_STONES.items() if name in f}
+        assert r["megas"] == exact, name
 
 
 def test_moves(dump):

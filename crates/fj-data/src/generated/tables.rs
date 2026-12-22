@@ -130,7 +130,7 @@ pub static MEGA_STONES: [(Item, &[(Species, Species)]); 88] = [
     (Item::Delphoxite, &[(Species::Delphox, Species::DelphoxMega)]),
     (Item::Greninjite, &[(Species::Greninja, Species::GreninjaMega)]),
     (Item::Pyroarite, &[(Species::Pyroar, Species::PyroarMega)]),
-    (Item::Floettite, &[(Species::Floette, Species::FloetteMega)]),
+    (Item::Floettite, &[(Species::FloetteEternal, Species::FloetteMega)]),
     (Item::Meowsticite, &[(Species::Meowstic, Species::MeowsticMMega), (Species::MeowsticF, Species::MeowsticFMega)]),
     (Item::Malamarite, &[(Species::Malamar, Species::MalamarMega)]),
     (Item::Barbaracite, &[(Species::Barbaracle, Species::BarbaracleMega)]),

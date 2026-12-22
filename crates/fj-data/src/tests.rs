@@ -78,3 +78,15 @@ fn stats_formula() {
     assert_eq!(calc_hp(50, 108, 31, eff), 215);
     assert_eq!(calc_hp(50, 1, 31, eff), 1);
 }
+
+#[test]
+fn mega_forms_by_name_bracket_and_regional() {
+    use crate::mega::mega_forms_by_name;
+    assert_eq!(mega_forms_by_name("シャリタツ(たれた)").len(), 1);
+    assert_eq!(mega_forms_by_name("フラエッテ(えいえん)").len(), 1);
+    assert!(mega_forms_by_name("ヤドラン(ガラル)").is_empty());
+    assert!(mega_forms_by_name("ライチュウ(アローラ)").is_empty());
+    assert_eq!(mega_forms_by_name("ヤドラン").len(), 1);
+    assert!(mega_forms_by_name("フラエッテ").is_empty());
+    assert!(mega_forms_by_name("リザードン(キョダイ)").is_empty());
+}

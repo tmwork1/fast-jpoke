@@ -3776,7 +3776,7 @@ pub static ITEM_DATA: [ItemData; 277] = [
         no_fling: false,
         power_modifier_by_type: &[],
         damage_modifier_by_type: &[],
-        mega_evolve: &[(Species::Floette, Species::FloetteMega)],
+        mega_evolve: &[(Species::FloetteEternal, Species::FloetteMega)],
         regulations: 0,
         handlers: &[
             HandlerDecl { event: EventKind::Event(Event::OnCheckItemChange), func: HandlerFn::ItemMegaPreventItemChange, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Target, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
