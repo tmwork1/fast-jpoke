@@ -6,7 +6,7 @@ jpoke をオラクルにした差分テストで挙動 (状態・イベントロ
 - jpoke の全ハンドラ 1,586 + 致死率ハンドラ 93 を移植済み (champions の技 512 / 特性 213 / 道具 173 は 100%)。
 - Python API (`import fast_jpoke`): 対戦 `Battle`、ダメージ `calc_damages`、致死率 `calc_lethal`、探索 `Battle.probe`、
   並列構築評価 `sim_eval_many`、メガ API、データ参照 `fast_jpoke.data`、jpoke 互換層 `fast_jpoke.compat`。
-- poke-champ-bot 用バックエンド `fast_jpoke.integrations.poke_champ_bot` (切替手順は [docs/BOT_INTEGRATION.md](docs/BOT_INTEGRATION.md))。
+- アプリ固有のアダプタ (差し替えバックエンド・A/B スクリプト) は利用側アプリのリポジトリで持つ。このリポジトリは汎用エンジンのみ。
 
 ## インストール / ビルド
 
@@ -93,7 +93,7 @@ fj.get_mega_forms("リザードン")    # {'リザードナイトX': 'メガリ�
 | sim_eval スループット (fj は 8 スレッド・Rust 内、jpoke は 1 プロセス) | 約 3.4 戦/s | 3.0〜3.6k 戦/s | — |
 | calc_lethal 1 クエリ | 0.82 ms | 0.015 ms | 53 |
 
-詳細は [docs/PROGRESS.md](docs/PROGRESS.md) のサマリ、bot での A/B は [docs/BOT_INTEGRATION.md](docs/BOT_INTEGRATION.md) §3。
+詳細は [docs/PROGRESS.md](docs/PROGRESS.md) のサマリ、利用側アプリでの A/B は利用側で管理する。
 
 ## jpoke との一致保証
 
@@ -101,12 +101,11 @@ fj.get_mega_forms("リザードン")    # {'リザードナイトX': 'メガリ�
   固定シナリオ + seed 固定のランダム対戦 (基本 / 拡張 / champions 合法チーム) を数万件、致死率は 3 種のシナリオでクエリ単位、
   観測 (build_observation) は方策呼び出し単位で比較。jpoke のバグらしき挙動も再現する (一覧は PROGRESS のサマリ)。
 - **探索**: jpoke の MinimaxPlayer と scores をビット一致で比較 (core parity 1,000 局面、bot 方策 300 戦の判断列)。
-- **bot A/B** (`scripts/ab_engine.py`): bot の jpoke 経路と同じ入力で decision / sim_eval / mega を比較し不一致 0。
+- **利用側 A/B**: 利用側アプリが jpoke 経路と同じ入力で decision / sim_eval / mega を比較し不一致 0 を確認 (スクリプトは利用側リポジトリ)。
 - 実行: `bash scripts/check.sh` (codegen --check / fmt / clippy / cargo test / pytest)。重いものは `pytest -m slow`、
   件数は `FJ_FUZZ_N=<件数> FJ_FUZZ_START=<seed>`。jpoke を更新したら `tools/codegen/*.py` を再実行し差分テストで確認する。
 
 ## ドキュメント
 
 - [docs/PROGRESS.md](docs/PROGRESS.md): 進捗・判断・jpoke の疑わしい挙動の一覧 (先頭がサマリ)
-- [docs/BOT_INTEGRATION.md](docs/BOT_INTEGRATION.md): poke-champ-bot の切り替え手順・A/B 結果・既知の差
 - [docs/PLAN.md](docs/PLAN.md) / [docs/DESIGN.md](docs/DESIGN.md): 計画と設計

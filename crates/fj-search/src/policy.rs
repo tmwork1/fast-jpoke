@@ -1,6 +1,6 @@
 //! bot 方策のネイティブ再実装 (PHASE4_5 §1.3, §1.4, §2.6)。所有: S4-POL。
 //!
-//! bot = `poke-champ-bot/src/poke_champ_bot/` @ `d5589d2` (`8caf032` でも該当部分は同一)。
+//! bot = 利用側アプリの `src/<app>/` @ `d5589d2` (`8caf032` でも該当部分は同一)。
 //! 乖離は `tests/search/test_bot_parity.py` (参照実装 `tests/search/ref_bot.py`) で検知する。
 //! bot の現挙動 (F1-F3, PHASE4_5 §1.6) はそのまま再現する。
 

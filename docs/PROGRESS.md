@@ -10,7 +10,7 @@
 | 2 コア | 完了 | 状態・ターン進行・イベント・ダメージ・命中・交代。素の技で差分一致 |
 | 3 ハンドラ | 完了 | **1,586/1,586** 移植 (champions 技 512 / 特性 213 / 道具 173 = 100%)、観測ベースの合法手 |
 | 4 観測・探索 | 完了 | build_observation、fj-search (minimax/blend、反復深化、Nested/Fallback、rayon)、bot 方策 sim_eval |
-| 5 PyO3・互換層・bot | 完了 | `fast_jpoke` API、`compat`、`integrations.poke_champ_bot`、A/B 不一致 0 |
+| 5 PyO3・互換層・bot | 完了 | `fast_jpoke` API、`compat`、`利用側アダプタ`、A/B 不一致 0 |
 | 6 致死率 | 完了 | LethalFn **93/93**、`calc_lethal` |
 
 ### パリティ (jpoke をオラクル。状態 + イベントログ + RNG 指紋を毎ターン比較)
@@ -61,7 +61,7 @@
 19. 致死率: メテオビームの lethal ハンドラが `boosts["spa"] += 1` で ±6 にクランプしない。状態異常・揮発状態の付与が直接代入でイベント非発火。
     いのちがけで攻撃側が倒れた分岐があるとそのラウンドの残りを打ち切る。
 
-### bot の現挙動 F1〜F3 (A/B 一致を優先してそのまま再現。PHASE4_5 §1.6 / BOT_INTEGRATION §4)
+### bot の現挙動 F1〜F3 (A/B 一致を優先してそのまま再現。PHASE4_5 §1.6 / 利用側統合メモ §4)
 - F1: 探索 sim 内の自分の割り込み交代は入れ子の完全探索 (`interrupt="nested"`)。コスト増・上記 1 の IndexError の温床。
   → 推奨 (速度・例外の面): `probe(..., interrupt="fallback")` (jpoke 既定) に変える。判断は変わる。
 - F2: decision の探索は観測マスクで相手の性格/努力値が まじめ/0 (推定型の性格・努力値は `_switch_risks` にしか効かない)。
@@ -912,24 +912,24 @@ bash scripts/check.sh
 - depth 3 到達率は締切 1.5 s で 30〜50%。根の手数が多い局面 (交代 + テラ/メガ) で depth 2 が重い。
 - `bench_search sample` は Windows 専用。backtrace クレートは windows-gnu では dlltool が無くビルドできないため、object の COFF シンボル表で代替している。
 
-## S5-BOT: poke-champ-bot 用バックエンドと A/B (fast-jpoke 側のみ。bot は読み取り専用)
+## S5-BOT: 利用側アプリ 用バックエンドと A/B (2026-12-22 に利用側リポジトリへ移設。以下は当時の記録で、パスは移設前のもの)
 
 ### 実施内容
-- `python/fast_jpoke/integrations/poke_champ_bot/` (`fast_jpoke` 本体の import では読み込まない。bot の import は各関数の呼び出し時):
+- `利用側アダプタ` (`fast_jpoke` 本体の import では読み込まない。bot の import は各関数の呼び出し時):
   - `decision.py`: `probe` = bot `decision._probe` の差し替え (同じ引数・戻り値。キーは bot の jpoke `Command`)。前処理
     (`_opponent_lineup`/kwargs/同期) は bot と同じ規則を fj データで実装 (bot 行番号を doc に)、探索は `fj.Battle.probe`。
     TUNABLE は呼び出しごとに bot `decision` の現在値。`probe_result` (深さ・秒)、`choose_action`/`choose_switch` (後処理は bot)。
   - `sim_eval.py`: `FastSimulator` (`JpokeSimulator` 互換。policy bot/minimax)、`play_batch` (並列)、`prefetch_into`
     (pipeline `CachedSim.prefetch` の置き換え)、`belief_index`、`bot_params`。
   - `mega.py`: `MEGA_STONES` (遅延 Mapping)、`mega_name`/`can_mega`/`is_mega`、`mega_base_of`/`mega_forms`/`build_mega_index` (team_preview 同値)。
-  - `_bot.py`: bot の読み取り専用 import (`FJ_POKE_CHAMP_BOT_SRC` > 親ディレクトリの `poke-champ-bot/src`)。`engine_from_config`。
-- `scripts/ab_engine.py`: bot の jpoke 経路と fj 経路を同じ入力で比較 (decision: 記録局面 408 + 生成局面、深さ固定・締切なし、
+  - `_bot.py`: bot の読み取り専用 import (利用側アプリの src を sys.path に足す)。`engine_from_config`。
+- `利用側 ab_engine`: bot の jpoke 経路と fj 経路を同じ入力で比較 (decision: 記録局面 408 + 生成局面、深さ固定・締切なし、
   scores ビット一致・リスク・Action、fj は逐次/並列。sim_eval: 結果・判断回数・play_batch。mega。`--reach`)。bot の
   `decision._probe` / fj `probe` は実行時だけ包んで scores を取る (ファイルは変更しない、`sys.dont_write_bytecode`)。
-- `docs/BOT_INTEGRATION.md`: 切替手順 (wheel、bot に当てる diff、config `"engine"`、A/B、既知の差)。
-- テスト `tests/integrations/` (10 件 0.8 s。bot が無ければ 3 件 skip)。
+- `利用側アプリの統合メモ`: 切替手順 (wheel、bot に当てる diff、config `"engine"`、A/B、既知の差)。
+- テスト `利用側テスト/` (10 件 0.8 s。bot が無ければ 3 件 skip)。
 
-### 結果 (詳細は BOT_INTEGRATION.md §3)
+### 結果 (詳細は 利用側統合メモ.md §3)
 - **不一致 0**: decision depth 1 記録 408 / 生成 200、depth 2 記録 20 / 生成 20 (逐次・並列とも)、sim_eval 500 戦 (+ play_batch = 逐次)、
   mega 1294 名 + team_preview 380 スプライト (bot venv = MS Store 3.11.9 + abi3 wheel の .pyd で実行)。
 - 速度 (choose_action 中央値): depth 1 16 ms → 0.3 ms (x56)、depth 2 0.5〜1.1 s → 3〜5 ms (x160〜200、並列 8 で 1.7 ms)。
@@ -997,7 +997,7 @@ jpoke `core/lethal.py` (計算エンジン) と `handlers/lethal.py` の LethalF
 ## 最終統合 (master 22fd38c 以降)
 
 ### depth 3 の「技スロット範囲外」(S5-BOT 申し送り)
-- 再現: `scripts/ab_engine.py` の到達率と同じ 200 局面 (記録 100 + 生成 100、瀕死除外 193) で max_depth=3・締切なし → 23 局面が
+- 再現: `利用側 ab_engine` の到達率と同じ 200 局面 (記録 100 + 生成 100、瀕死除外 193) で max_depth=3・締切なし → 23 局面が
   `EngineError: index out of bounds: the len is 4 but the index is 4|5` (逐次・並列とも決定的)。backtrace は
   `run_interrupt_switch → 方策 (Nested の入れ子探索) → try_step → resolve_action_order → resolve_move_at`。
 - 原因 (jpoke も同じ): 割り込み交代待ちの盤面から入れ子 sim が `step` すると、交代フェーズは `is_new_turn()==false` で予約済みの
@@ -1042,7 +1042,7 @@ jpoke `core/lethal.py` (計算エンジン) と `handlers/lethal.py` の LethalF
    「控えのなげつける」の API 差は解消。
 2. **`get_mega_forms` の接尾辞なし名**: `fj_data::mega::mega_forms_by_name` (完全一致優先 → `MEGA_STONES` 走査順で base を初出順、
    同じストーンは先勝ち = jpoke `_MEGA_FORMS_BY_SPECIES`)。`get_mega_forms(name, loose=)` の `loose` は互換のため受けるだけ (無効)。
-   compat の Python 版も同じ規則。全種族 + 接尾辞なし名で jpoke と一致。`integrations.mega.mega_forms("シャリタツ", idx)` は
+   compat の Python 版も同じ規則。全種族 + 接尾辞なし名で jpoke と一致。`利用側アダプタの mega.mega_forms("シャリタツ", idx)` は
    `["メガシャリタツ"]` になる (bot の team_preview も jpoke 経由で同じ結果)。
 3. **再開 step (`_filter_resume_commands`)**: `Battle::try_step` は `!is_new_turn()` なら `filter_resume_commands` で席ごとに
    `Option<Command>` に絞り、捨てた席は検証も予約もしない (`step_inner` は `[Option<Command>; 2]`)。
@@ -1063,7 +1063,7 @@ jpoke `core/lethal.py` (計算エンジン) と `handlers/lethal.py` の LethalF
      Arc の参照カウントを触らない)。推定値の登録がある席は `policy_commands` の近道を使わず観測を作る。
    - PyO3: `fj.Battle.set_observation_estimates(observer, {idx: est} | None)`。est は `fast_jpoke.ObservationEstimate`
      (python/fast_jpoke/observation.py、jpoke と同じ frozen dataclass)・jpoke の `ObservationEstimate`・同じキーの dict のどれでも可。
-   - `integrations.poke_champ_bot.decision`: `tunables()` に `OBS_FULL_LINEUP` / `OBS_KEEP_STATS` (既定 0)、`register_obs_estimates`
+   - `利用側アダプタ.decision`: `tunables()` に `OBS_FULL_LINEUP` / `OBS_KEEP_STATS` (既定 0)、`register_obs_estimates`
      (bot `_register_obs_estimates` 5f6f94b と同じ規則)、`build_battle/probe/probe_result(..., estimates=None)` (None = bot の OBS_* に従う)。
 
 ### 差分テスト
@@ -1102,18 +1102,18 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - depth 1 の根の手ごとに葉の `Φ − Φ根` を積む (スレッドローカル `FV_ACC`、入れ子の葉も評価順に入る = bot `_fv_acc`)。
   並列は分岐 (i, j) ごとに集めて j 昇順で連結 → 逐次と同じ平均。`ProbeResult.fv_delta`。
 - fj-py: `SearchConfig(fv_w=, fv_params=)`、`ProbeResult.fv_delta`、`Battle.future_value(seat, params, root)`、`Battle.set_volatile`。
-- integrations: `DEFAULTS` に FV_W + FV_* (13 個)、`SUPPORTED` (bot `_fast_unsupported` が読む)、`probe(fv_out=)`、
+- 利用側アダプタ: `DEFAULTS` に FV_W + FV_* (13 個)、`SUPPORTED` (bot `_fast_unsupported` が読む)、`probe(fv_out=)`、
   `choose_action` で bot の `fv_tiebreak` を使う。
 
 ### パリティ (差 < 1e-9 が DoD、実測はすべてビット一致)
 - Φ 単体: `tests/search/fv_parity_gen.py` が bot `future_value.py` (jpoke 上) で計算した固定データ 61 局面 (手作り 16 + 乱数 45、
   根・葉で 122 値、各項・パラメタ変種を含む) → `tests/search/test_future_value.py` 全一致。
-- probe: `tests/integrations/fv_probe_gen.py` が bot の jpoke 経路 (`decision._probe`、ENGINE=jpoke) で作った固定データ 15 実行
+- probe: `利用側テスト/fv_probe_gen.py` が bot の jpoke 経路 (`decision._probe`、ENGINE=jpoke) で作った固定データ 15 実行
   (4 局面 × {既定, blend+H2, OBS_*+EVAL+ALIVE} の depth 1 と depth 2 ×3、入れ子の割り込み交代あり) → scores 90 + fv_out 86 値が
   逐次・並列 (3) ともビット一致、交代リスク一致、`choose_action` (fv_tiebreak 込み) の手・スコア一致。
-- FV_W = 0: 既存の core_parity / bot parity / integrations テスト緑、`scripts/ab_engine.py --quick` 不一致 0。
+- FV_W = 0: 既存の core_parity / bot parity / 利用側テスト緑、`利用側 ab_engine --quick` 不一致 0。
 
-### 判断時間 (`bench/fv_timing.py`、記録 200 + 生成 100 局面 (293 判断)、choose_action、time_limit 1.5 s、growth 100、逐次)
+### 判断時間 (`利用側 fv_timing`、記録 200 + 生成 100 局面 (293 判断)、choose_action、time_limit 1.5 s、growth 100、逐次)
 | depth | 設定 | 平均 s | p50 | p95 | 最大 | 5 s 超 | 到達 (2/3) | 補助技を選んだ数 |
 |---|---|---|---|---|---|---|---|---|
 | 2 | base (FV_W=0) | 0.026 | 0.012 | 0.117 | 0.265 | 0 | 293/0 | 8 |
@@ -1152,7 +1152,7 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
   (同じ天候・地形が既に有効なら残りターンだけ合わせる)。いずれもイベント・ログなし。既定の挙動は不変。
 - 統合 `decision.py`: 同期の順を HP → 状態異常 → PP → 場 → ランクに変え、上の API を使う。ランクは最後に全能力を設定するので、
   `start()` の登場時特性 (いかく等) や場の効果 (シード・かぜのり等) で動いた分が残らない。bot の `_sync_boosts` と同じ規則。
-- bot 側の同じ修正が入っていないと jpoke 経路と一致しない。固定データ `tests/integrations/data/fv_probe.json` は修正後の bot で再生成した。
-- `scripts/ab_engine.py`: bot の既定エンジンが fast_jpoke になってから fj 同士の比較になっていたので、jpoke 経路に固定した。
+- bot 側の同じ修正が入っていないと jpoke 経路と一致しない。固定データ `利用側テスト/data/fv_probe.json` は修正後の bot で再生成した。
+- `利用側 ab_engine`: bot の既定エンジンが fast_jpoke になってから fj 同士の比較になっていたので、jpoke 経路に固定した。
   生成局面のランクに命中・回避を追加。
 - 残り: 天候・地形が観測に無いとき (bot は追跡していない) は、登場時特性による天候・地形が残る。登場時に消費された持ち物も戻さない。

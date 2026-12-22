@@ -7,7 +7,8 @@ setup の操作は jpoke / fast_jpoke の両方にある API (set_hp / set_ailme
 set_volatile / step) だけを使う。fast_jpoke 側は `tests/search/test_future_value.py` が同じ盤面を再構築して比較する。
 
 生成: `python -m tests.search.fv_parity_gen [OUT.json] [N_RANDOM]` (既定 tests/search/data/fv_parity.json, 45)。
-bot (読み取り専用) を `fast_jpoke.integrations.poke_champ_bot._bot` で import する。浮動小数は repr 文字列。
+参照実装は環境変数 `FV_REF_MODULE` (例 `mypkg.future_value`、`RootTables` / `future_value` を持つモジュール) を import する
+(`FV_REF_SRC` にそのパッケージの src ディレクトリを指定すると sys.path に足す)。浮動小数は repr 文字列。
 """
 from __future__ import annotations
 
@@ -26,12 +27,16 @@ STATS5 = ("atk", "def", "spa", "spd", "spe")
 
 
 def _bot_future_value():
+    import importlib
+    import os
     sys.dont_write_bytecode = True
-    from fast_jpoke.integrations.poke_champ_bot import _bot
-    if not _bot.ensure_importable():
-        raise RuntimeError("poke-champ-bot が見つからない")
-    from poke_champ_bot import future_value
-    return future_value
+    src = os.environ.get("FV_REF_SRC")
+    if src and src not in sys.path:
+        sys.path.insert(0, src)
+    name = os.environ.get("FV_REF_MODULE")
+    if not name:
+        raise RuntimeError("FV_REF_MODULE が未指定 (参照実装のモジュール名)")
+    return importlib.import_module(name)
 
 
 # --------------------------------------------------------------------------- jpoke 側の盤面

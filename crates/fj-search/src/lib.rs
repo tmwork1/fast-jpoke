@@ -1,7 +1,7 @@
 //! fast-jpoke の探索 (jpoke TreeSearchPlayer/MinimaxPlayer の再現・bot 方策・並列 sim_eval)。
 //!
 //! 設計は docs/PHASE4_5.md §1-2、ストリーム別の担当は docs/CONTRACT4.md。
-//! 参照 `path:line` は jpoke = `jpoke/src/jpoke/`、bot = `poke-champ-bot/src/poke_champ_bot/` 起点 (bot `d5589d2`)。
+//! 参照 `path:line` は jpoke = `jpoke/src/jpoke/`、bot = 利用側アプリの `src/<app>/` 起点 (bot `d5589d2`)。
 
 pub mod config;
 pub mod eval;

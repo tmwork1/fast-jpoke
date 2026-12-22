@@ -1,12 +1,12 @@
 # Phase 4/5 設計: ネイティブ探索・並列 sim_eval・PyO3 API・bot アダプタ
 
 DESIGN §9 の詳細版 (実装者向け契約)。§9 と食い違う所は本書が正 (§9 は本書確定後に要約へ差し替える)。
-参照 `path:line` は jpoke = `jpoke/src/jpoke/`、bot = `poke-champ-bot/src/poke_champ_bot/` 起点。
+参照 `path:line` は jpoke = `jpoke/src/jpoke/`、bot = `<app>/src/<app>/` 起点。
 
 ## 0. 前提 (2026-12-20 調査時点)
 
 - jpoke: `main`、作業ツリーに `M .gitignore uv.lock`, `?? .internal/pokellmon/` (触らない)。
-- poke-champ-bot: `master` @ `d5589d2`。未コミット: `captures/keep/*.png`, `config/algo.json`, `docs/journal.md`,
+- 利用側アプリ: `master` @ `d5589d2`。未コミット: `captures/keep/*.png`, `config/algo.json`, `docs/journal.md`,
   `party/update_policy.py`、`?? .claude/worktrees/`。**`decision.py` / `party/sim_eval.py` はクリーン**。
   bot の venv は CPython **3.11.9** (Microsoft Store 版。abi3 wheel の import は可、ビルドは不可)、jpoke は editable 依存。
 - fast-jpoke: `fj-search` は空、`fj-py` は `version` と差分ランナーのみ、`engine/observe.rs::build_observation` は `todo!`。
@@ -447,7 +447,7 @@ fj.sim_eval_many(jobs: Sequence[SimJob], *, max_turns=100, threads: int | None =
 方針: **drop-in (jpoke の Player/MinimaxPlayer を模倣) はしない** (フック上書き方式はノードごとに Python を呼ぶため速度目的と矛盾)。
 bot 側に薄いバックエンド切替モジュールを置く。
 
-### 4.2 bot 側アダプタ (bot リポジトリ。新規 `src/poke_champ_bot/engine_fj.py`)
+### 4.2 bot 側アダプタ (bot リポジトリ。新規 `src/<app>/engine_fj.py`)
 - `ENGINE = "jpoke" | "fast_jpoke"` (config/algorithm.json の `engine` キー、既定 jpoke → A/B 後に切替)。
 - `probe_fj(state, own_team, builds, *, lead, max_depth, time_limit, growth, risks_out)`: `_probe` の 1〜3 (Python 前処理・
   同期値計算は既存関数を再利用) → `fj.Battle` 構築・同期 → `switch_risks` → `probe(0, SearchConfig(... 現在の TUNABLE 値 ...,
@@ -471,7 +471,7 @@ bot 側に薄いバックエンド切替モジュールを置く。
   `_ProbePlayer` 相当の最小クラス (`tests/search/ref_bot.py`、bot `d5589d2` の該当部分を縮約コピーし由来を明記) で比較。
   BotPolicy (sim_eval) も ref_bot.py の BotPolicyPlayer 縮約版と 1 戦丸ごと比較 (毎判断の (turn, seat, scores, cmd) トレース + 勝敗)。
   `fj.Battle.probe` / `sim_eval_many` に `trace=True` (判断トレース返却) を持たせる。
-- **B. 受け入れ (bot リポジトリ `scripts/ab_engine.py`)**: 本物の bot コードで
+- **B. 受け入れ (bot リポジトリ `利用側 ab_engine`)**: 本物の bot コードで
   (1) 記録局面: `offline_eval.load_inputs(log_paths_from_db(limit=…))` の各ターンで `decision._probe` を jpoke / fj で実行し
   scores と `choose_action` の Action を比較。**深さ固定** (`max_depth∈{1,2}`, `time_limit=inf`)。jpoke が例外の局面は fj も
   同種例外であること。(2) sim_eval: campaign の (incumbent, 相手, seat, seed) 500 件で `JpokeSimulator.play` と
@@ -492,7 +492,7 @@ bot 側に薄いバックエンド切替モジュールを置く。
 | S4-POL | `fj-search/src/{policy,sim_eval}.rs`, `tests/search/{ref_bot.py,test_bot_parity.py}` | §1.3/§1.4/§2.6 | S4-SRCH の evaluate_commands |
 | S5-PY | `fj-py/src/{convert,errors,data,battle,search,sim}.rs`, `lib.rs`, `tests/py/` | §3 | 指揮者 (data/convert は即着手可) |
 | S5-COMPAT | `python/fast_jpoke/**`, `tests/compat/` | Command Enum (jpoke の 72 名を codegen)、TeamSpec ヘルパ、data Mapping、mega API の jpoke 突合 (全種族) | S5-PY の data |
-| S5-BOT | bot リポジトリ: `engine_fj.py`, `decision.py`/`sim_eval.py`/`pipeline.py` の分岐, `scripts/ab_engine.py` | §4.2〜4.4 | S5-PY, S4-POL。**bot 所有者の了承が必要** |
+| S5-BOT | bot リポジトリ: `engine_fj.py`, `decision.py`/`sim_eval.py`/`pipeline.py` の分岐, `利用側 ab_engine` | §4.2〜4.4 | S5-PY, S4-POL。**bot 所有者の了承が必要** |
 | S5-BENCH | `bench/` (Rust example + Python スクリプト)、`bench/positions/*.json`, `bench/sim_jobs.json` | §5.3 | S4-POL, S5-PY |
 | (任意) S5-X | `fj-search/src/selection.rs` | `choose_selection` 移植 (計測で Python 側が支配的なら) | S5-BENCH |
 
@@ -528,7 +528,7 @@ bot 側に薄いバックエンド切替モジュールを置く。
 1. F1〜F3 は移行時点ではそのまま再現 (A/B 一致を優先)。bot 側の改善候補として最終報告に挙げる。
 2. 2ms/戦 = 1 スレッド・release の中央値。
 3. fj-core 契約変更 (ExternalPolicy &mut, try_step, branch_nth, 置換ヘルパ) は Phase 4 冒頭の契約エージェントが担当。observe.rs は Phase 3 統合で実装済みのものを前提にする。
-4. (2026-12-21 改訂) bot を含む他リポジトリは一切変更しない。S5-BOT の切替モジュール (`engine_fj.py` 相当) と A/B スクリプトは fast-jpoke 側 (`python/fast_jpoke/integrations/poke_champ_bot/`, `scripts/ab_engine.py`) に置き、bot を読み取り専用で import して検証する。bot への組み込みはユーザーが行う (手順を docs に記載)。
+4. (2026-12-21 改訂) bot を含む他リポジトリは一切変更しない。S5-BOT の切替モジュール (`engine_fj.py` 相当) と A/B スクリプトは fast-jpoke 側 (`利用側アダプタ`, `利用側 ab_engine`) に置き、bot を読み取り専用で import して検証する。bot への組み込みはユーザーが行う (手順を docs に記載)。
 5. rayon 等 crates.io からの取得は可。
 6. bot 方策のネイティブ再実装 (fj-search) は fast-jpoke 側に置く。bot の該当コード行を doc コメントで参照し、A/B テストで乖離を検知する。
 7. get_mega_forms の loose オプションは可。

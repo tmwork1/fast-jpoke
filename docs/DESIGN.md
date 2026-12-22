@@ -837,7 +837,7 @@ pub fn ほうし_maybe_inflict_ailment_on_contact(b: &mut Battle, c: &mut Attack
 
 ## 9. 探索・sim_eval (Phase 4) と PyO3 (Phase 5)
 
-### 9.1 poke-champ-bot が使う jpoke 機能 (全列挙)
+### 9.1 利用側アプリ が使う jpoke 機能 (全列挙)
 `decision.py`:
 - 構築: `Player.add_pokemon(name, nature, ability, item, moves, evs, ...)`, `Battle(me, opp, seed=0, terastal=False, mega_evolution=True, open_sheet=True, n_selected=n)`, `start()`, `get_team/get_active/opponent/index_of/state`。
 - 盤面同期: `mon.hp = x` (直接代入, `decision.py:296-303`), `set_ailment`, `modify_stats` (イベント発火あり), `mv.pp = x`, `set_weather/set_terrain/activate_side_field/activate_global_field`。

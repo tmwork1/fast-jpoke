@@ -1,16 +1,16 @@
 """S5-BENCH のデータ生成 (PHASE4_5 §5.3)。
 
 現実的なチャンピオンズのチーム:
-- 自分 (incumbent): bot の `config/teams/team2.json` (読み取りのみ)。
-- 相手 100: bot の `data/meta/pdb_single.json` (使用率) の上位 60 種族から順位重み付きで 6 体、
+- 自分 (incumbent): `--team` のチーム JSON (`{"pokemon": [{species, nature, ability, item, moves, evs}]}`)。
+- 相手 100: `--usage` の使用率 JSON (`{"pokemon": [{name, rank, moves, abilities, natures, items, stat_points}]}`) の上位 60 種族から順位重み付きで 6 体、
   各個体は最頻の型 (技上位 4・特性・性格・道具・努力値。道具はチーム内で重複させない = アイテム条項)。
 - 候補 180: incumbent の 1 枠を上位種族 (チーム外) の最頻型に差し替え (6 枠 × 30 種族)。+ incumbent = 181。
 
-出力 (`bench/data/`, commit する。bot が無くても再計測できるように):
+出力 (`bench/data/`, commit する。入力が無くても再計測できるように):
 - `teams.json`: {"incumbent": [...], "candidates": [[...] × 180], "opponents": [[...] × 100]}。
-  個体は bot `PokemonBuild.to_kwargs()` 形 (name, nature, ability, item, moves, evs={stat: v})。
+  個体は `fj.check_team` に渡せる形 (name, nature, ability, item, moves, evs={stat: v})。
 
-`python -m bench.make_data [--bot ../poke-champ-bot]`。fj.check_team で評価不能な型は除外する。
+`python -m bench.make_data --usage USAGE.json --team TEAM.json`。fj.check_team で評価不能な型は除外する。
 """
 from __future__ import annotations
 
@@ -67,16 +67,16 @@ def team_from(names: list[str], pdb: dict[str, dict], fj) -> list[dict] | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bot", default=str(ROOT.parent / "poke-champ-bot"))
+    ap.add_argument("--usage", type=Path, required=True, help="使用率 JSON")
+    ap.add_argument("--team", type=Path, required=True, help="自チーム JSON")
     ap.add_argument("--seed", type=int, default=2026)
     a = ap.parse_args()
     import fast_jpoke as fj
 
-    bot = Path(a.bot)
-    pdb_list = json.loads((bot / "data/meta/pdb_single.json").read_text(encoding="utf-8"))["pokemon"]
+    pdb_list = json.loads(a.usage.read_text(encoding="utf-8"))["pokemon"]
     pdb = {p["name"]: p for p in pdb_list}
     ranked = [p["name"] for p in sorted(pdb_list, key=lambda p: p["rank"])]
-    team2 = json.loads((bot / "config/teams/team2.json").read_text(encoding="utf-8"))["pokemon"]
+    team2 = json.loads(a.team.read_text(encoding="utf-8"))["pokemon"]
     incumbent = [{"name": m["species"], "nature": m.get("nature") or "まじめ", "ability": m.get("ability", ""),
                   "item": m.get("item", ""), "moves": list(m["moves"]), "evs": dict(m.get("evs") or {})}
                  for m in team2]
@@ -112,10 +112,10 @@ def main() -> None:
     assert len(candidates) == 180, len(candidates)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    data = {"source": {"pdb": "poke-champ-bot data/meta/pdb_single.json",
-                       "season": pdb_list and json.loads((bot / "data/meta/pdb_single.json").read_text(
+    data = {"source": {"pdb": a.usage.name,
+                       "season": pdb_list and json.loads(a.usage.read_text(
                            encoding="utf-8")).get("season_name"),
-                       "incumbent": "poke-champ-bot config/teams/team2.json", "seed": a.seed},
+                       "incumbent": a.team.name, "seed": a.seed},
             "incumbent": incumbent, "candidates": candidates, "opponents": opponents}
     (OUT / "teams.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"teams.json: candidates {len(candidates)}, opponents {len(opponents)}, pool {len(pool)}")

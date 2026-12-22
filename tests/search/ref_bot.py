@@ -1,6 +1,6 @@
 """bot 方策 (sim_eval の BotPolicyPlayer) の縮約参照実装 — jpoke 上で動かす A/B のオラクル。
 
-由来: poke-champ-bot `src/poke_champ_bot/` @ d5589d2 (8caf032 でも該当部分は同一)。bot を import せず、
+由来: 利用側アプリの bot 方策実装 @ d5589d2 (8caf032 でも該当部分は同一)。アプリを import せず、
 該当部分を縮約コピーする (bot の venv・設定に依存させないため)。変えた点は各関数の docstring に書く。
 
 - `fill_from_belief`            ← party/sim_eval.py:379-430 (索引 `by` を引数で受ける)

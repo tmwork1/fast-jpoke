@@ -1,7 +1,7 @@
 # fast-jpoke: jpoke の Rust + PyO3 移植計画
 
 ## Context
-poke-champ-bot から高速化要望 (`jpoke/.internal/api_feedback/poke_champ_bot.md`)。対戦中探索は 1.5〜3 秒で打ち切り、`party/sim_eval` は 1 戦 0.09 秒で 181 案が 300 秒に収まらない。純 Python のため OCR スレッドと GIL を取り合う。
+利用側アプリ から高速化要望 (`jpoke/.internal/api_feedback/<app>.md`)。対戦中探索は 1.5〜3 秒で打ち切り、`party/sim_eval` は 1 戦 0.09 秒で 181 案が 300 秒に収まらない。純 Python のため OCR スレッドと GIL を取り合う。
 計測 (scripts/perf/bench_tree_search.py): 9.0 ms/step、分岐複製・書き戻しと空振り emit (22.8 万回中 2 万回のみ実ハンドラ) が支配的、ダメージ計算は約 7%。
 → jpoke (src 5.4 万行、Handler 登録 1,893 / ハンドラ関数 1,681) を Rust に移植し、PyO3 で Python から呼ぶ。GIL を解放して並列評価可能にする。
 
@@ -50,14 +50,14 @@ python/fast_jpoke/  互換層 (bot が使う API 形)
 ## 検証
 - `cargo test --workspace`、`maturin develop` 後 `pytest tests/diff`。
 - `bench/`: jpoke の `bench_tree_search.py` と同条件で ms/step・clone 時間を比較 (目標 ≤0.1 ms/step, clone <1µs)。
-- poke-champ-bot で `party/sim_eval` を fast_jpoke に切り替え、181 案が 300 秒以内 (目標数十秒) に収まることと、対戦中判断が同手を返すことを確認。
+- 利用側アプリ で `party/sim_eval` を fast_jpoke に切り替え、181 案が 300 秒以内 (目標数十秒) に収まることと、対戦中判断が同手を返すことを確認。
 
 ## 重要参照ファイル (jpoke)
 - `src/jpoke/core/battle.py`, `turn_controller.py`, `move_executor.py`, `switch_manager.py`, `damage.py`, `event_manager.py`, `speed_calculator.py`
 - `src/jpoke/data/*.py` (codegen 元), `src/jpoke/handlers/*.py` (手移植元)
 - `src/jpoke/players/minimax_player.py`, `tree_search_player.py`
 - `src/jpoke/utils/math.py` (4096 補正), `src/jpoke/data/megaevol.py`
-- poke-champ-bot: `src/poke_champ_bot/decision.py`, `party/sim_eval.py`, `inference/fastcalc.py`
+- 利用側アプリ: `src/<app>/decision.py`, `party/sim_eval.py`, `inference/fastcalc.py`
 
 ## リスク
 - 規模 (ハンドラ 1,700) → チャンピオンズ使用分を先行し、使える状態を早く作る。
