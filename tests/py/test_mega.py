@@ -45,3 +45,12 @@ def test_get_mega_forms_loose():
     for name in sorted({_strip(s) for s in ALL}) + ALL:
         assert list(n.get_mega_forms(name, loose=True).items()) == list(get_mega_forms(name).items()), name
     assert n.get_mega_forms("シャリタツ") == {"シャリタツナイト": "メガシャリタツ"}
+
+
+def test_get_mega_forms_bracket_forms_and_regional():
+    assert n.get_mega_forms("シャリタツ(たれた)") == {"シャリタツナイト": "メガシャリタツ"}
+    assert n.get_mega_forms("フラエッテ(えいえん)") == {"フラエッテナイト": "メガフラエッテ"}
+    assert n.get_mega_forms("フラエッテ") == {}
+    assert n.get_mega_base("メガフラエッテ")[0] == "フラエッテ(えいえん)"
+    assert n.get_mega_forms("ヤドラン(ガラル)") == {}
+    assert n.get_mega_forms("ライチュウ(アローラ)") == {}

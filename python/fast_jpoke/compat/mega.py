@@ -38,22 +38,43 @@ def py_get_mega_base(mega_name: str) -> tuple[str, str] | None:
     return _indexes()[0].get(mega_name)
 
 
-def py_get_mega_forms(name: str, *, loose: bool = False) -> dict[str, str]:
-    """種族名 → {メガストーン名: メガ形態名} (新しい dict)。jpoke `get_mega_forms` と同じ規則:
-    完全一致を優先し、無ければフォルム違い種族を接尾辞なしの名前 (例 "シャリタツ") で解決する
-    (同じストーンで複数フォルムが該当すれば先に現れる側)。``loose`` は互換のため受けるだけ。
-    """
-    del loose
+# jpoke `_REGIONAL_SUFFIXES` / `_NON_MEGA_FORM_WORDS` / `_FORM_MEGA_OVERRIDES` と同じ (Rust 側 mega.rs とも同期)。
+_REGIONAL_SUFFIXES = ("アローラ", "ガラル", "ヒスイ", "パルデア")
+_NON_MEGA_FORM_WORDS = ("キョダイ", "テラスタル")
+_FORM_MEGA_OVERRIDES: dict[str, str | None] = {"フラエッテ": None}
+
+
+def _forms_of_species(species: str) -> dict[str, str]:
     forms_of = _indexes()[1]
-    forms = forms_of.get(name)
+    forms = forms_of.get(species)
     if forms:
         return dict(forms)
     out: dict[str, str] = {}
     for base, fs in forms_of.items():
-        if "(" in base and base.split("(", 1)[0] == name:
+        if "(" in base and base.split("(", 1)[0] == species:
             for stone, mega in fs.items():
                 out.setdefault(stone, mega)
     return out
+
+
+def py_get_mega_forms(name: str, *, loose: bool = False) -> dict[str, str]:
+    """種族名 → {メガストーン名: メガ形態名} (新しい dict)。jpoke `get_mega_forms` と同じ規則:
+    完全一致を優先し、無ければ接尾辞を外した種族名で解決する ("シャリタツ" "シャリタツ(たれた)")。
+    リージョンフォーム・キョダイ/テラスタル姿は空。``loose`` は互換のため受けるだけ。
+    """
+    del loose
+    forms = _indexes()[1].get(name)
+    if forms:
+        return dict(forms)
+    if name in _FORM_MEGA_OVERRIDES:
+        target = _FORM_MEGA_OVERRIDES[name]
+        return _forms_of_species(target) if target else {}
+    species, sep, suffix = name.partition("(")
+    if not sep:
+        return _forms_of_species(name)
+    if suffix.startswith(_REGIONAL_SUFFIXES) or any(w in suffix for w in _NON_MEGA_FORM_WORDS):
+        return {}
+    return _forms_of_species(species)
 
 
 get_mega_base = getattr(_native, "get_mega_base", py_get_mega_base)

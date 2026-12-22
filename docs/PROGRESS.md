@@ -1156,3 +1156,5 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - `利用側 ab_engine`: bot の既定エンジンが fast_jpoke になってから fj 同士の比較になっていたので、jpoke 経路に固定した。
   生成局面のランクに命中・回避を追加。
 - 残り: 天候・地形が観測に無いとき (bot は追跡していない) は、登場時特性による天候・地形が残る。登場時に消費された持ち物も戻さない。
+
+- 2026-12-22 jpoke megaevol 追従: get_mega_forms を括弧付きフォーム (シャリタツ全/フラエッテ(えいえん)) 可・リージョン/キョダイ/テラスタル不可・無印フラエッテ不可に。mega.rs `mega_forms_by_name` と compat/mega.py を同規則に、メガフラエッテの base は フラエッテ(えいえん)。
