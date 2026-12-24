@@ -213,7 +213,11 @@ impl Battle {
         let rank = clamp_critic(rank);
         let rate = self.emit::<ev::OnModifyCriticalRate>(ctx, CRIT_RATES[rank as usize]);
         self.mx.critical_rank = Some(rank);
-        self.rng().random() < rate
+        let r = self.rng().random();
+        if self.opt.critical_mode == CriticalMode::GuaranteedOnly {
+            return rate >= 1.0;
+        }
+        r < rate
     }
     /// `check_hit_substitute` (`:261-279`)。
     pub fn check_hit_substitute(&mut self, ctx: &mut AttackCtx) -> bool {
@@ -635,6 +639,26 @@ mod tests {
         assert_eq!(s.id, fj_data::Move::AuraSphere);
         assert_eq!(s.category, MoveCategory::Special);
         assert_eq!(s.base_power, Some(80));
+    }
+
+    /// `GuaranteedOnly`: 確定急所だけ急所になり、乱数の消費は `Normal` と同じ。
+    #[test]
+    fn guaranteed_only_keeps_sure_crits() {
+        use crate::handlers::test_util::*;
+        use fj_data::{Move, Species};
+        for (mv, sure) in [(Move::FlowerTrick, true), (Move::NightSlash, false)] {
+            for seed in 0..40 {
+                let mut b = battle_with(mon(Species::Meowscarada, mv), mon(Species::Snorlax, mv));
+                b.rng = crate::state::LazyRandom::Seeded(seed);
+                let mut n = b.clone();
+                b.opt.critical_mode = CriticalMode::GuaranteedOnly;
+                let (att, def) = (active(&b, 0), active(&b, 1));
+                let mut c = AttackCtx::new(att, Some(def), ActiveMove::temp(mv, false));
+                assert_eq!(b.check_critical(&mut c.clone()), sure);
+                n.check_critical(&mut c);
+                assert_eq!(b.rng().random(), n.rng().random());
+            }
+        }
     }
 
     #[test]

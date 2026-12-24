@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fj_core::InvalidCommand;
+use fj_core::{CriticalMode, InvalidCommand};
 use fj_search::{
     matrix_game, Aggregate, BotParams, BotPolicy, CmdKindMask, FvParams, InnerValue, InterruptMode,
     PolicyKind, ProbeResult, Scores, SearchConfig, SearchError, SimOverrides, Threads,
@@ -69,7 +69,8 @@ impl PySearchConfig {
                         eval_status_w = 0.0, interrupt = "nested", threads = None,
                         fv_w = 0.0, fv_params = None, inner_nash_k = None, inner_center = 0.0, inner_worst_w = 0.0,
                         inner_iters = 100, collect_matrix = false, prune = false,
-                        vf_w = 0.0, vf_path = None, root_adj = None))]
+                        vf_w = 0.0, vf_path = None, root_adj = None,
+                        critical_mode = None, effect_chance_threshold = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
@@ -95,6 +96,8 @@ impl PySearchConfig {
         vf_w: f64,
         vf_path: Option<&str>,
         root_adj: Option<std::collections::HashMap<String, f64>>,
+        critical_mode: Option<&str>,
+        effect_chance_threshold: Option<f64>,
     ) -> PyResult<Self> {
         let vf = match vf_path {
             Some(p) if vf_w != 0.0 => Some(fj_search::ValueNet::load(p).map_err(bad)?),
@@ -119,6 +122,17 @@ impl PySearchConfig {
                 )))
             }
         };
+        let critical_mode = match critical_mode {
+            None => None,
+            Some("normal") => Some(CriticalMode::Normal),
+            Some("always") => Some(CriticalMode::Always),
+            Some("guaranteed_only") => Some(CriticalMode::GuaranteedOnly),
+            Some(m) => {
+                return Err(bad(format!(
+                    "critical_mode: \"normal\"|\"always\"|\"guaranteed_only\" ({m:?})"
+                )))
+            }
+        };
         let threads = match threads {
             None => Threads::Sequential,
             Some(0) => return Err(bad("threads: 1 以上")),
@@ -136,6 +150,8 @@ impl PySearchConfig {
                 sim: SimOverrides {
                     damage_roll: Some(convert::damage_roll(damage_roll)?),
                     accuracy_fix_threshold: Some(accuracy_fix_threshold),
+                    critical_mode,
+                    effect_chance_threshold: effect_chance_threshold.map(Some),
                 },
                 aggregate: Aggregate::from_weight(opp_worst_weight, win_value),
                 boost_w: eval_boost_w,

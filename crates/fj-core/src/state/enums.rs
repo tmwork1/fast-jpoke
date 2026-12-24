@@ -147,6 +147,8 @@ pub enum CriticalMode {
     #[default]
     Normal,
     Always,
+    /// 確定急所 (急所率 1) 以外は急所にしない。探索専用 (jpoke に無い)。乱数の消費は `Normal` と同じ。
+    GuaranteedOnly,
 }
 
 /// jpoke `DamageRollMode`。

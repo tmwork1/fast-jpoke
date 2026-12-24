@@ -1186,3 +1186,13 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
   `random_scenario_state` (ファジング) と固定シナリオ `resume_midgame` を追加。
 - 将来価値: 重み `FV_SLEEP_HP` を追加 (既定 0 = 従来とビット一致)。1 なら ねむり・こおり・ねむけ の損を、どく等と同じく
   「倒されるまでのターン数」でも頭打ちにする。残り HP がわずかな相手を、倒すより眠らせておく方が高く評価されていた。
+
+## 探索中の急所・追加効果の固定 (branch feature/chance-expect、2026-12-25)
+- `SearchConfig(critical_mode="guaranteed_only")` (`CriticalMode::GuaranteedOnly`、探索専用で jpoke に無い): 急所率 1 のときだけ急所。
+  急所の判定は従来どおり乱数を 1 回引く (他の乱数の並びは変わらない)。
+- `SearchConfig(effect_chance_threshold=x)`: 既存の `BattleOption::effect_chance_threshold` を探索 sim に入れる。1.0 なら確実な追加効果だけ残る。
+- どちらも既定 None = 盤面の設定のまま (従来とビット一致)。
+- 固定されず 1 標本のまま残る乱数: 同速の行動順、連続技の回数、行動の可否 (まひ・こんらん・メロメロ・こおり)、状態の続くターン数、
+  `resolve_secondary_chance` を通らない特性・持ち物の確率 (せいでんき等の接触反応、のろわれボディ、クイックドロウ、せんせいのツメ、
+  きあいのハチマキ、だっぴ、しゅうかく)、ランダムな選択 (ふきとばし等の交代先、ムラっけ、スターのみ、ねごと、ゆびをふる、
+  つぼをつく、テクスチャー2)、きまぐレーザー。

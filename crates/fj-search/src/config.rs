@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fj_core::{Command, DamageRoll};
+use fj_core::{Command, CriticalMode, DamageRoll};
 
 use crate::future_value::FvParams;
 use crate::value_net::ValueNet;
@@ -60,6 +60,10 @@ pub struct SimOverrides {
     pub damage_roll: Option<DamageRoll>,
     /// `Some(x)` なら `opt.accuracy_fix_threshold = x`。
     pub accuracy_fix_threshold: Option<Option<i32>>,
+    /// 急所の扱い (None = 盤面の設定のまま)。
+    pub critical_mode: Option<CriticalMode>,
+    /// `Some(x)` なら `opt.effect_chance_threshold = x`: 確率が x 未満の追加効果は起きない (1.0 = 確実なものだけ残す)。
+    pub effect_chance_threshold: Option<Option<f64>>,
 }
 
 impl Default for SimOverrides {
@@ -68,6 +72,8 @@ impl Default for SimOverrides {
         SimOverrides {
             damage_roll: Some(DamageRoll::Average),
             accuracy_fix_threshold: Some(Some(1)),
+            critical_mode: None,
+            effect_chance_threshold: None,
         }
     }
 }
@@ -170,6 +176,12 @@ impl SearchConfig {
         }
         if let Some(t) = self.sim.accuracy_fix_threshold {
             sim.opt.accuracy_fix_threshold = t;
+        }
+        if let Some(m) = self.sim.critical_mode {
+            sim.opt.critical_mode = m;
+        }
+        if let Some(t) = self.sim.effect_chance_threshold {
+            sim.opt.effect_chance_threshold = t;
         }
     }
 }
