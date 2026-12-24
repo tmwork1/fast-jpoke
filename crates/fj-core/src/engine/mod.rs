@@ -41,6 +41,8 @@ pub struct AilmentOpts {
     pub overwrite: bool,
     /// 既定 true。
     pub allow_type_immunity_bypass: bool,
+    /// 付与時点で既に経過しているターン数 (盤面の再現用。既定 0)。
+    pub elapsed_turns: u8,
 }
 
 impl Default for AilmentOpts {
@@ -50,6 +52,7 @@ impl Default for AilmentOpts {
             source: None,
             overwrite: false,
             allow_type_immunity_bypass: true,
+            elapsed_turns: 0,
         }
     }
 }

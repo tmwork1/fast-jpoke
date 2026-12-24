@@ -137,6 +137,10 @@ def hand_cases() -> list[dict[str, Any]]:
                                               ["side", 0, "リフレクター", 3]])
     add("alive-horizon", [["hp", 0, 1, 10]], [["hp", 1, 2, 1], ["ailment", 1, 2, "ねむり"]],
         params={"FV_ALIVE_W": 0.1, "FV_HORIZON": 2.0})
+    for w in (0.0, 1.0):    # 残り HP が少ない個体の ねむり・こおり・ねむけ
+        add(f"sleep-low-hp-{w:.0f}", [["volatile", 1, 0, "ねむけ", 2], ["hp", 1, 0, 3]],
+            [["ailment", 0, 0, "ねむり"], ["hp", 0, 0, 40], ["ailment", 0, 1, "こおり"], ["hp", 0, 1, 9]],
+            params={"FV_SLEEP_HP": w})
     add("weights-zero", [], [["boosts", 0, 0, {"atk": 2}], ["ailment", 1, 0, "やけど"], ["side", 0, "まきびし", 1]],
         params={"FV_BOOST_W": 0.0, "FV_STATUS_W": 0.0, "FV_HAZARD_W": 2.0})
     add("step-moves", [], [["step", "MOVE_3", "MOVE_2"], ["step", "MOVE_2", "MOVE_0"]])

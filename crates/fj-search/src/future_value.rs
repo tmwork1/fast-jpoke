@@ -32,6 +32,8 @@ pub struct FvParams {
     pub speed_value: f64,
     pub counter_disc: f64,
     pub alive_w: f64,
+    /// 0 以外なら、ねむり・こおり・ねむけ の損を「倒されるまでのターン数」でも頭打ちにする (0 = 従来)。
+    pub sleep_hp: f64,
 }
 
 impl Default for FvParams {
@@ -49,6 +51,7 @@ impl Default for FvParams {
             speed_value: 0.5,
             counter_disc: 0.5,
             alive_w: 0.0,
+            sleep_hp: 0.0,
         }
     }
 }
@@ -69,6 +72,7 @@ impl FvParams {
             "FV_SPEED_VALUE" => &mut self.speed_value,
             "FV_COUNTER_DISC" => &mut self.counter_disc,
             "FV_ALIVE_W" => &mut self.alive_w,
+            "FV_SLEEP_HP" => &mut self.sleep_hp,
             _ => return false,
         };
         *slot = v;
@@ -76,8 +80,8 @@ impl FvParams {
     }
 }
 
-/// bot の `FvParams` のキー (FV_W を除く 12 個、bot `_FV_KEYS` と同順)。
-pub const FV_KEYS: [&str; 12] = [
+/// bot の `FvParams` のキー (FV_W を除く 13 個、bot `_FV_KEYS` と同順)。
+pub const FV_KEYS: [&str; 13] = [
     "FV_HORIZON",
     "FV_BOOST_W",
     "FV_STATUS_W",
@@ -90,6 +94,7 @@ pub const FV_KEYS: [&str; 12] = [
     "FV_SPEED_VALUE",
     "FV_COUNTER_DISC",
     "FV_ALIVE_W",
+    "FV_SLEEP_HP",
 ];
 
 const TAUNT_UNIT: f64 = 0.1;
@@ -424,6 +429,16 @@ fn side_value(
         }
     };
 
+    // 眠って動けないターン数の上限 (倒されるまで。残り HP の少ない個体を眠らせておく価値を過大に見ない)
+    let asleep = |i: u8, n: f64| -> f64 {
+        let n = pmin(n, h);
+        if p.sleep_hp != 0.0 {
+            pmin(n, turns(i, false))
+        } else {
+            n
+        }
+    };
+
     let mut gain = 0.0;
     let mut loss = 0.0;
 
@@ -515,7 +530,7 @@ fn side_value(
                             (Ailment::Sleep, Some(c)) => c as f64,
                             _ => 2.0,
                         };
-                        v = pmin(cap_o, pmin(r, h) * d_best);
+                        v = pmin(cap_o, asleep(i, r) * d_best);
                     }
                     _ => {}
                 }
@@ -526,7 +541,7 @@ fn side_value(
                 && m.volatiles.iter().any(|x| x.id == Volatile::YawnState)
             {
                 let d_best = pmax(out(dp_s, i), out(ds_s, i));
-                let v = w_y * p.yawn_stay * pmin(cap_o, pmin(2.0, h) * d_best);
+                let v = w_y * p.yawn_stay * pmin(cap_o, asleep(i, 2.0) * d_best);
                 loss += v;
                 terms[2] -= v;
             }

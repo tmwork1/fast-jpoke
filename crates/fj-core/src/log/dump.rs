@@ -113,7 +113,11 @@ fn opt_i(v: Option<impl Into<i64>>) -> J {
 fn mon_state(m: &Pokemon) -> J {
     let ail = m.ailment.name();
     let ailment = if ail != fj_data::Ailment::None {
-        J::Arr(vec![ail.name().into(), opt_i(m.ailment.count)])
+        J::Arr(vec![
+            ail.name().into(),
+            opt_i(m.ailment.count),
+            J::Int(m.ailment.elapsed_turns as i64),
+        ])
     } else {
         J::Null
     };
@@ -155,6 +159,11 @@ fn mon_state(m: &Pokemon) -> J {
             "ability_activated",
             m.ability.activated_since_switch_in.into(),
         ),
+        (
+            "last_move",
+            m.last_move_name().map(|n| J::from(n.name())).into(),
+        ),
+        ("failed_or_immobile", m.mem_switch.failed_or_immobile.into()),
         ("moves", moves),
     ])
 }

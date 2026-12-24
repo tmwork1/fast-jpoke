@@ -11,10 +11,10 @@ Snapshot (JSON 化可能な dict, キー順も固定):
       "rng": {"draws": int, "index": int, "crc32": int},   # battle.random の指紋 (省略可)
     }
 SideState: {"active": int | None, "fields": {name: count}, "team": [MonState, ...]}
-MonState: {"species", "hp", "max_hp", "ailment": [name, count] | None,
+MonState: {"species", "hp", "max_hp", "ailment": [name, count, elapsed] | None,
            "ranks": {stat: n} (0 は省略), "volatiles": {name: count},
            "ability", "item", "tera": bool, "types": [名前, ...], "ability_activated": bool,
-           "moves": [[name, pp], ...]}
+           "last_move": 名前 | None, "failed_or_immobile": bool, "moves": [[name, pp], ...]}
 ログ行: `idx|LogCode名|pokemon|payload` (payload は `json.dumps(asdict, ensure_ascii=False, sort_keys=True)`)。
 
 fast_jpoke 側は `fj_core::Battle::diff_snapshot` (crates/fj-core/src/log/dump.rs) が同じ形を出力する。
@@ -44,7 +44,7 @@ def _mon_state(mon) -> dict[str, Any]:
         "species": mon.name,
         "hp": mon.hp,
         "max_hp": mon.max_hp,
-        "ailment": [ailment.name, ailment.count] if ailment.name else None,
+        "ailment": [ailment.name, ailment.count, ailment.elapsed_turns] if ailment.name else None,
         "ranks": {k: v for k, v in mon.boosts.items() if v},
         "volatiles": {name: v.count for name, v in sorted(mon.volatiles.items())},
         "ability": mon.ability.name,
@@ -52,6 +52,8 @@ def _mon_state(mon) -> dict[str, Any]:
         "tera": mon.is_terastallized,
         "types": list(mon.types),
         "ability_activated": mon.ability.activated_since_switch_in,
+        "last_move": mon.last_move_name,
+        "failed_or_immobile": mon.failed_or_immobile_last_turn,
         "moves": [[mv.base_name, mv.pp] for mv in mon.moves],
     }
 

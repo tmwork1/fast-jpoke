@@ -439,6 +439,27 @@ impl Battle {
     pub fn activate_side_field(&mut self, seat: u8, s: SideField, count: i8) -> bool {
         self.activate_side(seat, s, count)
     }
+
+    /// `activate_side_field(player, name, count, amount)`: 遅れて働く効果の量 (ねがいごとの回復量、みらいよち・
+    /// はめつのねがいのダメージ) つき。既に有効で失敗したときは変えない。量を持たない効果への指定の拒否は呼び出し側。
+    pub fn activate_side_field_amount(
+        &mut self,
+        seat: u8,
+        s: SideField,
+        count: i8,
+        amount: u16,
+    ) -> bool {
+        if !self.activate_side(seat, s, count) {
+            return false;
+        }
+        let slot = &mut self.sides[seat as usize].slots[s as usize];
+        if s == SideField::Wish {
+            slot.heal = amount;
+        } else {
+            slot.damage = amount;
+        }
+        true
+    }
 }
 
 /// P2-E 単体テスト (status/ailment/volatile/item/ability/field)。

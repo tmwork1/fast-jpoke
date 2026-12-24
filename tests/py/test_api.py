@@ -315,6 +315,77 @@ def test_forced_ailment_works_at_turn_end():
     assert b.team(0)[0]["hp"] == hp - hp // 8
 
 
+def _snorlax_battle(**kw):
+    m = {"name": "カビゴン", "ability": "", "item": "", "moves": ["てっぺき", "まもる", "のしかかり"]}
+    b = n.Battle([{**m, **kw}], [m], n_selected=1)
+    b.start(([0], [0]))
+    return b
+
+
+def test_toxic_elapsed_turns():
+    b = _snorlax_battle()
+    b.set_ailment(0, 0, "もうどく", force=True)
+    assert b.set_ailment(0, 0, "もうどく", force=True, elapsed_turns=2)      # 同じ状態異常でも値を入れ直す
+    hp = b.team(0)[0]["hp"]
+    b.step("MOVE_0", "MOVE_0")
+    assert b.team(0)[0]["hp"] == hp - hp * 3 // 16
+
+
+@pytest.mark.parametrize("kw, wakes", [({"count": 1}, True), ({"count": 3}, False), ({"elapsed_turns": 2}, True)])
+def test_sleep_count_and_elapsed(kw, wakes):
+    b = _snorlax_battle()
+    assert b.set_ailment(0, 0, "ねむり", force=True, **kw)
+    b.step("MOVE_0", "MOVE_0")
+    assert (b.team(0)[0]["ailment"] == "") == wakes
+
+
+@pytest.mark.parametrize("name, kw", [("ねむり", {"elapsed_turns": 3}), ("もうどく", {"elapsed_turns": -1}), ("ねむり", {"count": 1000})])
+def test_set_ailment_rejects_invalid_turns(name, kw):
+    b = _snorlax_battle()
+    with pytest.raises(ValueError):
+        b.set_ailment(0, 0, name, force=True, **kw)
+    assert b.team(0)[0]["ailment"] == ""
+
+
+@pytest.mark.parametrize("last, works", [(("まもる", True), False), (("まもる", False), True), (("てっぺき", True), True), ((None, True), True)])
+def test_set_last_move_controls_consecutive_protect(last, works):
+    b = _snorlax_battle()
+    b.set_last_move(0, 0, *last)
+    assert b.get_last_move(0, 0) == last[0]
+    m = b.team(0)[0]
+    b.step("MOVE_1", "MOVE_2")
+    assert (b.team(0)[0]["hp"] == m["max_hp"]) == works
+
+
+def test_set_last_move_rejects_invalid(battle):
+    with pytest.raises(ValueError):
+        battle.set_last_move(0, 0, "ない技")
+    with pytest.raises(ValueError):
+        battle.set_last_move(0, 1, "まもる")          # 控え
+
+
+def test_delayed_side_fields_take_amount():
+    b = _snorlax_battle()
+    b.set_hp(0, 0, 50)
+    assert b.activate_side_field(0, "ねがいごと", 1, 40) and b.activate_side_field(1, "みらいよち", 1, amount=30)
+    assert not b.activate_side_field(0, "ねがいごと", 1, 99)
+    top = b.team(1)[0]["hp"]
+    b.step("MOVE_0", "MOVE_0")
+    assert (b.team(0)[0]["hp"], b.team(1)[0]["hp"]) == (90, top - 30)
+    for bad in (("リフレクター", 5, 10), ("ねがいごと", 1, -1)):
+        with pytest.raises(ValueError):
+            b.activate_side_field(0, *bad)
+
+
+@pytest.mark.parametrize("ratio", [1 / 8, 1 / 6])
+def test_bind_damage_ratio(ratio):
+    b = _snorlax_battle()
+    b.set_volatile(0, 0, "バインド", count=3, bind_damage_ratio=ratio, source=(1, 0))
+    hp = b.team(0)[0]["hp"]
+    b.step("MOVE_0", "MOVE_0")
+    assert b.team(0)[0]["hp"] == hp - int(hp * ratio)
+
+
 def test_set_weather_terrain_overwrite_refreshes_count(battle):
     battle.set_weather("あめ", 5)
     battle.set_terrain("エレキフィールド", 5)

@@ -384,7 +384,10 @@ class Battle:
     # 同期 (decision._probe 用。mon = (seat, team_index))
     def set_hp(self, seat, idx, hp: int) -> None          # 直接代入 (イベントなし)
     def set_pp(self, seat, idx, slot, pp: int) -> None
-    def set_ailment(self, seat, idx, name: str, force: bool = False) -> bool
+    def set_ailment(self, seat, idx, name: str, force: bool = False, count: int | None = None,
+                    elapsed_turns: int | None = None) -> bool   # 経過ターン (もうどく・ねむり)
+    def set_last_move(self, seat, idx, name: str | None, succeeded: bool = True) -> None    # この登場で最後に行った行動
+    def get_last_move(self, seat, idx) -> str | None
     def modify_stats(self, seat, idx, boosts: Mapping[str, int]) -> bool   # イベント発火あり
 def set_boosts(self, seat, idx, boosts: Mapping[str, int]) -> None     # 絶対値で設定、イベントなし (盤面同期用)
     def set_type_override(self, seat, idx, types: Sequence[str] | None) -> None   # いまのタイプ全体。None = 元に戻す
@@ -392,7 +395,7 @@ def set_boosts(self, seat, idx, boosts: Mapping[str, int]) -> None     # 絶対�
     def set_ability_activated(self, seat, idx, activated: bool = True) -> None    # 登場時 1 回の特性を使用済みにする
     def get_ability_activated(self, seat, idx) -> bool
     def set_weather(self, name, count) -> bool; def set_terrain(self, name, count) -> bool
-    def activate_side_field(self, seat, name, count) -> bool; def activate_global_field(self, name, count) -> bool
+    def activate_side_field(self, seat, name, count, amount: int | None = None) -> bool; def activate_global_field(self, name, count) -> bool
     # 参照
     turn: int; winner: int | None; finished: bool; phase: str; seed: int; unsupported: bool
     def team(self, seat) -> list[dict]   # {name, hp, max_hp, ailment, boosts, moves:[{name,pp,revealed}], item, ability, megaevolved, revealed, stats}

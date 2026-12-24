@@ -15,7 +15,11 @@
                                                    #   Est = {nature?, evs? ([6] | {stat: v}), item?, ability?, moves?, selected?}
       "setup": [{"types": [...] | null, "ability_activated": bool}, null],
                                                    # 省略可: 開始直後に席ごとの場の個体へ適用
-                                                   #   (Battle.set_type_override / set_ability_activated)
+                                                   #   (Battle.set_type_override / set_ability_activated)。ほかに
+                                                   #   "ailment": {"name", "count"?, "elapsed_turns"?} (force=True)、
+                                                   #   "side": [[名前, count, amount | null], ...]、
+                                                   #   "last_move": {"name": 技名 | null, "succeeded"?}、
+                                                   #   "volatiles": [{"name", "count"?, "move_name"?, "hp"?, "bind_band"?}, ...]
       "name": "...", "note": "..."                 # 任意 (実行には使わない)
     }
 MonSpec: {"name", "ability"?, "item"?, "moves"? (≤4), "nature"?, "level"?,
@@ -40,6 +44,8 @@ OPTION_KEYS = {
 MON_KEYS = {"name", "ability", "item", "moves", "nature", "level", "gender", "tera_type", "evs", "ivs"}
 TOP_KEYS = {"seed", "teams", "commands", "max_turns", "options", "strict", "name", "note",
             "battle_kwargs", "obs_estimates", "setup"}
+
+SETUP_KEYS = {"types", "ability_activated", "ailment", "side", "last_move", "volatiles"}
 
 SCENARIO_DIR = Path(__file__).parent / "scenarios"
 
@@ -107,7 +113,7 @@ def normalize_scenario(raw: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(setup, list) or len(setup) != 2:
             raise ScenarioError("setup は 2 席分のリスト")
         for s in setup:
-            if s is not None and set(s) - {"types", "ability_activated"}:
+            if s is not None and set(s) - SETUP_KEYS:
                 raise ScenarioError(f"setup: 未知のキー {sorted(s)}")
         out["setup"] = [None if s is None else dict(s) for s in setup]
     for k in ("name", "note"):
