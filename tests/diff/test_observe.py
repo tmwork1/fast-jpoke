@@ -28,7 +28,7 @@ from tests.diff.jpoke_runner import ScriptedPlayer, apply_obs_estimates, apply_s
 from tests.diff.jpoke_hooks import install_recording_random
 from tests.diff.normalize import _diff, snapshot_from_jpoke
 from tests.diff.scenario import list_scenarios, load_scenario, normalize_scenario, to_json
-from tests.diff.scenario_gen import random_scenario, random_scenario_champ, random_scenario_ext, random_scenario_types
+from tests.diff.scenario_gen import random_scenario, random_scenario_champ, random_scenario_ext, random_scenario_state, random_scenario_types
 
 _S = int(os.environ.get("FJ_FUZZ_START", "0"))
 _FUZZ_RANGE = range(_S, _S + int(os.environ.get("FJ_FUZZ_N", "5")))
@@ -235,3 +235,8 @@ def test_observe_fuzz_types(seed):
 def test_observe_fuzz_many(seed):
     _check(random_scenario_ext(seed))
     _check(random_scenario_champ(seed))
+
+
+@pytest.mark.parametrize("seed", _FUZZ_RANGE)
+def test_observe_fuzz_state(seed):
+    _check(random_scenario_state(seed))

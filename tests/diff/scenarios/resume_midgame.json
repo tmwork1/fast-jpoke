@@ -1,0 +1,138 @@
+{
+ "name": "resume_midgame",
+ "note": "途中の盤面の再現: もうどくの経過、ねむりの経過、直前の まもる、残り 1 ターンの ねがいごと、しめつけバンドの拘束、みらいよち",
+ "seed": 11,
+ "teams": [
+  [
+   {
+    "name": "カビゴン",
+    "ability": "はやおき",
+    "item": "",
+    "moves": [
+     "まもる",
+     "のしかかり"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   },
+   {
+    "name": "ピカチュウ",
+    "ability": "せいでんき",
+    "item": "",
+    "moves": [
+     "でんこうせっか"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ],
+  [
+   {
+    "name": "サーナイト",
+    "ability": "トレース",
+    "item": "しめつけバンド",
+    "moves": [
+     "ねがいごと",
+     "サイコキネシス"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   },
+   {
+    "name": "カビゴン",
+    "ability": "あついしぼう",
+    "item": "",
+    "moves": [
+     "のしかかり"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ]
+ ],
+ "commands": [
+  [
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_1",
+   "MOVE_1"
+  ],
+  [
+   "MOVE_1",
+   "MOVE_1",
+   "MOVE_0",
+   "MOVE_1"
+  ]
+ ],
+ "max_turns": 5,
+ "strict": false,
+ "options": {
+  "n_selected": 2
+ },
+ "setup": [
+  {
+   "ailment": {
+    "name": "もうどく",
+    "elapsed_turns": 2
+   },
+   "last_move": {
+    "name": "まもる"
+   },
+   "volatiles": [
+    {
+     "name": "バインド",
+     "count": 2,
+     "bind_band": true
+    }
+   ],
+   "side": [
+    [
+     "みらいよち",
+     2,
+     37
+    ]
+   ]
+  },
+  {
+   "ailment": {
+    "name": "ねむり",
+    "elapsed_turns": 1
+   },
+   "side": [
+    [
+     "ねがいごと",
+     1,
+     50
+    ]
+   ],
+   "last_move": {
+    "name": null,
+    "succeeded": false
+   }
+  }
+ ]
+}

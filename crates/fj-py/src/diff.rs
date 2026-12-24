@@ -11,11 +11,15 @@ use std::sync::{Arc, Mutex};
 use fj_core::fj_data::Type;
 use fj_core::log::dump::RngTracker;
 use fj_core::log::json::J;
-use fj_core::{Battle, Command, EstimateEvs, ObservationEstimate, Pokemon, SwitchPolicy, TypeList};
+use fj_core::{
+    Battle, Command, EstimateEvs, ObservationEstimate, Pokemon, SwitchPolicy, TypeList,
+    VolatileInit,
+};
 use pyo3::exceptions::{PyNotImplementedError, PyValueError};
 use pyo3::prelude::*;
 
-use crate::convert::{mon_from_json as build_pokemon, option_from_json as build_option};
+use crate::battle::{ailment_args, side_amount};
+use crate::convert::{self, mon_from_json as build_pokemon, option_from_json as build_option};
 
 fn bad(msg: impl Into<String>) -> PyErr {
     PyValueError::new_err(msg.into())
@@ -114,7 +118,7 @@ fn estimates_from_json(scenario: &J) -> PyResult<[Vec<(u8, ObservationEstimate)>
     Ok(out)
 }
 
-/// シナリオの `setup` (`[{"types": [...] | null, "ability_activated": bool} | null; 2]`) を場の個体に適用する。
+/// シナリオの `setup` (`tests/diff/scenario.py` の `SETUP_KEYS`) を開始直後の盤面に適用する。順は jpoke_runner と同じ。
 fn apply_setup(b: &mut Battle, scenario: &J) -> PyResult<()> {
     let Some(arr) = scenario.get("setup").and_then(J::as_arr) else {
         return Ok(());
@@ -123,6 +127,49 @@ fn apply_setup(b: &mut Battle, scenario: &J) -> PyResult<()> {
         let Some(mon) = b.active(seat as u8) else {
             continue;
         };
+        if let Some(a) = s.get("ailment") {
+            let int = |k: &str| a.get(k).and_then(J::as_i64).map(|v| v as i32);
+            let name = a.get("name").and_then(J::as_str).unwrap_or("");
+            let (id, count, elapsed) = ailment_args(name, int("count"), int("elapsed_turns"))?;
+            b.force_ailment(mon, id, count, elapsed);
+        }
+        for f in s.get("side").and_then(J::as_arr).into_iter().flatten() {
+            let f = f
+                .as_arr()
+                .ok_or_else(|| bad("side: [名前, count, amount]"))?;
+            let int = |k: usize| f.get(k).and_then(J::as_i64).map(|v| v as i32);
+            let side = convert::side_field(f.first().and_then(J::as_str).unwrap_or(""))?;
+            let count = int(1).unwrap_or(0) as i8;
+            match int(2) {
+                Some(a) => {
+                    b.activate_side_field_amount(seat as u8, side, count, side_amount(side, a)?)
+                }
+                None => b.activate_side_field(seat as u8, side, count),
+            };
+        }
+        if let Some(l) = s.get("last_move") {
+            let name = l.get("name").and_then(J::as_str);
+            let ok = l.get("succeeded").and_then(J::as_bool).unwrap_or(true);
+            b.set_last_move(mon, name.map(convert::move_id).transpose()?, ok);
+        }
+        for v in s.get("volatiles").and_then(J::as_arr).into_iter().flatten() {
+            let id = convert::volatile(v.get("name").and_then(J::as_str).unwrap_or(""))?;
+            let mut init = VolatileInit {
+                count: v.get("count").and_then(J::as_i64).map(|c| c as i16),
+                move_name: v
+                    .get("move_name")
+                    .and_then(J::as_str)
+                    .map(convert::move_id)
+                    .transpose()?,
+                hp: v.get("hp").and_then(J::as_i64).unwrap_or(0) as u16,
+                source: b.active(1 - seat as u8),
+                ..Default::default()
+            };
+            if v.get("bind_band").and_then(J::as_bool) == Some(true) {
+                init.bind_damage_ratio = 1.0 / 6.0;
+            }
+            b.apply_volatile(mon, id, init);
+        }
         let m = b.mon_mut(mon);
         match s.get("types") {
             Some(J::Arr(ts)) => {

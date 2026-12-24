@@ -1176,3 +1176,13 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - ソウルビートの HP 不足・ポルターガイストの持ち物なしの判定を ON_TRY_MOVE_1 の 30 へ (失敗したら へんげんじざい は発動しない)。
 - ゴーストタイプでない へんげんじざい・リベロの のろい は、対象が自分に決まってからゴーストタイプになる (自分を呪う)。
 - 固定シナリオ `curse_protean`・`protect_last_action` を追加し、`random_scenario_types` の技にも加えた。
+
+## 途中の盤面の設定: 経過ターン・直前の技・遅れて働く効果 (branch sync/state、2026-12-25)
+- jpoke `feature/bot-feedback-state` に追従 (省略時の挙動と乱数の消費は不変):
+  `set_ailment(count=, elapsed_turns=)` (もうどく: 受けたダメージの回数、ねむり: 減ったカウント。ねむりで `count` を省くと、その経過で
+  まだ眠っていることを条件に抽選。`force=True` は値を渡せば同じ状態異常も入れ直す)、`set_volatile(bind_damage_ratio=, source=)`、
+  `activate_side_field(amount=)` (ねがいごとの回復量、みらいよち・はめつのねがいのダメージ)、`set_last_move` / `get_last_move`。
+- 差分テスト: 状態の比較に、状態異常の経過・最後の技・失敗したかを追加。`setup` で上の API を適用できる。
+  `random_scenario_state` (ファジング) と固定シナリオ `resume_midgame` を追加。
+- 将来価値: 重み `FV_SLEEP_HP` を追加 (既定 0 = 従来とビット一致)。1 なら ねむり・こおり・ねむけ の損を、どく等と同じく
+  「倒されるまでのターン数」でも頭打ちにする。残り HP がわずかな相手を、倒すより眠らせておく方が高く評価されていた。

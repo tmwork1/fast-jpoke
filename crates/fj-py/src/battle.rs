@@ -6,9 +6,10 @@
 
 use std::sync::Arc;
 
+use fj_core::engine::AilmentOpts;
 use fj_core::event::gen_dispatch::is_ported;
 use fj_core::event::{effect_handlers, EffectRef};
-use fj_core::fj_data::{mega, GlobalField, SideField, Type};
+use fj_core::fj_data::{mega, Ailment, GlobalField, SideField, Type};
 use fj_core::{Battle, BattleOption, MonRef, Phase, Stat, StatReason, SwitchPolicy, TypeList};
 use fj_search::policy::PolicySink;
 use fj_search::PreparedTeam;
@@ -185,6 +186,34 @@ impl PyBattle {
     }
 }
 
+/// `set_ailment` の引数の変換と検査 (jpoke `Battle.set_ailment` の ValueError と同じ条件)。
+pub(crate) fn ailment_args(
+    name: &str,
+    count: Option<i32>,
+    elapsed: Option<i32>,
+) -> PyResult<(Ailment, Option<i8>, Option<u8>)> {
+    let a = convert::ailment(name)?;
+    let count = count.map(count_i8).transpose()?;
+    let sleep_over = a == Ailment::Sleep && count.is_none() && elapsed.is_some_and(|e| e >= 3);
+    let elapsed = elapsed
+        .map(|e| u8::try_from(e).ok().filter(|_| !sleep_over))
+        .map(|e| e.ok_or_else(|| bad(format!("elapsed_turns: 指定が不正 ({name} {elapsed:?})"))))
+        .transpose()?;
+    Ok((a, count, elapsed))
+}
+
+/// `activate_side_field(amount=)` の検査。
+pub(crate) fn side_amount(s: SideField, amount: i32) -> PyResult<u16> {
+    let ok = matches!(
+        s,
+        SideField::Wish | SideField::FutureSight | SideField::DoomDesire
+    );
+    u16::try_from(amount)
+        .ok()
+        .filter(|_| ok)
+        .ok_or_else(|| bad(format!("amount: 指定が不正 ({} {amount})", s.name())))
+}
+
 fn count_i8(count: i32) -> PyResult<i8> {
     i8::try_from(count).map_err(|_| bad(format!("count: -128..127 ({count})")))
 }
@@ -352,23 +381,45 @@ impl PyBattle {
     }
     /// jpoke `set_ailment(mon, name)` (overwrite=True)。`""` は状態異常を解除。
     /// `force=True` は無効化の判定・イベント・ログなしでそのまま入れる (jpoke `set_ailment(force=True)`)。
-    #[pyo3(signature = (seat, idx, name, force = false))]
-    fn set_ailment(&mut self, seat: u8, idx: u8, name: &str, force: bool) -> PyResult<bool> {
+    /// `elapsed_turns` は経過ターン (もうどく: ダメージを受けた回数、ねむり: 減ったカウント、こおり: 動けなかった回数)。
+    /// ねむりで `count` (残り) を省くと、その経過でまだ眠っていることを条件に抽選する (3 以上は ValueError)。
+    #[pyo3(signature = (seat, idx, name, force = false, count = None, elapsed_turns = None))]
+    fn set_ailment(
+        &mut self,
+        seat: u8,
+        idx: u8,
+        name: &str,
+        force: bool,
+        count: Option<i32>,
+        elapsed_turns: Option<i32>,
+    ) -> PyResult<bool> {
         let r = self.mon_ref(seat, idx)?;
-        let a = convert::ailment(name)?;
+        let (a, count, elapsed) = ailment_args(name, count, elapsed_turns)?;
         self.guard(|b| {
             Ok(if force {
-                b.force_ailment(r, a, None)
-            } else if a == fj_core::fj_data::Ailment::None {
+                b.force_ailment(r, a, count, elapsed)
+            } else if a == Ailment::None {
                 b.remove_ailment(r)
             } else {
-                b.set_ailment(r, a, None, None, true)
+                b.apply_ailment(
+                    r,
+                    a,
+                    AilmentOpts {
+                        count,
+                        overwrite: true,
+                        elapsed_turns: elapsed.unwrap_or(0),
+                        ..Default::default()
+                    },
+                )
             })
         })
     }
     /// jpoke `set_volatile(mon, name, count)` (シナリオ構築用)。付与できたら True。
-    /// `move_name` は こだわり・アンコール・かなしばり の技、`hp` は みがわり の残り HP。
-    #[pyo3(signature = (seat, idx, name, count = None, move_name = None, hp = 0))]
+    /// `move_name` は こだわり・アンコール・かなしばり の技、`hp` は みがわり の残り HP、`bind_damage_ratio` は
+    /// バインドのダメージの割合 (しめつけバンドなら 1/6)。`source` は原因の個体 `(seat, idx)` (ログと、付与を防ぐ効果の判定用)。
+    /// 解除に使う「かけた側」は常に場の相手で、付与した時点の相手が場を離れると解ける。
+    #[pyo3(signature = (seat, idx, name, count = None, move_name = None, hp = 0, bind_damage_ratio = 0.125, source = None))]
+    #[allow(clippy::too_many_arguments)]
     fn set_volatile(
         &mut self,
         seat: u8,
@@ -377,6 +428,8 @@ impl PyBattle {
         count: Option<i16>,
         move_name: Option<&str>,
         hp: u16,
+        bind_damage_ratio: f64,
+        source: Option<(u8, u8)>,
     ) -> PyResult<bool> {
         let r = self.mon_ref(seat, idx)?;
         let v = convert::volatile(name)?;
@@ -384,7 +437,8 @@ impl PyBattle {
             count,
             move_name: move_name.map(convert::move_id).transpose()?,
             hp,
-            ..Default::default()
+            bind_damage_ratio,
+            source: source.map(|(s, i)| self.mon_ref(s, i)).transpose()?,
         };
         self.guard(|b| Ok(b.apply_volatile(r, v, init)))
     }
@@ -469,6 +523,27 @@ impl PyBattle {
         let r = self.mon_ref(seat, idx)?;
         Ok(self.inner.mon(r).ability.activated_since_switch_in)
     }
+    /// jpoke `set_last_move(mon, name, succeeded)`: この登場で最後に行った行動 (盤面の再現用)。まもる系・みちづれの
+    /// 連続使用、アンコール・かなしばり等の対象、であいがしら等の判定に効く。イベント・ログ・PP の消費なし。
+    /// `name=None` は技を出していない (`succeeded=True` なら登場後に未行動)。場に出ていない個体・不明な技は ValueError。
+    #[pyo3(signature = (seat, idx, name, succeeded = true))]
+    fn set_last_move(
+        &mut self,
+        seat: u8,
+        idx: u8,
+        name: Option<&str>,
+        succeeded: bool,
+    ) -> PyResult<()> {
+        let r = self.active_ref(seat, idx)?;
+        let mv = name.map(convert::move_id).transpose()?;
+        self.inner.set_last_move(r, mv, succeeded);
+        Ok(())
+    }
+    /// jpoke `Pokemon.last_move_name`: この登場で最後に使った技 (無ければ None)。
+    fn get_last_move(&self, seat: u8, idx: u8) -> PyResult<Option<&'static str>> {
+        let r = self.mon_ref(seat, idx)?;
+        Ok(self.inner.mon(r).last_move_name().map(|m| m.name()))
+    }
     /// `overwrite=True` は同じ天候が既に有効なら残りターンを `count` に合わせる (イベントなし)。
     #[pyo3(signature = (name, count, overwrite = false))]
     fn set_weather(&mut self, name: &str, count: i32, overwrite: bool) -> PyResult<bool> {
@@ -482,11 +557,26 @@ impl PyBattle {
         let c = count_i8(count)?;
         self.guard(|b| Ok((overwrite && b.refresh_terrain(t, c)) || b.set_terrain(t, c)))
     }
-    fn activate_side_field(&mut self, seat: u8, name: &str, count: i32) -> PyResult<bool> {
+    /// `amount` は ねがいごとの回復量、みらいよち・はめつのねがいのダメージ (HP の実数値)。`count` は発動までに残る
+    /// ターン終了の回数。ほかの効果への `amount` は ValueError。
+    #[pyo3(signature = (seat, name, count, amount = None))]
+    fn activate_side_field(
+        &mut self,
+        seat: u8,
+        name: &str,
+        count: i32,
+        amount: Option<i32>,
+    ) -> PyResult<bool> {
         Self::check_seat(seat)?;
         let s = convert::side_field(name)?;
         let c = count_i8(count)?;
-        self.guard(|b| Ok(b.activate_side_field(seat, s, c)))
+        let amount = amount.map(|a| side_amount(s, a)).transpose()?;
+        self.guard(|b| {
+            Ok(match amount {
+                Some(a) => b.activate_side_field_amount(seat, s, c, a),
+                None => b.activate_side_field(seat, s, c),
+            })
+        })
     }
     fn activate_global_field(&mut self, name: &str, count: i32) -> PyResult<bool> {
         let g = convert::global_field(name)?;

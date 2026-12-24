@@ -18,11 +18,7 @@ impl Battle {
         }
         let mut count = opts.count;
         if a == Ailment::Sleep && count.is_none() {
-            count = Some(if self.rng().random() < 1.0 / 3.0 {
-                2
-            } else {
-                3
-            });
+            count = Some(self.sleep_count(opts.elapsed_turns));
         }
         let cur = &self.mon(target).ailment;
         let cur_active = cur.name() != Ailment::None;
@@ -84,7 +80,8 @@ impl Battle {
                 reason: ReasonStr::Empty,
             },
         );
-        let st = AilmentState::new(resolved, count);
+        let mut st = AilmentState::new(resolved, count);
+        st.elapsed_turns = opts.elapsed_turns;
         let enabled = st.disabled.is_empty();
         self.mon_mut(target).ailment = st;
         self.register_effect(EffectRef::Ailment(resolved), enabled, Subject::Mon(target));
@@ -93,25 +90,45 @@ impl Battle {
         true
     }
 
+    /// jpoke `AilmentManager._sleep_count`: 付与時のカウント 2 (1/3) か 3 (2/3) から `elapsed` だけ減ってまだ眠っている
+    /// ときの残り。[R] `elapsed` < 2 なら 1 回抽選する (呼び出し側が `elapsed` < 3 を保証する)。
+    fn sleep_count(&mut self, elapsed: u8) -> i8 {
+        let elapsed = elapsed as i8;
+        if elapsed >= 2 {
+            return 3 - elapsed;
+        }
+        let total = if self.rng().random() < 1.0 / 3.0 {
+            2
+        } else {
+            3
+        };
+        total - elapsed
+    }
+
     /// jpoke `AilmentManager.force` (= `Battle.set_ailment(force=True)`): 無効化の判定・イベント・ログなしで差し替える
     /// (盤面の再現用)。`Ailment::None` で解除。
     /// [R] ねむり (count=None) は `apply_ailment` と同じ抽選。
-    pub fn force_ailment(&mut self, target: MonRef, a: Ailment, count: Option<i8>) -> bool {
+    /// 同じ状態異常の指定は、`count` か `elapsed` (経過ターン) を渡したときだけ値を入れ直す。
+    pub fn force_ailment(
+        &mut self,
+        target: MonRef,
+        a: Ailment,
+        count: Option<i8>,
+        elapsed: Option<u8>,
+    ) -> bool {
         let m = self.mon(target);
-        if m.fainted() || a == m.ailment.name() {
+        if m.fainted() || (a == m.ailment.name() && count.is_none() && elapsed.is_none()) {
             return false;
         }
         let old = m.ailment.id;
+        let elapsed = elapsed.unwrap_or(0);
         let mut count = count;
         if a == Ailment::Sleep && count.is_none() {
-            count = Some(if self.rng().random() < 1.0 / 3.0 {
-                2
-            } else {
-                3
-            });
+            count = Some(self.sleep_count(elapsed));
         }
         self.unregister_effect(EffectRef::Ailment(old), Subject::Mon(target));
-        let st = AilmentState::new(a, count);
+        let mut st = AilmentState::new(a, count);
+        st.elapsed_turns = elapsed;
         let enabled = st.disabled.is_empty();
         self.mon_mut(target).ailment = st;
         if a != Ailment::None {
@@ -197,7 +214,7 @@ impl Battle {
                 count,
                 source,
                 overwrite,
-                allow_type_immunity_bypass: true,
+                ..Default::default()
             },
         )
     }

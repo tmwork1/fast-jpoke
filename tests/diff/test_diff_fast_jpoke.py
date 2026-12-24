@@ -12,7 +12,7 @@ from tests.diff.fj_runner import is_unimplemented, native, run_fast_jpoke
 from tests.diff.jpoke_runner import run_jpoke
 from tests.diff.normalize import find_divergence
 from tests.diff.scenario import list_scenarios, load_scenario
-from tests.diff.scenario_gen import random_scenario, random_scenario_champ, random_scenario_ext, random_scenario_types
+from tests.diff.scenario_gen import random_scenario, random_scenario_champ, random_scenario_ext, random_scenario_state, random_scenario_types
 from tests.diff.scenarios_p2d import SCENARIOS as P2D_SCENARIOS
 from tests.diff.scenarios_p2d import scenario as p2d_scenario
 
@@ -71,6 +71,12 @@ def test_fuzz_ext_many(seed):
 def test_fuzz_types(seed):
     """タイプの変化・登場時 1 回の特性に絞った組み合わせ (開始直後の盤面設定 `setup` を含む)。"""
     _check(random_scenario_types(seed))
+
+
+@pytest.mark.parametrize("seed", _FUZZ_RANGE)
+def test_fuzz_state(seed):
+    """途中の盤面の再現 (状態異常の経過・直前の技・遅れて働く効果・拘束の `setup`) に絞った組み合わせ。"""
+    _check(random_scenario_state(seed))
 
 
 @pytest.mark.parametrize("seed", _FUZZ_RANGE)

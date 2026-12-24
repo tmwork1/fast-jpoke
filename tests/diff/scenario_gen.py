@@ -276,6 +276,62 @@ def random_scenario_types(seed: int, max_turns: int = 15) -> dict[str, Any]:
     }
 
 
+_STATE_SPECIES = ["カビゴン", "ゲッコウガ", "ミミッキュ", "ヘラクロス", "サーナイト", "ニンフィア"]
+_STATE_ABILITIES = ["はやおき", "マジックガード", "ふみん", "てんのめぐみ", "ポイズンヒール", "アナライズ", "こんじょう", "あついしぼう"]
+_STATE_ITEMS = ["", "たべのこし", "しめつけバンド", "カゴのみ", "フォーカスレンズ", "オボンのみ", "きれいなぬけがら"]
+_STATE_MOVES = ["まもる", "みきり", "こらえる", "みちづれ", "れんぞくぎり", "アンコール", "かなしばり", "いちゃもん", "うらみ", "テクスチャー２",
+                "じだんだ", "やけっぱち", "であいがしら", "ねこだまし", "ねごと", "いびき", "ねむる", "ねがいごと", "みらいよち", "はめつのねがい",
+                "のしかかり", "でんこうせっか", "とんぼがえり", "まとわりつく", "こうそくスピン", "とっておき", "あくび", "どくどく", "みがわり",
+                "さいはい", "まねっこ", "リフレッシュ"]
+
+
+def random_scenario_state(seed: int, max_turns: int = 12) -> dict[str, Any]:
+    """途中の盤面の再現 (経過ターン・直前の技・遅れて働く効果・拘束) に絞った組み合わせ。開始直後に `setup` で設定する。"""
+    from jpoke.data import ABILITIES, ITEMS, MOVES, POKEDEX
+    rng = random.Random(seed ^ 0x57A7E)
+    species = [s for s in _STATE_SPECIES if s in POKEDEX]
+    abilities = [a for a in _STATE_ABILITIES if a in ABILITIES]
+    items = [i for i in _STATE_ITEMS if i in ITEMS]
+    moves = [m for m in _STATE_MOVES if m in MOVES]
+    teams = [[{
+        "name": n, "ability": rng.choice(abilities), "item": rng.choice(items), "moves": rng.sample(moves, 4),
+        "evs": [32, 0, 32, 0, 32, rng.choice([0, 32])],
+    } for n in rng.sample(species, 2)] for _ in range(2)]
+    setup = []
+    for team in teams:
+        known, s = team[0]["moves"], {}
+        if rng.random() < 0.6:
+            name, top = rng.choice([("ねむり", 2), ("もうどく", 14), ("こおり", 2), ("まひ", 0)])
+            s["ailment"] = {"name": name, "elapsed_turns": rng.randint(0, top)}
+            if name == "ねむり" and rng.random() < 0.3:
+                s["ailment"]["count"] = rng.randint(1, 3)
+        if rng.random() < 0.7:
+            s["last_move"] = {"name": rng.choice([*known, *known, "たいあたり", None]), "succeeded": rng.random() < 0.7}
+        if rng.random() < 0.6:
+            s["side"] = [[n, rng.randint(1, 3), rng.choice([None, rng.randint(0, 120)])]
+                         for n in rng.sample(["ねがいごと", "みらいよち", "はめつのねがい"], rng.randint(1, 2))]
+        vols: list[dict[str, Any]] = []
+        if rng.random() < 0.4:
+            vols.append({"name": "バインド", "count": rng.randint(1, 5), "bind_band": rng.random() < 0.5})
+        if rng.random() < 0.2:
+            vols.append({"name": rng.choice(["アンコール", "かなしばり"]), "count": rng.randint(1, 3), "move_name": rng.choice(known)})
+        if rng.random() < 0.2:
+            vols.append({"name": "みがわり", "hp": rng.randint(1, 50)})
+        if vols:
+            s["volatiles"] = vols
+        setup.append(s or None)
+    return {
+        "name": f"fuzzs-{seed}",
+        "seed": rng.getrandbits(32),
+        "teams": teams,
+        "commands": [random_commands(rng, 4, 2, max_turns * 2, switch_rate=0.12) for _ in range(2)],
+        "max_turns": max_turns,
+        "setup": setup,
+        "options": {"n_selected": 2},
+        "strict": False,
+    }
+
+
 @lru_cache(maxsize=None)
 def _tera_types() -> list[str]:
     from jpoke.data import TYPES

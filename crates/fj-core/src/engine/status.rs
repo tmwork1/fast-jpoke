@@ -3,8 +3,8 @@
 use super::HpDelta;
 use crate::event::{ev, AttackCtx, EventCtx, StatDelta};
 use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
-use crate::state::{AtkRole, Battle, HpReason, MonRef, MoveSlot, Stat, StatReason};
-use fj_data::{Ability, Volatile};
+use crate::state::{AtkRole, Battle, HpReason, LastMove, MonRef, MoveSlot, Stat, StatReason};
+use fj_data::{Ability, Move, Volatile};
 
 /// StatChangeReason → display_reason (`""` は Empty)。
 pub(crate) fn stat_reason_str(r: StatReason) -> ReasonStr {
@@ -121,6 +121,28 @@ impl Battle {
             debug_assert!(s != Stat::Hp && (-6..=6).contains(&v));
             m.boosts[s.idx()] = v;
         }
+    }
+
+    /// jpoke `Battle.set_last_move(target, name, succeeded)`: この登場で最後に行った行動を設定する (盤面の再現用)。
+    /// イベント・ログ・PP の消費なし。覚えていない技は「PP を消費した技・選んだ技」にしない。
+    /// 場に出ていない個体の拒否は呼び出し側。
+    pub fn set_last_move(&mut self, target: MonRef, name: Option<Move>, succeeded: bool) {
+        let m = self.mon_mut(target);
+        let slot = name.and_then(|n| m.find_move(n));
+        m.last_move = name.map(|id| LastMove {
+            id,
+            slot: slot.map(|i| (target, i)),
+        });
+        let known = name.filter(|_| slot.is_some());
+        m.selected_move = known;
+        m.pp_consumed_move = known;
+        if let Some(id) = known {
+            if !m.mem_switch.pp_consumed_moves.contains(&id) {
+                m.mem_switch.pp_consumed_moves.push(id);
+            }
+        }
+        m.mem_switch.failed_or_immobile = !succeeded;
+        m.mem_switch.acted = name.is_some() || !succeeded;
     }
 
     /// `modify_stats(target, stats, source, reason)` (`core/status_manager.py:136-192`)。

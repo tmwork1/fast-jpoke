@@ -90,6 +90,15 @@ def apply_setup(battle: Battle, scenario: dict[str, Any]) -> None:
         if not s:
             continue
         mon = battle.states[seat].active
+        if "ailment" in s:
+            battle.set_ailment(mon, force=True, **s["ailment"])
+        for name, count, amount in s.get("side", ()):
+            battle.activate_side_field(battle.players[seat], name, count, amount=amount)
+        if "last_move" in s:
+            battle.set_last_move(mon, s["last_move"]["name"], succeeded=s["last_move"].get("succeeded", True))
+        for v in s.get("volatiles", ()):
+            kw = {k: x for k, x in v.items() if k != "bind_band"}
+            battle.set_volatile(mon, source=battle.foe(mon), bind_damage_ratio=1/6 if v.get("bind_band") else 1/8, **kw)
         if "types" in s:
             battle.set_type_override(mon, s["types"])
         if "ability_activated" in s:
