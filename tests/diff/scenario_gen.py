@@ -220,6 +220,61 @@ def random_scenario_champ(seed: int, max_turns: int = 30, team_size: int = 6,
     }
 
 
+_TYPE_SPECIES = ["ゲッコウガ", "エースバーン", "カクレオン", "マッギョ(ガラル)", "ギルガルド(シールド)", "ポワルン",
+                 "フシギバナ", "メタモン", "カビゴン"]
+_TYPE_ABILITIES = ["へんげんじざい", "リベロ", "へんしょく", "ぎたい", "かがくへんかガス", "じょおうのいげん", "しめりけ"]
+_TYPE_ITEMS = ["", "ゲッコウガナイト", "フシギバナイト", "パワフルハーブ", "たべのこし", "だっしゅつボタン"]
+_TYPE_CHANGERS = ["みずびたし", "まほうのこな", "もりののろい", "ハロウィン", "ミラータイプ", "テクスチャー", "テクスチャー２",
+                  "もえつきる", "はねやすめ", "へんしん", "スキルスワップ", "なりきり"]
+_TYPE_OTHERS = ["ふいうち", "ねこだまし", "まもる", "かえんのまもり", "みちづれ", "カウンター", "とっておき", "ねむる",
+                "ねごと", "まねっこ", "ゆびをふる", "なげつける", "じばく", "でんこうせっか", "みらいよち", "ソーラービーム",
+                "そらをとぶ", "あなをほる", "れいとうビーム", "かえんほうしゃ", "とんぼがえり", "グラスフィールド", "にほんばれ",
+                "あまごい", "サイコフィールド", "わるあがき"]
+
+
+def random_scenario_types(seed: int, max_turns: int = 15) -> dict[str, Any]:
+    """タイプの変化と登場時 1 回の特性に絞った組み合わせ。開始直後に `setup` で状態を設定することもある。"""
+    from jpoke.data import ABILITIES, ITEMS, MOVES, POKEDEX
+    rng = random.Random(seed ^ 0x7E57)
+    species = [s for s in _TYPE_SPECIES if s in POKEDEX]
+    abilities = [a for a in _TYPE_ABILITIES if a in ABILITIES]
+    items = [i for i in _TYPE_ITEMS if i in ITEMS]
+    changers = [m for m in _TYPE_CHANGERS if m in MOVES]
+    others = [m for m in _TYPE_OTHERS if m in MOVES and m != "わるあがき"]
+    teams = []
+    for _ in range(2):
+        teams.append([{
+            "name": n,
+            "ability": abilities[rng.randrange(2)] if rng.random() < 0.6 else rng.choice(abilities),
+            "item": rng.choice(items),
+            "moves": rng.sample(changers, 2) + rng.sample(others, 2),
+            "evs": [32, 0, 32, 0, 32, rng.choice([0, 32])],
+        } for n in rng.sample(species, 2)])
+    commands = []
+    for _ in range(2):
+        cmds = random_commands(rng, 4, 2, max_turns * 2, switch_rate=0.1)
+        commands.append(["MEGAEVOL_" + c[5:] if c.startswith("MOVE_") and rng.random() < 0.15 else c for c in cmds])
+    types = [t for t in _tera_types() if t != "ステラ"]
+    setup = []
+    for _ in range(2):
+        s: dict[str, Any] = {}
+        if rng.random() < 0.6:
+            s["types"] = rng.choice([None, [], rng.sample(types, 1), rng.sample(types, rng.randint(2, 4))])
+        if rng.random() < 0.6:
+            s["ability_activated"] = rng.random() < 0.7
+        setup.append(s or None)
+    return {
+        "name": f"fuzzt-{seed}",
+        "seed": rng.getrandbits(32),
+        "teams": teams,
+        "commands": commands,
+        "max_turns": max_turns,
+        "setup": setup,
+        "options": {"n_selected": 2},
+        "strict": False,
+    }
+
+
 @lru_cache(maxsize=None)
 def _tera_types() -> list[str]:
     from jpoke.data import TYPES

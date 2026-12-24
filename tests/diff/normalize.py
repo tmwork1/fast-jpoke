@@ -13,7 +13,8 @@ Snapshot (JSON 化可能な dict, キー順も固定):
 SideState: {"active": int | None, "fields": {name: count}, "team": [MonState, ...]}
 MonState: {"species", "hp", "max_hp", "ailment": [name, count] | None,
            "ranks": {stat: n} (0 は省略), "volatiles": {name: count},
-           "ability", "item", "tera": bool, "moves": [[name, pp], ...]}
+           "ability", "item", "tera": bool, "types": [名前, ...], "ability_activated": bool,
+           "moves": [[name, pp], ...]}
 ログ行: `idx|LogCode名|pokemon|payload` (payload は `json.dumps(asdict, ensure_ascii=False, sort_keys=True)`)。
 
 fast_jpoke 側は `fj_core::Battle::diff_snapshot` (crates/fj-core/src/log/dump.rs) が同じ形を出力する。
@@ -49,6 +50,8 @@ def _mon_state(mon) -> dict[str, Any]:
         "ability": mon.ability.name,
         "item": mon.item.name,
         "tera": mon.is_terastallized,
+        "types": list(mon.types),
+        "ability_activated": mon.ability.activated_since_switch_in,
         "moves": [[mv.base_name, mv.pp] for mv in mon.moves],
     }
 

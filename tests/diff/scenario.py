@@ -13,6 +13,9 @@
       "strict": true,                              # 省略可: 非合法コマンドでエラー
       "obs_estimates": [{"1": Est}, null],         # 省略可: 席ごとの観測の推定値 (Battle.set_observation_estimates)
                                                    #   Est = {nature?, evs? ([6] | {stat: v}), item?, ability?, moves?, selected?}
+      "setup": [{"types": [...] | null, "ability_activated": bool}, null],
+                                                   # 省略可: 開始直後に席ごとの場の個体へ適用
+                                                   #   (Battle.set_type_override / set_ability_activated)
       "name": "...", "note": "..."                 # 任意 (実行には使わない)
     }
 MonSpec: {"name", "ability"?, "item"?, "moves"? (≤4), "nature"?, "level"?,
@@ -36,7 +39,7 @@ OPTION_KEYS = {
 }
 MON_KEYS = {"name", "ability", "item", "moves", "nature", "level", "gender", "tera_type", "evs", "ivs"}
 TOP_KEYS = {"seed", "teams", "commands", "max_turns", "options", "strict", "name", "note",
-            "battle_kwargs", "obs_estimates"}
+            "battle_kwargs", "obs_estimates", "setup"}
 
 SCENARIO_DIR = Path(__file__).parent / "scenarios"
 
@@ -99,6 +102,14 @@ def normalize_scenario(raw: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(est, list) or len(est) != 2:
             raise ScenarioError("obs_estimates は 2 席分のリスト")
         out["obs_estimates"] = [None if e is None else {str(k): dict(v) for k, v in e.items()} for e in est]
+    setup = raw.get("setup")
+    if setup is not None:
+        if not isinstance(setup, list) or len(setup) != 2:
+            raise ScenarioError("setup は 2 席分のリスト")
+        for s in setup:
+            if s is not None and set(s) - {"types", "ability_activated"}:
+                raise ScenarioError(f"setup: 未知のキー {sorted(s)}")
+        out["setup"] = [None if s is None else dict(s) for s in setup]
     for k in ("name", "note"):
         if k in raw:
             out[k] = raw[k]

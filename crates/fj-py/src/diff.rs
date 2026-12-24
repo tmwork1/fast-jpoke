@@ -8,9 +8,10 @@
 
 use std::sync::{Arc, Mutex};
 
+use fj_core::fj_data::Type;
 use fj_core::log::dump::RngTracker;
 use fj_core::log::json::J;
-use fj_core::{Battle, Command, EstimateEvs, ObservationEstimate, Pokemon, SwitchPolicy};
+use fj_core::{Battle, Command, EstimateEvs, ObservationEstimate, Pokemon, SwitchPolicy, TypeList};
 use pyo3::exceptions::{PyNotImplementedError, PyValueError};
 use pyo3::prelude::*;
 
@@ -113,6 +114,35 @@ fn estimates_from_json(scenario: &J) -> PyResult<[Vec<(u8, ObservationEstimate)>
     Ok(out)
 }
 
+/// シナリオの `setup` (`[{"types": [...] | null, "ability_activated": bool} | null; 2]`) を場の個体に適用する。
+fn apply_setup(b: &mut Battle, scenario: &J) -> PyResult<()> {
+    let Some(arr) = scenario.get("setup").and_then(J::as_arr) else {
+        return Ok(());
+    };
+    for (seat, s) in arr.iter().enumerate() {
+        let Some(mon) = b.active(seat as u8) else {
+            continue;
+        };
+        let m = b.mon_mut(mon);
+        match s.get("types") {
+            Some(J::Arr(ts)) => {
+                let mut v = TypeList::new();
+                for t in ts {
+                    let n = t.as_str().unwrap_or("");
+                    v.push(Type::from_name(n).ok_or_else(|| bad(format!("types: {n:?}")))?);
+                }
+                m.set_type_override(Some(v));
+            }
+            Some(J::Null) => m.set_type_override(None),
+            _ => {}
+        }
+        if let Some(a) = s.get("ability_activated").and_then(J::as_bool) {
+            m.ability.activated_since_switch_in = a;
+        }
+    }
+    Ok(())
+}
+
 fn run(scenario: &J, obs_log: Option<Arc<Mutex<Vec<J>>>>) -> PyResult<J> {
     Ok(run_battle(scenario, obs_log, true)?.1)
 }
@@ -203,6 +233,7 @@ pub(crate) fn run_battle(
     let mut tracker = RngTracker::new(seed);
     b.start([&sel, &sel]);
     take_err(&script)?;
+    apply_setup(&mut b, scenario)?;
     let mut snaps = Vec::new();
     if snaps_on {
         snaps.push(b.diff_snapshot(0, Some(tracker.update(&b.rng))));

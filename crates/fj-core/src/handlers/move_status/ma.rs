@@ -67,7 +67,7 @@ pub fn まねっこ_suppress_pp(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR
 
 /// `まほうのこな_apply` (`:2900`)。
 pub fn まほうのこな_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    apply_volatile_to_defender(b, c, v, Volatile::MagicPowder, VolatileInit::default(), 1.0)
+    apply_type_volatile_to_defender(b, c, v, Volatile::MagicPowder)
 }
 
 /// `まほうのこな_can_apply` (`:2905`)。
@@ -88,7 +88,7 @@ pub fn まもる_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal>
     apply_volatile_to_attacker(b, c, v, Volatile::Protect, VolatileInit::default(), 1.0)
 }
 
-/// `まもる系_連続使用失敗チェック` (`:2926`, ON_TRY_MOVE_2)。
+/// `まもる系_連続使用失敗チェック` (`:2926`, ON_TRY_MOVE_1)。
 pub fn まもる系_連続使用失敗チェック(
     b: &mut Battle,
     c: &mut AttackCtx,
@@ -184,7 +184,7 @@ pub fn ミストフィールド_activate_terrain(
 
 /// `みずびたし_apply` (`:3038`)。
 pub fn みずびたし_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    apply_volatile_to_defender(b, c, v, Volatile::Soak, VolatileInit::default(), 1.0)
+    apply_type_volatile_to_defender(b, c, v, Volatile::Soak)
 }
 
 /// `みずびたし_can_apply` (`:3043`)。
@@ -205,7 +205,7 @@ pub fn みちづれ_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyV
     apply_volatile_to_attacker(b, c, v, Volatile::DestinyBond, VolatileInit::default(), 1.0)
 }
 
-/// `みちづれ_連続使用失敗チェック` (`:3064`, ON_TRY_MOVE_2)。
+/// `みちづれ_連続使用失敗チェック` (`:3064`, ON_TRY_MOVE_1)。
 pub fn みちづれ_連続使用失敗チェック(
     b: &mut Battle,
     c: &mut AttackCtx,
@@ -232,8 +232,8 @@ fn ミラータイプ_取得_対象タイプ(b: &Battle, mon: MonRef) -> TypeLis
 pub fn ミラータイプ_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let t = ミラータイプ_取得_対象タイプ(b, def(c));
     let m = b.mon_mut(c.attacker);
+    m.mem_switch.clear_type_changes();
     m.mem_switch.move_override_types = Some(t);
-    m.mem_switch.added_types.clear();
     HR::cont(v)
 }
 
@@ -308,14 +308,7 @@ pub fn メロメロ_check_gender(b: &mut Battle, c: &mut AttackCtx, v: bool) -> 
 
 /// `もりののろい_apply` (`:3194`)。
 pub fn もりののろい_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    apply_volatile_to_defender(
-        b,
-        c,
-        v,
-        Volatile::ForestsCurse,
-        VolatileInit::default(),
-        1.0,
-    )
+    apply_type_volatile_to_defender(b, c, v, Volatile::ForestsCurse)
 }
 
 /// `もりののろい_can_apply` (`:3199`)。

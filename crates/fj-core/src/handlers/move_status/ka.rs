@@ -32,7 +32,7 @@ pub fn かえんのまもり_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) 
     )
 }
 
-/// `かえんのまもり_check` (`:666`, ON_TRY_MOVE_2): 後攻なら失敗。
+/// `かえんのまもり_check` (`:666`, ON_TRY_MOVE_1): 後攻なら失敗。
 pub fn かえんのまもり_check(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if b.is_second_actor(c.attacker.seat()) == Some(true) {
         return fail(b, c, "かえんのまもり_最終行動");

@@ -42,6 +42,18 @@ pub struct SwitchMem {
     pub paradox_boost_source: BoostSource,
 }
 
+impl SwitchMem {
+    /// jpoke `Pokemon.clear_type_changes`: 一時的なタイプ変化 (上書き・追加・除去) をすべて消す。
+    /// へんしんでコピーしたタイプ (`transform_types`) は変えない。
+    pub fn clear_type_changes(&mut self) {
+        self.ability_override_type = None;
+        self.move_override_types = None;
+        self.volatile_override_type = None;
+        self.added_types.clear();
+        self.removed_types.clear();
+    }
+}
+
 /// `memory["battle"]` (クリアなし)。
 #[derive(Clone, Copy, Debug)]
 pub struct BattleMem {

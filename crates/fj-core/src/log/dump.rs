@@ -147,6 +147,14 @@ fn mon_state(m: &Pokemon) -> J {
         ("ability", m.ability.name().name().into()),
         ("item", m.item.name().name().into()),
         ("tera", m.is_terastallized.into()),
+        (
+            "types",
+            J::Arr(m.types().iter().map(|t| J::from(t.name())).collect()),
+        ),
+        (
+            "ability_activated",
+            m.ability.activated_since_switch_in.into(),
+        ),
         ("moves", moves),
     ])
 }

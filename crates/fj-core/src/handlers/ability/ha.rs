@@ -862,19 +862,49 @@ pub fn ヘドロえき_reverse_drain(b: &mut Battle, c: &mut EventCtx, v: i32) -
     HR::cont(-v)
 }
 
-/// `へんげんじざい_change_type` (`:3981`, ON_MOVE_CHARGE)。リベロと共用。
+/// `へんげんじざい_change_type_on_charge` (ON_MOVE_CHARGE)。ためるターンは ON_TRY_MOVE_1 に進まないため、
+/// 溜め技に限ってここでも判定する (jpoke `_PROTEAN_CHARGE_MOVES`)。
+pub fn へんげんじざい_change_type_on_charge(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: bool,
+) -> HR<bool> {
+    if !matches!(
+        c.mv.id,
+        Move::Dig
+            | Move::ElectroShot
+            | Move::IceBurn
+            | Move::SkyAttack
+            | Move::PhantomForce
+            | Move::ShadowForce
+            | Move::Fly
+            | Move::SolarBeam
+            | Move::SolarBlade
+            | Move::Dive
+            | Move::Bounce
+            | Move::FreezeShock
+            | Move::MeteorBeam
+    ) {
+        return HR::cont(v);
+    }
+    へんげんじざい_change_type(b, c, v)
+}
+
+/// `へんげんじざい_change_type` (`:3981`, ON_TRY_MOVE_1 の 60)。リベロと共用。
+/// 他の技を出す技 (jpoke `_PROTEAN_CALLER_MOVES`) では発動せず、出た技のタイプに変わる。
 pub fn へんげんじざい_change_type(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let ty = c.mv.ty;
     let att = c.attacker;
     let m = b.mon(att);
     if ty != Type::None
+        && !matches!(c.mv.id, Move::SleepTalk | Move::Copycat | Move::Metronome)
         && !m.ability.activated_since_switch_in
         && !m.is_terastallized
         && m.types().as_slice() != [ty]
     {
         let m = b.mon_mut(att);
+        m.mem_switch.clear_type_changes();
         m.mem_switch.ability_override_type = Some(ty);
-        m.mem_switch.added_types.clear();
         m.ability.activated_since_switch_in = true;
         _announce_ability_triggered(b, att);
     }
@@ -894,7 +924,9 @@ pub fn へんしょく_copy_move_type(b: &mut Battle, c: &mut AttackCtx, v: PyVa
     {
         return HR::cont(v);
     }
-    b.mon_mut(mon).mem_switch.ability_override_type = Some(ty);
+    let ms = &mut b.mon_mut(mon).mem_switch;
+    ms.clear_type_changes();
+    ms.ability_override_type = Some(ty);
     _announce_ability_triggered(b, mon);
     HR::cont(v)
 }

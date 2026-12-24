@@ -545,7 +545,12 @@ pub fn ぎたい_change_type(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()> 
     if same {
         return HR::cont(v);
     }
-    b.mon_mut(mon).mem_switch.ability_override_type = terrain_type;
+    // もりののろい/ハロウィンによる追加タイプは、ぎたいが発動しても残る。
+    let ms = &mut b.mon_mut(mon).mem_switch;
+    let added = ms.added_types.clone();
+    ms.clear_type_changes();
+    ms.added_types = added;
+    ms.ability_override_type = terrain_type;
     _announce_ability_triggered(b, mon);
     HR::cont(v)
 }

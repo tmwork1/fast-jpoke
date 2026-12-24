@@ -904,8 +904,8 @@ pub static ABILITY_DATA: [AbilityData; 322] = [
         implemented: true,
         flags: 0x8,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnTryMove1), func: HandlerFn::AbilityDampBlockExplosionSelf, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
-            HandlerDecl { event: EventKind::Event(Event::OnTryMove1), func: HandlerFn::AbilityDampBlockExplosionFoe, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Defender, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnTryMove1), func: HandlerFn::AbilityDampBlockExplosionSelf, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 30, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnTryMove1), func: HandlerFn::AbilityDampBlockExplosionFoe, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Defender, side: Side::SelfSide, priority: 30, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },
@@ -2411,7 +2411,8 @@ pub static ABILITY_DATA: [AbilityData; 322] = [
         implemented: true,
         flags: 0,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnMoveCharge), func: HandlerFn::AbilityProteanChangeType, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnMoveCharge), func: HandlerFn::AbilityProteanChangeTypeOnCharge, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnTryMove1), func: HandlerFn::AbilityProteanChangeType, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 60, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },
@@ -2463,7 +2464,7 @@ pub static ABILITY_DATA: [AbilityData; 322] = [
         implemented: true,
         flags: 0,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::AbilityFn315, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::AbilityFn316, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },
@@ -2694,9 +2695,9 @@ pub static ABILITY_DATA: [AbilityData; 322] = [
         implemented: true,
         flags: 0,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnSetupMove), func: HandlerFn::AbilityFn341, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
-            HandlerDecl { event: EventKind::Event(Event::OnTeardownMove), func: HandlerFn::AbilityFn342, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
-            HandlerDecl { event: EventKind::Event(Event::OnCheckWeatherEnabled), func: HandlerFn::AbilityFn343, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Source, side: Side::SelfSide, priority: 1, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnSetupMove), func: HandlerFn::AbilityFn342, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnTeardownMove), func: HandlerFn::AbilityFn343, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCheckWeatherEnabled), func: HandlerFn::AbilityFn344, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Source, side: Side::SelfSide, priority: 1, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },
@@ -2879,7 +2880,8 @@ pub static ABILITY_DATA: [AbilityData; 322] = [
         implemented: true,
         flags: 0,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnMoveCharge), func: HandlerFn::AbilityProteanChangeType, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnMoveCharge), func: HandlerFn::AbilityProteanChangeTypeOnCharge, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnTryMove1), func: HandlerFn::AbilityProteanChangeType, arg: HandlerArg::None, source: HandlerSource::Ability, role: Role::Attacker, side: Side::SelfSide, priority: 60, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },

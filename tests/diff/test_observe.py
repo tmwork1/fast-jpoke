@@ -24,11 +24,11 @@ from typing import Any
 import pytest
 
 from tests.diff.fj_runner import is_unimplemented, native
-from tests.diff.jpoke_runner import ScriptedPlayer, apply_obs_estimates, build_pokemon
+from tests.diff.jpoke_runner import ScriptedPlayer, apply_obs_estimates, apply_setup, build_pokemon
 from tests.diff.jpoke_hooks import install_recording_random
 from tests.diff.normalize import _diff, snapshot_from_jpoke
 from tests.diff.scenario import list_scenarios, load_scenario, normalize_scenario, to_json
-from tests.diff.scenario_gen import random_scenario, random_scenario_champ, random_scenario_ext
+from tests.diff.scenario_gen import random_scenario, random_scenario_champ, random_scenario_ext, random_scenario_types
 
 _S = int(os.environ.get("FJ_FUZZ_START", "0"))
 _FUZZ_RANGE = range(_S, _S + int(os.environ.get("FJ_FUZZ_N", "5")))
@@ -78,6 +78,8 @@ def _mon(m) -> dict[str, Any]:
         "ability": m.ability.base_name,
         "ability_enabled": m.ability.enabled,
         "ability_revealed": m.ability.revealed,
+        "ability_activated": m.ability.activated_since_switch_in,
+        "types": list(m.types),
         "base_ability": m.base_ability,
         "item": m.item.base_name,
         "item_revealed": m.item.revealed,
@@ -167,6 +169,7 @@ def run_observe_jpoke(scenario: dict[str, Any]) -> list[dict[str, Any]]:
     apply_obs_estimates(battle, scenario)
     install_recording_random(battle)
     battle.start()
+    apply_setup(battle, scenario)
     max_turns = scenario["max_turns"]
     while battle.can_continue(max_turns):
         battle.step()
@@ -220,6 +223,11 @@ def test_observe_fuzz_ext(seed):
 @pytest.mark.parametrize("seed", _FUZZ_RANGE)
 def test_observe_fuzz_champ(seed):
     _check(random_scenario_champ(seed, max_turns=20))
+
+
+@pytest.mark.parametrize("seed", _FUZZ_RANGE)
+def test_observe_fuzz_types(seed):
+    _check(random_scenario_types(seed))
 
 
 @pytest.mark.slow

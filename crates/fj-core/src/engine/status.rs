@@ -224,6 +224,7 @@ impl Battle {
         s.mem_switch.pre_transform_moves = Some(s.moves.clone());
         s.mem_switch.pre_transform_gender = Some(s.gender);
         s.moves = new_moves;
+        s.mem_switch.clear_type_changes();
         s.mem_switch.transform_types = Some(types);
         s.mem_switch.transform_weight = Some(weight);
         s.gender = gender;

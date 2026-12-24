@@ -154,8 +154,8 @@ pub static ITEM_DATA: [ItemData; 277] = [
         mega_evolve: &[],
         regulations: 0,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::ItemFn383, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
-            HandlerDecl { event: EventKind::Event(Event::OnCheckItemChange), func: HandlerFn::ItemFn384, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Target, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::ItemFn384, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCheckItemChange), func: HandlerFn::ItemFn385, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Target, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },
@@ -185,8 +185,8 @@ pub static ITEM_DATA: [ItemData; 277] = [
         mega_evolve: &[],
         regulations: 0,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::ItemFn383, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
-            HandlerDecl { event: EventKind::Event(Event::OnCheckItemChange), func: HandlerFn::ItemFn384, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Target, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::ItemFn384, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCheckItemChange), func: HandlerFn::ItemFn385, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Target, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },
@@ -467,8 +467,8 @@ pub static ITEM_DATA: [ItemData; 277] = [
         mega_evolve: &[],
         regulations: 0,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::ItemFn383, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
-            HandlerDecl { event: EventKind::Event(Event::OnCheckItemChange), func: HandlerFn::ItemFn384, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Target, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCalcAtkModifier), func: HandlerFn::ItemFn384, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnCheckItemChange), func: HandlerFn::ItemFn385, arg: HandlerArg::None, source: HandlerSource::Item, role: Role::Target, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: false, allow_fainted_subject: false, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },
