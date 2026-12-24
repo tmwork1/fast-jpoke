@@ -902,6 +902,10 @@ pub fn へんげんじざい_change_type(b: &mut Battle, c: &mut AttackCtx, v: b
         && !m.is_terastallized
         && m.types().as_slice() != [ty]
     {
+        // ゴースト以外が使うのろいは、対象が自分に決まった後でゴーストに変わる = 自分を呪う。
+        if c.mv.id == Move::Curse && !b.has_type(att, Type::Ghost) {
+            c.defender = Some(att);
+        }
         let m = b.mon_mut(att);
         m.mem_switch.clear_type_changes();
         m.mem_switch.ability_override_type = Some(ty);

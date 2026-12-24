@@ -314,6 +314,10 @@ pub fn のろい_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal>
     if b.has_type(mon, Type::Ghost) {
         let cost = (b.mon(mon).max_hp() / 2) as i32;
         b.modify_hp(mon, HpDelta::Value(-cost), Some(mon), HpReason::SelfCost);
+        if c.defender == Some(mon) && b.mon(mon).fainted() {
+            // へんげんじざい・リベロで自分を呪い、HP 消費でひんしになった
+            return HR::cont(v);
+        }
         return apply_volatile_to_defender(b, c, v, Volatile::Curse, VolatileInit::default(), 1.0);
     }
     modify_attacker_stats(

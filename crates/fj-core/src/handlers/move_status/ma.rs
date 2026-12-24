@@ -88,12 +88,12 @@ pub fn まもる_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal>
     apply_volatile_to_attacker(b, c, v, Volatile::Protect, VolatileInit::default(), 1.0)
 }
 
-/// `まもる系_連続使用失敗チェック` (`:2926`, ON_TRY_MOVE_1)。
-pub fn まもる系_連続使用失敗チェック(
-    b: &mut Battle,
-    c: &mut AttackCtx,
-    v: bool,
-) -> HR<bool> {
+/// `まもる系_失敗チェック` (`:2926`, ON_TRY_MOVE_1)。
+pub fn まもる系_失敗チェック(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+    // このターンに相手の行動が残っていない (交代した・先に行動した・行動権を失った) なら必ず失敗する。
+    if !b.has_pending_action(1 - c.attacker.seat()) {
+        return fail(b, c, "まもる系_最後の行動");
+    }
     let m = b.mon(c.attacker);
     if m.last_move
         .is_some_and(|l| l.id.data().has_flag(MoveFlag::Protect))
@@ -344,23 +344,14 @@ mod tests {
         let mut b = battle1(Species::Snorlax, Species::Magikarp);
         let mut c = attack_ctx(&b, 0, Move::Protect);
         let me = c.attacker;
-        assert_eq!(
-            まもる系_連続使用失敗チェック(&mut b, &mut c, true),
-            HR::cont(true)
-        );
+        assert_eq!(まもる系_失敗チェック(&mut b, &mut c, true), HR::cont(true));
         b.mon_mut(me).last_move = Some(LastMove {
             id: Move::Protect,
             slot: None,
         });
-        assert_eq!(
-            まもる系_連続使用失敗チェック(&mut b, &mut c, true),
-            HR::stop(false)
-        );
+        assert_eq!(まもる系_失敗チェック(&mut b, &mut c, true), HR::stop(false));
         b.mon_mut(me).mem_switch.failed_or_immobile = true;
-        assert_eq!(
-            まもる系_連続使用失敗チェック(&mut b, &mut c, true),
-            HR::cont(true)
-        );
+        assert_eq!(まもる系_失敗チェック(&mut b, &mut c, true), HR::cont(true));
     }
 
     #[test]

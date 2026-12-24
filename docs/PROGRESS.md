@@ -1170,3 +1170,9 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - 差分テスト: 状態の比較に `types` と `ability_activated` を追加。シナリオの `setup` で開始直後に両 API を適用できる。
   `random_scenario_types` (タイプ変化に絞ったファジング) と固定シナリオ 5 件を追加。
 - 同じ seed でも、上の優先度が関わる対戦の結果は以前と変わる。
+
+### 続き: まもる系・ソウルビート・ポルターガイスト・のろい (branch sync/types、2026-12-25)
+- まもる系は、相手の行動が残っていなければ失敗する (`Battle::has_pending_action`。相手が行動済み・交代済み・行動できない)。連続使用の判定より先に見る。
+- ソウルビートの HP 不足・ポルターガイストの持ち物なしの判定を ON_TRY_MOVE_1 の 30 へ (失敗したら へんげんじざい は発動しない)。
+- ゴーストタイプでない へんげんじざい・リベロの のろい は、対象が自分に決まってからゴーストタイプになる (自分を呪う)。
+- 固定シナリオ `curse_protean`・`protect_last_action` を追加し、`random_scenario_types` の技にも加えた。
