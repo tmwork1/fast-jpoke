@@ -127,6 +127,23 @@ pub fn apply_volatile_to_defender(
     HR::cont(PyVal::Bool(b.apply_volatile(def, volatile, init)))
 }
 
+/// jpoke `_apply_type_volatile_to_defender` (`handlers/move_status.py`): 相手のタイプを変える揮発状態を付与する。
+/// 別のタイプ変化で上書きされて残った同名の揮発状態は、外してから付与する。
+pub fn apply_type_volatile_to_defender(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: PyVal,
+    volatile: Volatile,
+) -> HR<PyVal> {
+    let def = c
+        .defender
+        .expect("apply_type_volatile_to_defender: defender が無い");
+    if b.mon(def).has_volatile(volatile) {
+        b.remove_volatile(def, volatile, ReasonStr::Empty);
+    }
+    apply_volatile_to_defender(b, c, v, volatile, VolatileInit::default(), 1.0)
+}
+
 /// `apply_confusion_to_defender` (`handlers/move.py:150`): [R] 発動後 `randint(2,5)` (apply_confusion 内)。
 pub fn apply_confusion_to_defender(
     b: &mut Battle,

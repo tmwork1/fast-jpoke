@@ -1311,7 +1311,7 @@
 | H-ms2 | move_status/ma.rs | `まほうのこな_apply` | 1 | ✓ |  | handlers/move_status.py:2900 |
 | H-ms2 | move_status/ma.rs | `まほうのこな_can_apply` | 1 | ✓ |  | handlers/move_status.py:2905 |
 | H-ms2 | move_status/ma.rs | `まもる_apply` | 1 | ✓ |  | handlers/move_status.py:2922 |
-| H-ms2 | move_status/ma.rs | `まもる系_連続使用失敗チェック` | 1 | ✓ |  | handlers/move_status.py:2926 |
+| H-ms2 | move_status/ma.rs | `まもる系_失敗チェック` | 1 | ✓ |  | handlers/move_status.py:2926 |
 | H-ms2 | move_status/ma.rs | `みがわり_apply` | 1 | ✓ |  | handlers/move_status.py:2999 |
 | H-ms2 | move_status/ma.rs | `みがわり_check` | 1 | ✓ |  | handlers/move_status.py:3014 |
 | H-ms2 | move_status/ma.rs | `みきり_apply` | 1 | ✓ |  | handlers/move_status.py:3029 |

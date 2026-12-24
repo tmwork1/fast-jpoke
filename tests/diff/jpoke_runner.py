@@ -84,6 +84,18 @@ def apply_obs_estimates(battle: Battle, scenario: dict[str, Any]) -> None:
                 battle.players[seat], {int(k): ObservationEstimate(**v) for k, v in est.items()})
 
 
+def apply_setup(battle: Battle, scenario: dict[str, Any]) -> None:
+    """シナリオの `setup` (開始直後の盤面設定) を場の個体に適用する。"""
+    for seat, s in enumerate(scenario.get("setup") or [None, None]):
+        if not s:
+            continue
+        mon = battle.states[seat].active
+        if "types" in s:
+            battle.set_type_override(mon, s["types"])
+        if "ability_activated" in s:
+            battle.set_ability_activated(mon, s["ability_activated"])
+
+
 def run_jpoke(scenario: dict[str, Any], strict: bool | None = None,
               rng_trace: list | None = None) -> list[Snapshot]:
     """シナリオを jpoke で実行し、開始直後 (turn 0) と各 step 後の正規化状態を返す。
@@ -101,6 +113,7 @@ def run_jpoke(scenario: dict[str, Any], strict: bool | None = None,
             rr.trace.clear()
 
     battle.start()
+    apply_setup(battle, scenario)
     flush_trace(0)
     snaps = [snapshot_from_jpoke(battle, 0, rng_fingerprint(rr))]
     seen = len(battle.event_logger.logs)

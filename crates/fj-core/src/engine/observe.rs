@@ -104,6 +104,14 @@ fn obs_mon_dump(m: &Pokemon) -> J {
         ("ability", m.ability.id.name().into()),
         ("ability_enabled", m.ability.enabled().into()),
         ("ability_revealed", m.ability.revealed.into()),
+        (
+            "ability_activated",
+            m.ability.activated_since_switch_in.into(),
+        ),
+        (
+            "types",
+            J::Arr(m.types().iter().map(|t| J::from(t.name())).collect()),
+        ),
         ("base_ability", m.base_ability.name().into()),
         ("item", m.item.id.name().into()),
         ("item_revealed", m.item.revealed.into()),
@@ -288,6 +296,8 @@ impl Battle {
         if !m.ability.revealed {
             let mut a = AbilityState::new(estimated);
             a.revealed = false;
+            // 未公開で使用済みなのは API で設定した場合だけ。隠す情報ではないので引き継ぐ。
+            a.activated_since_switch_in = m.ability.activated_since_switch_in;
             self.replace_ability_raw(mon, a, is_active);
         }
     }

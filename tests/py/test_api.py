@@ -225,6 +225,71 @@ def test_set_boosts_rejects_invalid(battle, bad):
     assert battle.team(0)[0]["boosts"]["def"] == 1 and battle.team(0)[0]["boosts"]["spe"] == 0
 
 
+def _protean_battle():
+    me = {"name": "ゲッコウガ", "ability": "へんげんじざい", "moves": ["れいとうビーム"]}
+    b = n.Battle([me, SNORLAX], [{**SNORLAX, "moves": ["てっぺき"]}], n_selected=1)
+    b.start(([0], [0]))
+    return b
+
+
+@pytest.mark.parametrize("types", [["こおり"], ["みず", "あく", "くさ"], []])
+def test_set_type_override_is_silent_and_kept_by_copy_and_step(types):
+    b = _protean_battle()
+    n_logs = len(b.event_logs(None))
+    b.set_type_override(0, 0, types)
+    b.set_ability_activated(0, 0)
+    assert b.get_type_override(0, 0) == types == b.team(0)[0]["types"] and len(b.event_logs(None)) == n_logs
+    c = b.copy()
+    c.step("MOVE_0", "MOVE_0")        # 使用済みなので、こおり技を使っても変わらない
+    assert c.get_type_override(0, 0) == types and c.get_ability_activated(0, 0)
+    b.set_ability_activated(0, 0, False)
+    b.step("MOVE_0", "MOVE_0")        # 未使用なら変わる (既に こおり なら発動しない)
+    assert b.get_type_override(0, 0) == ["こおり"] and b.get_ability_activated(0, 0) == (types != ["こおり"])
+
+
+def test_set_type_override_none_restores_original():
+    b = _protean_battle()
+    b.set_volatile(0, 0, "みずびたし")
+    b.set_type_override(0, 0, None)
+    assert b.get_type_override(0, 0) is None and b.team(0)[0]["types"] == ["みず", "あく"]
+
+
+def test_type_override_and_activated_reset_on_switch():
+    b = n.Battle([{"name": "ゲッコウガ", "ability": "へんげんじざい", "moves": ["れいとうビーム"]}, SNORLAX],
+                 [{**SNORLAX, "moves": ["てっぺき"]}] * 2, n_selected=2)
+    b.start(([0, 1], [0, 1]))
+    b.set_type_override(0, 0, ["こおり"])
+    b.set_ability_activated(0, 0)
+    b.step("SWITCH_1", "MOVE_0")
+    assert b.get_type_override(0, 0) is None and not b.get_ability_activated(0, 0)
+    with pytest.raises(ValueError):
+        b.set_type_override(0, 0, ["こおり"])
+    with pytest.raises(ValueError):
+        b.set_ability_activated(0, 0)
+
+
+@pytest.mark.parametrize("bad", [["ない"], [""], ["ステラ"], ["みず", "みず"], ["みず", "あく", "くさ", "むし", "こおり"]])
+def test_set_type_override_rejects_invalid(bad):
+    b = _protean_battle()
+    b.set_type_override(0, 0, ["くさ"])
+    with pytest.raises(ValueError):
+        b.set_type_override(0, 0, bad)
+    assert b.get_type_override(0, 0) == ["くさ"]
+
+
+def test_probe_uses_type_override_and_activated():
+    """探索も設定した盤面から始まる: 使用済みなら、こおり技のタイプ一致が付かない。"""
+    cfg = n.SearchConfig(max_depth=1, time_limit=None)
+    b = _protean_battle()
+    b.step("MOVE_0", "MOVE_0")        # 相手の技を公開させる (未公開だと探索できない)
+    b.set_type_override(0, 0, None)
+    b.set_ability_activated(0, 0, False)
+    before = b.probe(0, cfg).scores["MOVE_0"]
+    b.set_type_override(0, 0, ["くさ"])
+    b.set_ability_activated(0, 0)
+    assert b.probe(0, cfg).scores["MOVE_0"] < before and b.get_type_override(0, 0) == ["くさ"]
+
+
 @pytest.mark.parametrize("species, ability, item, ailment", [
     ("カビゴン", "", "ラムのみ", "まひ"), ("カビゴン", "めんえき", "", "もうどく"), ("ハガネール", "", "", "どく")])
 def test_set_ailment_force(species, ability, item, ailment):

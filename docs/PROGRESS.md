@@ -1158,3 +1158,21 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - 残り: 天候・地形が観測に無いとき (bot は追跡していない) は、登場時特性による天候・地形が残る。登場時に消費された持ち物も戻さない。
 
 - 2026-12-22 jpoke megaevol 追従: get_mega_forms を括弧付きフォーム (シャリタツ全/フラエッテ(えいえん)) 可・リージョン/キョダイ/テラスタル不可・無印フラエッテ不可に。mega.rs `mega_forms_by_name` と compat/mega.py を同規則に、メガフラエッテの base は フラエッテ(えいえん)。
+
+## タイプの変化・登場時 1 回の特性の設定 (branch sync/types、2026-12-24)
+- jpoke `feature/bot-feedback-types` に追従: `Battle.set_type_override` / `get_type_override` / `set_ability_activated` /
+  `get_ability_activated` (`(seat, idx)` 指定、イベント・ログなし、場の個体のみ)。交代・フォルム変化・メガシンカで戻り、
+  copy・観測・探索で保たれる。ログや技効果から盤面を組み直すときは `start()` と `set_volatile` の後に呼ぶ。
+- へんげんじざい・リベロの発動を使用条件の判定の後 (ON_TRY_MOVE_1 の 60) へ。溜め技だけ ON_MOVE_CHARGE でも判定する。
+  まもる系・みちづれの連続使用、かえんのまもり、しめりけ、姿を隠した相手の判定の優先度も jpoke と同じに変更。
+- タイプの変化は後から起きたものが有効 (`SwitchMem::clear_type_changes`)。
+- テクスチャー２: 観測で未公開の技が落ちると `LastMove.slot` の添字がずれ、panic するか別の技のタイプを見ていた。技のデータ値を読むよう修正。
+- 差分テスト: 状態の比較に `types` と `ability_activated` を追加。シナリオの `setup` で開始直後に両 API を適用できる。
+  `random_scenario_types` (タイプ変化に絞ったファジング) と固定シナリオ 5 件を追加。
+- 同じ seed でも、上の優先度が関わる対戦の結果は以前と変わる。
+
+### 続き: まもる系・ソウルビート・ポルターガイスト・のろい (branch sync/types、2026-12-25)
+- まもる系は、相手の行動が残っていなければ失敗する (`Battle::has_pending_action`。相手が行動済み・交代済み・行動できない)。連続使用の判定より先に見る。
+- ソウルビートの HP 不足・ポルターガイストの持ち物なしの判定を ON_TRY_MOVE_1 の 30 へ (失敗したら へんげんじざい は発動しない)。
+- ゴーストタイプでない へんげんじざい・リベロの のろい は、対象が自分に決まってからゴーストタイプになる (自分を呪う)。
+- 固定シナリオ `curse_protean`・`protect_last_action` を追加し、`random_scenario_types` の技にも加えた。

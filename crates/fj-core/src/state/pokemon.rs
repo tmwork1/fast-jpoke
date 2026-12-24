@@ -333,6 +333,22 @@ impl Pokemon {
         }
         base
     }
+    /// jpoke `Battle.get_type_override`: 一時的に変わっているタイプ全体。変化していなければ None。
+    pub fn type_override(&self) -> Option<TypeList> {
+        let m = &self.mem_switch;
+        let changed = m.move_override_types.is_some()
+            || m.ability_override_type.is_some()
+            || m.volatile_override_type.is_some()
+            || !m.added_types.is_empty()
+            || !m.removed_types.is_empty();
+        changed.then(|| self.types_before_tera())
+    }
+    /// jpoke `Battle.set_type_override`: いまのタイプ (追加タイプを含む全体) をそのまま入れる。None は元に戻す。
+    /// 場に出ているか・タイプの妥当性の検査は呼び出し側。
+    pub fn set_type_override(&mut self, types: Option<TypeList>) {
+        self.mem_switch.clear_type_changes();
+        self.mem_switch.move_override_types = types;
+    }
     /// `types` (`:621`)。
     pub fn types(&self) -> TypeList {
         let Some(tera) = self.active_tera_type() else {
@@ -601,6 +617,8 @@ impl Pokemon {
             *d = s as u16;
         }
         self.update_stats(policy);
+        // 姿が変わると、変わっていたタイプは新しい姿のものになる。
+        self.mem_switch.clear_type_changes();
         if set_default_ability {
             self.ability = AbilityState::new(data.abilities[0]);
             self.base_ability = self.ability.id;

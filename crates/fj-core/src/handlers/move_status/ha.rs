@@ -119,14 +119,7 @@ pub fn はらだいこ_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool) -> 
 
 /// `ハロウィン_apply` (`:2428`)。
 pub fn ハロウィン_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    apply_volatile_to_defender(
-        b,
-        c,
-        v,
-        Volatile::TrickOrTreat,
-        VolatileInit::default(),
-        1.0,
-    )
+    apply_type_volatile_to_defender(b, c, v, Volatile::TrickOrTreat)
 }
 
 /// `ハロウィン_can_apply` (`:2433`)。

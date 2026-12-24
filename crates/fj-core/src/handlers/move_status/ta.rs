@@ -222,14 +222,11 @@ pub fn つるぎのまい_boost_attacker_atk(
     modify_attacker_stats(b, c, v, &[(Stat::Atk, 2)], 1.0)
 }
 
-/// `last_move.type`: スロットの技ならスロットのタイプ (書き換え込み)、一時技はデータ値。
+/// `last_move.type`: 技の実行後は必ず `Move.reset` されるのでデータ値。スロットは読まない
+/// (観測では公開済みの技だけに絞られ、`LastMove.slot` の添字が指す先が変わる・無くなるため)。
 fn last_move_type(b: &Battle, mon: MonRef) -> Option<(Move, Type)> {
     let lm = b.mon(mon).last_move?;
-    let ty = match lm.slot {
-        Some((owner, i)) => b.mon(owner).moves[i as usize].ty,
-        None => lm.id.data().type_,
-    };
-    Some((lm.id, ty))
+    Some((lm.id, lm.id.data().type_))
 }
 
 /// `テクスチャー2_取得_変更候補タイプ` (`:1709`): 相手の直前の技を半減以下にでき、今持っていないタイプ (TYPES 順)。
@@ -269,8 +266,8 @@ pub fn テクスチャー2_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) ->
     let candidates = テクスチャー2_取得_変更候補タイプ(b, a, def(c));
     let i = b.rng().choice_index(candidates.len());
     let ms = &mut b.mon_mut(a).mem_switch;
+    ms.clear_type_changes();
     ms.move_override_types = Some([candidates[i]].into_iter().collect());
-    ms.added_types.clear();
     HR::cont(v)
 }
 
@@ -293,8 +290,8 @@ pub fn テクスチャー2_can_apply(b: &mut Battle, c: &mut AttackCtx, v: bool)
 pub fn テクスチャー_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let m = b.mon_mut(c.attacker);
     let top = m.moves[0].id.data().type_;
+    m.mem_switch.clear_type_changes();
     m.mem_switch.move_override_types = Some([top].into_iter().collect());
-    m.mem_switch.added_types.clear();
     HR::cont(v)
 }
 

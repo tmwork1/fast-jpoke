@@ -580,13 +580,22 @@ pub fn そうでん_try_move(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<b
     HR::cont(v)
 }
 
-/// `ソウルビート_check` (`:1474`)。
-pub fn ソウルビート_check(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+/// `ソウルビート_check_hp` (ON_TRY_MOVE_1 の 30)。HP 不足の失敗では へんげんじざい・リベロ が発動しない。
+pub fn ソウルビート_check_hp(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
+    let m = b.mon(c.attacker);
+    if m.hp <= m.max_hp() / 3 {
+        return fail(b, c, "ソウルビート");
+    }
+    HR::cont(v)
+}
+
+/// `ソウルビート_check_ranks` (ON_BEFORE_APPLY_MOVE)。
+pub fn ソウルビート_check_ranks(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     let m = b.mon(c.attacker);
     let maxed = [Stat::Atk, Stat::Def, Stat::Spa, Stat::Spd, Stat::Spe]
         .iter()
         .all(|s| m.boosts[s.idx()] >= 6);
-    if m.hp <= m.max_hp() / 3 || maxed {
+    if maxed {
         return fail(b, c, "ソウルビート");
     }
     HR::cont(v)
@@ -774,13 +783,17 @@ mod tests {
     fn clangorous_soul_checks() {
         let mut b = battle1(Species::Pikachu, Species::Magikarp);
         let mut c = attack_ctx(&b, 0, Move::ClangorousSoul);
-        assert_eq!(ソウルビート_check(&mut b, &mut c, true), HR::cont(true));
+        assert_eq!(ソウルビート_check_hp(&mut b, &mut c, true), HR::cont(true));
+        assert_eq!(
+            ソウルビート_check_ranks(&mut b, &mut c, true),
+            HR::cont(true)
+        );
         let a = active(&b, 0);
         let max = b.mon(a).max_hp();
         ソウルビート_pay_hp_and_boost_all_stats(&mut b, &mut c, PyVal::Bool(true));
         assert_eq!(b.mon(a).hp, max - (max as f64 / 3.0) as u16);
         assert_eq!(b.mon(a).boosts[Stat::Spe.idx()], 1);
         b.mon_mut(a).hp = max / 3;
-        assert_eq!(ソウルビート_check(&mut b, &mut c, true), HR::stop(false));
+        assert_eq!(ソウルビート_check_hp(&mut b, &mut c, true), HR::stop(false));
     }
 }

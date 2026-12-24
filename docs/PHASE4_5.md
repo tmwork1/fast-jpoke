@@ -387,6 +387,10 @@ class Battle:
     def set_ailment(self, seat, idx, name: str, force: bool = False) -> bool
     def modify_stats(self, seat, idx, boosts: Mapping[str, int]) -> bool   # イベント発火あり
 def set_boosts(self, seat, idx, boosts: Mapping[str, int]) -> None     # 絶対値で設定、イベントなし (盤面同期用)
+    def set_type_override(self, seat, idx, types: Sequence[str] | None) -> None   # いまのタイプ全体。None = 元に戻す
+    def get_type_override(self, seat, idx) -> list[str] | None
+    def set_ability_activated(self, seat, idx, activated: bool = True) -> None    # 登場時 1 回の特性を使用済みにする
+    def get_ability_activated(self, seat, idx) -> bool
     def set_weather(self, name, count) -> bool; def set_terrain(self, name, count) -> bool
     def activate_side_field(self, seat, name, count) -> bool; def activate_global_field(self, name, count) -> bool
     # 参照

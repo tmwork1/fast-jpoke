@@ -72,6 +72,16 @@ impl Battle {
     pub fn is_second_actor(&self, seat: u8) -> Option<bool> {
         self.tc.action_order.first().map(|&s| s != seat)
     }
+    /// `has_pending_action_at`: 席の行動がこのターンにまだ残っているか。行動順の決定前 (step の外) は true。
+    pub fn has_pending_action(&self, seat: u8) -> bool {
+        if self.tc.action_order.is_empty() {
+            return true;
+        }
+        let st = self.state(seat);
+        st.command_reserved()
+            && !st.has_switched
+            && st.active.is_some_and(|a| !st.team[a as usize].fainted())
+    }
     /// `is_hazard_immune` (`:202`)。
     pub fn is_hazard_immune(&mut self, mon: MonRef) -> bool {
         self.emit::<ev::OnCheckHazardImmune>(&mut EventCtx::source(mon), false)

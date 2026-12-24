@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use fj_core::event::gen_dispatch::is_ported;
 use fj_core::event::{effect_handlers, EffectRef};
-use fj_core::fj_data::{mega, GlobalField, SideField};
-use fj_core::{Battle, BattleOption, MonRef, Phase, Stat, StatReason, SwitchPolicy};
+use fj_core::fj_data::{mega, GlobalField, SideField, Type};
+use fj_core::{Battle, BattleOption, MonRef, Phase, Stat, StatReason, SwitchPolicy, TypeList};
 use fj_search::policy::PolicySink;
 use fj_search::PreparedTeam;
 use pyo3::exceptions::{PyIndexError, PyTypeError, PyValueError};
@@ -154,6 +154,17 @@ impl PyBattle {
             return Err(PyIndexError::new_err(format!("team_index: 0..{n} ({idx})")));
         }
         Ok(MonRef::new(seat, idx))
+    }
+    /// 場に出ている個体だけを受け付ける `mon_ref` (登場時に消える状態の設定用)。
+    fn active_ref(&self, seat: u8, idx: u8) -> PyResult<MonRef> {
+        let r = self.mon_ref(seat, idx)?;
+        if self.inner.active(seat) != Some(r) {
+            return Err(bad(format!(
+                "{}は場に出ていないため、設定できない",
+                self.inner.mon(r).name().name()
+            )));
+        }
+        Ok(r)
     }
     fn check_seat(seat: u8) -> PyResult<()> {
         if seat > 1 {
@@ -415,6 +426,48 @@ impl PyBattle {
         }
         self.inner.set_boosts(r, &v);
         Ok(())
+    }
+    /// jpoke `set_type_override(mon, types)`: 一時的に変わったタイプを指定値にする (盤面の再現用)。
+    /// `types` は追加タイプを含む「いまのタイプ」全体 (空 = タイプなし)、None は元のタイプに戻す。イベント・ログなし。
+    /// 場に出ていない個体・不正なタイプ (不明・ステラ・重複・5 つ以上) は ValueError (盤面は変わらない)。
+    fn set_type_override(&mut self, seat: u8, idx: u8, types: Option<Vec<String>>) -> PyResult<()> {
+        let r = self.active_ref(seat, idx)?;
+        let v = match types {
+            None => None,
+            Some(names) => {
+                let mut v = TypeList::new();
+                for n in &names {
+                    let t = Type::from_name(n)
+                        .filter(|t| !matches!(t, Type::None | Type::Stellar) && !v.contains(t))
+                        .filter(|_| v.len() < 4)
+                        .ok_or_else(|| bad(format!("types: 指定が不正 ({names:?})")))?;
+                    v.push(t);
+                }
+                Some(v)
+            }
+        };
+        self.inner.mon_mut(r).set_type_override(v);
+        Ok(())
+    }
+    /// jpoke `get_type_override(mon)`: 一時的に変わっているタイプ全体。変化していなければ None。
+    fn get_type_override(&self, seat: u8, idx: u8) -> PyResult<Option<Vec<&'static str>>> {
+        let r = self.mon_ref(seat, idx)?;
+        let t = self.inner.mon(r).type_override();
+        Ok(t.map(|t| t.iter().map(|t| t.name()).collect()))
+    }
+    /// jpoke `set_ability_activated(mon, activated)`: 1 回の登場で 1 度だけ発動する特性
+    /// (へんげんじざい・リベロ・おもかげやどし) をこの登場で使用済みにする。イベント・ログなし。
+    /// 退場するか特性が変わる (メガシンカを含む) と未使用に戻る。場に出ていない個体は ValueError。
+    #[pyo3(signature = (seat, idx, activated = true))]
+    fn set_ability_activated(&mut self, seat: u8, idx: u8, activated: bool) -> PyResult<()> {
+        let r = self.active_ref(seat, idx)?;
+        self.inner.mon_mut(r).ability.activated_since_switch_in = activated;
+        Ok(())
+    }
+    /// jpoke `get_ability_activated(mon)`。
+    fn get_ability_activated(&self, seat: u8, idx: u8) -> PyResult<bool> {
+        let r = self.mon_ref(seat, idx)?;
+        Ok(self.inner.mon(r).ability.activated_since_switch_in)
     }
     /// `overwrite=True` は同じ天候が既に有効なら残りターンを `count` に合わせる (イベントなし)。
     #[pyo3(signature = (name, count, overwrite = false))]

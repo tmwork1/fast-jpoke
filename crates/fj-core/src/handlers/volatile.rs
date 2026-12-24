@@ -1239,8 +1239,8 @@ pub fn まほうのこな_clear_type(
 /// `まほうのこな_set_type` (`:1440`, ON_VOLATILE_START)。
 pub fn まほうのこな_set_type(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
     let ms = &mut b.mon_mut(src(c)).mem_switch;
+    ms.clear_type_changes();
     ms.volatile_override_type = Some(Type::Psychic);
-    ms.added_types.clear();
     HR::cont(v)
 }
 
@@ -1320,8 +1320,8 @@ pub fn みずびたし_clear_type(b: &mut Battle, c: &mut EventCtx, v: Volatile)
 /// `みずびたし_set_type` (`:1533`, ON_VOLATILE_START)。
 pub fn みずびたし_set_type(b: &mut Battle, c: &mut EventCtx, v: Volatile) -> HR<Volatile> {
     let ms = &mut b.mon_mut(src(c)).mem_switch;
+    ms.clear_type_changes();
     ms.volatile_override_type = Some(Type::Water);
-    ms.added_types.clear();
     HR::cont(v)
 }
 

@@ -815,7 +815,7 @@ pub fn ぼうふう_accuracy(b: &mut Battle, c: &mut AttackCtx, v: Option<i32>) 
     HR::cont(v)
 }
 
-/// `ポルターガイスト_check_item` (`handlers/move_attack.py:3381`, ON_BEFORE_APPLY_MOVE)。
+/// `ポルターガイスト_check_item` (`handlers/move_attack.py:3381`, ON_TRY_MOVE_1)。
 pub fn ポルターガイスト_check_item(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
     if !b.mon(c.defender.unwrap()).has_item(None, false) {
         return fail(b, c, "ポルターガイスト_アイテムなし");

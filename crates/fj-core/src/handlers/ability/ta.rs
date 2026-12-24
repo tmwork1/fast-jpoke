@@ -272,7 +272,6 @@ pub fn てんきや_sync_form(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()>
         ] {
             b.remove_volatile(mon, vol, ReasonStr::Empty);
         }
-        b.mon_mut(mon).mem_switch.move_override_types = None;
         _announce_ability_triggered(b, mon);
     }
     HR::cont(v)
