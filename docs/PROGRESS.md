@@ -1196,3 +1196,13 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
   `resolve_secondary_chance` を通らない特性・持ち物の確率 (せいでんき等の接触反応、のろわれボディ、クイックドロウ、せんせいのツメ、
   きあいのハチマキ、だっぴ、しゅうかく)、ランダムな選択 (ふきとばし等の交代先、ムラっけ、スターのみ、ねごと、ゆびをふる、
   つぼをつく、テクスチャー2)、きまぐレーザー。
+
+## 命中・撃破乱数の期待値 (branch feature/chance-expect、2026-12-25)
+- `SearchConfig(chance_k=k, chance_center=c)` (`SearchConfig::chance`、探索専用で jpoke に無い。既定 None = 従来とビット一致):
+  1 回の step の中の命中と撃破乱数を分け、勝率 `1/(1+exp(-k(v-c)))` の期待値を評価値に戻す。決着は 1 / 0。分かれ目の無い step は従来と同じ値。
+- 仕組み: `Battle::chance` (`state/chance.rs`) が Some の間だけ分かれ目を記録する。同じ盤面・同じ乱数から結果を 1 つずつ変えて step をやり直す
+  (`Searcher::step_and_expect`)。同じ道筋の途中の交代先は読み直さない。`nodes` にはやり直しも数える。
+- 枝刈り: 子の窓は「残りの確率が全部勝ち / 全部負けでも外れる」値 (`Expect::child_window`)。枝刈りなしとビット一致。
+- 近似: 撃破乱数は倒せる目と倒せない目の 2 つで、それぞれ平均ダメージ。判定はその一撃のダメージと残り HP だけで見る。連続技とみがわりへの攻撃は
+  撃破乱数を分けず平均、命中は 1 発目だけ分ける (2 発目以降は `accuracy_fix_threshold` のまま)。1 step で最大 6 か所、超えた分は従来どおり。
+  急所・追加効果・行動の可否・同速などは分けず、全部の道筋で 1 標本のまま。

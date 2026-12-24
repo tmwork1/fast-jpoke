@@ -2,11 +2,14 @@
 
 use fj_data::{Ailment, MoveCategory, MoveFlag, MoveTarget, Type, Volatile};
 
+use super::damage::average_roll;
 use super::HpDelta;
 use crate::event::{ev, AttackCtx, EffectRef, PyVal};
 use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
 use crate::py::{clamp_critic, clamp_stats};
-use crate::state::{ActiveMove, Battle, CriticalMode, HpReason, LastMove, MonRef, Stat, Subject};
+use crate::state::{
+    ActiveMove, Battle, CriticalMode, DamageRoll, HpReason, LastMove, MonRef, Stat, Subject,
+};
 
 /// `CRIT_RATES` (`core/move_executor.py:21`)。
 const CRIT_RATES: [f64; 4] = [1.0 / 24.0, 1.0 / 8.0, 1.0 / 2.0, 1.0];
@@ -194,6 +197,12 @@ impl Battle {
         let acc = (acc as f64 * hit_rank_modifier(ra, re)) as i64 as i32;
         self.mx.accuracy = Some(acc);
 
+        // 探索の確率分岐: 当たり・外れに分ける (連続技の 2 発目以降の判定は分けない)
+        if (1..100).contains(&acc) && ctx.hit_index <= 1 {
+            if let Some(hit) = self.chance_point(acc as f64 / 100.0, true) {
+                return hit;
+            }
+        }
         if let Some(thr) = self.opt.accuracy_fix_threshold {
             if acc >= thr {
                 return true;
@@ -218,6 +227,31 @@ impl Battle {
             return rate >= 1.0;
         }
         r < rate
+    }
+    /// 探索の確率分岐: 確率 `p` で真になる分かれ目。台本が無い・上限を超えたら None (分けない)。
+    fn chance_point(&mut self, p: f64, default: bool) -> Option<bool> {
+        self.chance.as_mut()?.pass(p, default)
+    }
+    /// 平均ダメージの代わりに、倒せる目と倒せない目に分け、それぞれの平均を使う (確率は乱数の割合)。
+    /// 連続技・みがわり相手・`DamageRoll::Average` 以外は分けない。
+    fn roll_damage_split(&mut self, ctx: &AttackCtx, def: MonRef, critical: bool) -> i64 {
+        let split = self.opt.damage_roll == DamageRoll::Average
+            && ctx.hit_count <= 1
+            && !self.mon(def).has_volatile(Volatile::Substitute);
+        if !split {
+            return self.roll_damage(ctx.attacker, def, &ctx.mv, critical);
+        }
+        let d = self.calc_damages(ctx.attacker, def, &ctx.mv, critical);
+        let hp = self.mon(def).hp as i64;
+        let n = d.iter().filter(|&&x| x >= hp).count();
+        if n == 0 || n == d.len() {
+            return average_roll(d.iter().copied());
+        }
+        let p = n as f64 / d.len() as f64;
+        match self.chance_point(p, 2 * n >= d.len()) {
+            Some(ko) => average_roll(d.iter().copied().filter(|&x| (x >= hp) == ko)),
+            None => average_roll(d.iter().copied()),
+        }
     }
     /// `check_hit_substitute` (`:261-279`)。
     pub fn check_hit_substitute(&mut self, ctx: &mut AttackCtx) -> bool {
@@ -425,7 +459,11 @@ impl Battle {
         self.mx.critical = Some(critical);
 
         let mv = ctx.mv.clone();
-        let damage = self.roll_damage(ctx.attacker, def, &mv, critical);
+        let damage = if self.chance.is_some() {
+            self.roll_damage_split(ctx, def, critical)
+        } else {
+            self.roll_damage(ctx.attacker, def, &mv, critical)
+        };
         let damage = self.emit::<ev::OnModifyMoveDamage>(ctx, damage as i32);
 
         self.begin_deferred_winner_log();

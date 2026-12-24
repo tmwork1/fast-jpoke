@@ -171,6 +171,12 @@ pub(crate) fn crit_rank(r: f64, critical: bool, attacking: bool) -> f64 {
     }
 }
 
+/// 乱数の平均 (`round_half_down`)。
+pub(crate) fn average_roll(d: impl Iterator<Item = i64>) -> i64 {
+    let (s, n) = d.fold((0, 0), |(s, n), x| (s + x, n + 1));
+    round_half_down(s as f64 / n as f64)
+}
+
 #[inline]
 fn stellar_bit(t: Type) -> u32 {
     1u32 << (t as u32)
@@ -228,7 +234,7 @@ impl Battle {
         let d = self.calc_damages(att, def, mv, critical);
         let n = d.len();
         match self.opt.damage_roll {
-            DamageRoll::Average => round_half_down(d.iter().sum::<i64>() as f64 / n as f64),
+            DamageRoll::Average => average_roll(d.iter().copied()),
             DamageRoll::Max => *d.iter().max().unwrap(),
             DamageRoll::Min => *d.iter().min().unwrap(),
             DamageRoll::Normal => {

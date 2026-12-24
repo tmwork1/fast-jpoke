@@ -5,8 +5,9 @@ use std::time::Duration;
 
 use fj_core::{CriticalMode, InvalidCommand};
 use fj_search::{
-    matrix_game, Aggregate, BotParams, BotPolicy, CmdKindMask, FvParams, InnerValue, InterruptMode,
-    PolicyKind, ProbeResult, Scores, SearchConfig, SearchError, SimOverrides, Threads,
+    matrix_game, Aggregate, BotParams, BotPolicy, ChanceExpect, CmdKindMask, FvParams, InnerValue,
+    InterruptMode, PolicyKind, ProbeResult, Scores, SearchConfig, SearchError, SimOverrides,
+    Threads,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -70,7 +71,7 @@ impl PySearchConfig {
                         fv_w = 0.0, fv_params = None, inner_nash_k = None, inner_center = 0.0, inner_worst_w = 0.0,
                         inner_iters = 100, collect_matrix = false, prune = false,
                         vf_w = 0.0, vf_path = None, root_adj = None,
-                        critical_mode = None, effect_chance_threshold = None))]
+                        critical_mode = None, effect_chance_threshold = None, chance_k = None, chance_center = 0.0))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
@@ -98,6 +99,8 @@ impl PySearchConfig {
         root_adj: Option<std::collections::HashMap<String, f64>>,
         critical_mode: Option<&str>,
         effect_chance_threshold: Option<f64>,
+        chance_k: Option<f64>,
+        chance_center: f64,
     ) -> PyResult<Self> {
         let vf = match vf_path {
             Some(p) if vf_w != 0.0 => Some(fj_search::ValueNet::load(p).map_err(bad)?),
@@ -179,6 +182,16 @@ impl PySearchConfig {
                             .collect::<PyResult<Vec<_>>>()
                     })
                     .transpose()?,
+                chance: match chance_k {
+                    None => None,
+                    Some(k) if k.is_finite() && k > 0.0 && chance_center.is_finite() => {
+                        Some(ChanceExpect {
+                            k,
+                            center: chance_center,
+                        })
+                    }
+                    Some(k) => return Err(bad(format!("chance_k: 正の有限値 ({k})"))),
+                },
                 vf_w,
                 vf,
             },

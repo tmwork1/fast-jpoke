@@ -17,10 +17,11 @@ use std::time::Instant;
 use arrayvec::ArrayVec;
 use fj_core::rng::Random;
 use fj_core::{
-    Battle, CmdList, Command, CommandType, InvalidCommand, LazyRandom, Phase, SwitchPolicy,
+    Battle, ChanceScript, CmdList, Command, CommandType, InvalidCommand, LazyRandom, Phase,
+    SwitchPolicy,
 };
 
-use crate::config::{Aggregate, InnerValue, InterruptMode, SearchConfig, Threads};
+use crate::config::{Aggregate, ChanceExpect, InnerValue, InterruptMode, SearchConfig, Threads};
 use crate::eval::{blend, evaluate, py_min};
 use crate::future_value::{future_value_terms, FvCtx};
 use crate::matrix_game::node_value;
@@ -185,6 +186,92 @@ thread_local! {
 /// 枝刈りしない窓。
 const FULL: (f64, f64) = (f64::NEG_INFINITY, f64::INFINITY);
 
+/// 確率分岐の期待値を勝率の尺度で積む (`cfg.chance`)。勝ちと負けの確率を別々に足すので、少しでも負けが混ざれば +inf にならない。
+///
+/// 窓 `(lo, hi)` は評価値の尺度。子には「残りが全部勝ち / 全部負けでも外れる」値を窓として渡す (勝率が [0, 1] に収まることを使う)。
+struct Expect {
+    cfg: ChanceExpect,
+    win: f64,
+    lose: f64,
+    /// まだ足していない確率。
+    left: f64,
+    window: (f64, f64),
+    window_p: (f64, f64),
+}
+
+/// 窓の外と言い切るための余裕 (勝率)。丸め誤差で枝刈りなしと食い違わないようにする。
+const EXPECT_EPS: f64 = 1e-12;
+
+impl Expect {
+    fn new(cfg: ChanceExpect, window: (f64, f64)) -> Expect {
+        let mut e = Expect {
+            cfg,
+            win: 0.0,
+            lose: 0.0,
+            left: 1.0,
+            window,
+            window_p: (0.0, 1.0),
+        };
+        e.window_p = (e.win_lose(window.0).0, e.win_lose(window.1).0);
+        e
+    }
+    /// 評価値 → (勝率, 負け率)。決着は 1 / 0、NaN は互角。
+    fn win_lose(&self, v: f64) -> (f64, f64) {
+        if v.is_nan() {
+            return (0.5, 0.5);
+        }
+        if v.is_infinite() {
+            return if v > 0.0 { (1.0, 0.0) } else { (0.0, 1.0) };
+        }
+        let x = (self.cfg.k * (v - self.cfg.center)).clamp(-500.0, 500.0);
+        (1.0 / (1.0 + (-x).exp()), 1.0 / (1.0 + x.exp()))
+    }
+    /// 勝ち・負けの確率 (合計は 1 でなくてよい) → 評価値。
+    fn score(&self, win: f64, lose: f64) -> f64 {
+        if lose <= 0.0 {
+            f64::INFINITY
+        } else if win <= 0.0 {
+            f64::NEG_INFINITY
+        } else {
+            self.cfg.center + (win / lose).ln() / self.cfg.k
+        }
+    }
+    /// 確率 `w` の子に渡す窓。
+    fn child_window(&self, w: f64) -> (f64, f64) {
+        let rest = (self.left - w).max(0.0);
+        let to = |p: f64| self.score(p, 1.0 - p);
+        (
+            to((self.window_p.0 - EXPECT_EPS - self.win - rest) / w),
+            to((self.window_p.1 + EXPECT_EPS - self.win) / w),
+        )
+    }
+    /// 子の値を足す。全体が窓の外と決まったら、その値 (lo 以下の上界 / hi 以上の下界) を返す。
+    fn add(&mut self, w: f64, v: f64, child: (f64, f64)) -> Option<f64> {
+        let (p, q) = self.win_lose(v);
+        self.win += w * p;
+        self.lose += w * q;
+        self.left = (self.left - w).max(0.0);
+        let low = child.0 > f64::NEG_INFINITY && v <= child.0;
+        if low || self.win + self.left <= self.window_p.0 - EXPECT_EPS {
+            return Some(
+                self.score(self.win + self.left, self.lose)
+                    .min(self.window.0),
+            );
+        }
+        let high = child.1 < f64::INFINITY && v >= child.1;
+        if high || self.win >= self.window_p.1 + EXPECT_EPS {
+            return Some(
+                self.score(self.win, self.lose + self.left)
+                    .max(self.window.1),
+            );
+        }
+        None
+    }
+    fn value(&self) -> f64 {
+        self.score(self.win, self.lose)
+    }
+}
+
 /// Nested closure が捕捉する設定 (§2.4)。
 struct NestedCtx {
     me: u8,
@@ -204,6 +291,10 @@ impl NestedCtx {
             .first()
             .copied()
             .unwrap_or(Command::Struggle);
+        // 確率分岐: 同じ道筋で選んだ交代先は読み直さない
+        if let Some(c) = b.chance.as_mut().and_then(|s| s.replay_choice()) {
+            return c;
+        }
         // 同じ step 内の先行呼び出しの記録を退避 (入れ子の step_and_eval が NESTED を回収するため)。
         let prev = NESTED.with(|n| n.take());
         if prev.abort.is_some() {
@@ -235,10 +326,11 @@ impl NestedCtx {
             }
             n.set(o);
         });
-        match r.0 {
-            Ok((c, _)) => c,
-            Err(_) => first,
+        let c = r.0.map_or(first, |(c, _)| c);
+        if let Some(s) = b.chance.as_mut() {
+            s.record_choice(c);
         }
+        c
     }
 }
 
@@ -389,6 +481,15 @@ impl<'a> Searcher<'a> {
         plies: u8,
         window: (f64, f64),
     ) -> Result<f64, Abort> {
+        if let Some(c) = self.cfg.chance {
+            return self.step_and_expect(sim, m, o, plies, window, c);
+        }
+        self.step(sim, m, o)?;
+        self.evaluate_node(sim, plies, window)
+    }
+
+    /// 探索 sim を 1 ターン進める (`configure_sim` → step → `nodes += 1`)。
+    fn step(&mut self, sim: &mut Battle, m: Command, o: Command) -> Result<(), Abort> {
         self.cfg.configure_sim(sim);
         let cmds = if self.me == 0 { [m, o] } else { [o, m] };
         let r = sim.try_step(cmds);
@@ -403,7 +504,82 @@ impl<'a> Searcher<'a> {
             return Err(a);
         }
         self.nodes += 1;
-        self.evaluate_node(sim, plies, window)
+        Ok(())
+    }
+
+    /// `step_and_eval_in` の確率分岐版 (`cfg.chance`)。1 回進めて分かれ目が無ければそのまま評価し、あれば同じ盤面・同じ乱数から
+    /// 結果を変えて進め直して、勝率の期待値を取る。確率の大きい道筋から読む。
+    fn step_and_expect(
+        &mut self,
+        sim: &mut Battle,
+        m: Command,
+        o: Command,
+        plies: u8,
+        window: (f64, f64),
+        cfg: ChanceExpect,
+    ) -> Result<f64, Abort> {
+        let base = sim.clone();
+        // Φ の増分は、道筋ごとの平均を確率で重み付けして 1 つの葉として積む
+        let outer = FV_ACC.with(|a| a.borrow_mut().as_mut().map(std::mem::take));
+        let restore = |entries: Vec<f64>| {
+            if let Some(mut o) = outer {
+                o.extend(entries);
+                FV_ACC.with(|a| *a.borrow_mut() = Some(o));
+            }
+        };
+        let take = || {
+            FV_ACC
+                .with(|a| a.borrow_mut().as_mut().map(std::mem::take))
+                .unwrap_or_default()
+        };
+        sim.chance = Some(Box::default());
+        self.step(sim, m, o)?;
+        let mut script = sim.chance.take().unwrap_or_default();
+        if script.taken.is_empty() {
+            let v = self.evaluate_node(sim, plies, window)?;
+            restore(take());
+            return Ok(v);
+        }
+        let mut e = Expect::new(cfg, window);
+        let mut todo: Vec<(ChanceScript, f64)> = Vec::new();
+        let mut phi = (0.0, 0.0);
+        let mut next: Battle;
+        let mut cur = sim;
+        let v = loop {
+            todo.extend(script.alternatives());
+            let w = script.weight();
+            let cw = if window == FULL {
+                FULL
+            } else {
+                e.child_window(w)
+            };
+            let v = self.evaluate_node(cur, plies, cw)?;
+            let acc = take();
+            if !acc.is_empty() {
+                phi.0 += w * (acc.iter().sum::<f64>() / acc.len() as f64);
+                phi.1 += w;
+            }
+            if let Some(bound) = e.add(w, v, cw) {
+                break bound;
+            }
+            // 残りのうち確率が最大の道筋 (同じなら先に見つけたもの)
+            let Some(i) = (0..todo.len()).reduce(|a, b| if todo[b].1 > todo[a].1 { b } else { a })
+            else {
+                break e.value();
+            };
+            self.ctl.check_deadline()?;
+            next = base.clone();
+            next.chance = Some(Box::new(todo.swap_remove(i).0));
+            self.step(&mut next, m, o)?;
+            script = next.chance.take().unwrap_or_default();
+            cur = &mut next;
+        };
+        restore(if phi.1 > 0.0 {
+            vec![phi.0 / phi.1]
+        } else {
+            vec![]
+        });
+        Ok(v)
     }
 
     /// `_evaluate_node` (`tree_search_player.py:398-404`)。
@@ -1153,6 +1329,163 @@ mod tests {
                 assert_eq!(r0.fv_delta, r1.fv_delta);
                 assert_eq!(x.reseed_count, y.reseed_count);
                 assert!(r1.nodes < r0.nodes);
+            }
+        }
+    }
+
+    /// 命中 100 未満の技と乱数で倒せるかが変わる技を持つ 3v3。
+    fn battle_chance(seed: u32) -> Battle {
+        let mut b = battle3(seed);
+        for (seat, ms) in [
+            (0, ["ストーンエッジ", "げきりん", "かげうち"]),
+            (1, ["アイアンテール", "とんぼがえり", "でんじほう"]),
+        ] {
+            let a = b.active(seat).unwrap();
+            for (i, m) in ms.iter().enumerate() {
+                b.mon_mut(a).moves[i] = fj_core::MoveSlot::new(Move::from_name(m).unwrap());
+            }
+            let m = b.mon_mut(a);
+            m.hp = (m.max_hp() as u32 * (25 + 9 * (seed % 7)) / 100) as u16;
+        }
+        prep(&mut b);
+        b
+    }
+
+    /// 確率分岐: 枝刈りの有無で根の scores・行列・reseed_count・Φ の増分が一致し、逐次 = 並列。
+    fn check_chance_prune(seed: u32, (depth, fv_w, k): (u8, f64, f64)) {
+        let (mut full, mut cut) = (0, 0);
+        let mut b = battle_chance(seed);
+        // 速さのため控えを 1 匹にする
+        for s in &mut b.states {
+            s.team[2].hp = 0;
+        }
+        prep(&mut b);
+        let off = SearchConfig {
+            max_depth: depth,
+            collect_matrix: true,
+            fv_w,
+            chance: Some(ChanceExpect { k, center: 0.3 }),
+            ..cfg(
+                Threads::Sequential,
+                if depth == 3 {
+                    InterruptMode::Fallback
+                } else {
+                    InterruptMode::Nested
+                },
+                Aggregate::Minimax,
+            )
+        };
+        let on = SearchConfig {
+            prune: true,
+            ..off.clone()
+        };
+        let (mut x, mut y) = (b.clone(), b.clone());
+        let r0 = iterative_deepening(&mut x, 0, &off).unwrap();
+        let r1 = iterative_deepening(&mut y, 0, &on).unwrap();
+        assert_eq!(bits(&r0.scores), bits(&r1.scores), "seed={seed} d={depth}");
+        assert_eq!(r0.matrix, r1.matrix);
+        assert_eq!(r0.fv_delta, r1.fv_delta);
+        assert_eq!(x.reseed_count, y.reseed_count);
+        full += r0.nodes;
+        cut += r1.nodes;
+        let par = SearchConfig {
+            threads: Threads::Rayon(2),
+            ..on.clone()
+        };
+        let r2 = iterative_deepening(&mut b.clone(), 0, &par).unwrap();
+        assert_eq!(bits(&r0.scores), bits(&r2.scores));
+        assert_eq!(r0.fv_delta, r2.fv_delta);
+        let none = SearchConfig {
+            chance: None,
+            ..on.clone()
+        };
+        let r3 = iterative_deepening(&mut b.clone(), 0, &none).unwrap();
+        assert_ne!(bits(&r0.scores), bits(&r3.scores));
+        // 行列なし (応手ごとの打ち切りあり) と、根の枝刈り (最善の手は正確、他は上界)
+        for root_adj in [None, Some(vec![])] {
+            let exact = root_adj.is_none();
+            let c = SearchConfig {
+                collect_matrix: false,
+                root_adj,
+                ..on.clone()
+            };
+            let r = iterative_deepening(&mut b.clone(), 0, &c).unwrap();
+            let top = r0
+                .scores
+                .0
+                .iter()
+                .fold(f64::NEG_INFINITY, |a, x| a.max(x.1));
+            for (&(_, s), &(_, t)) in r0.scores.0.iter().zip(&r.scores.0) {
+                if exact || s == top {
+                    assert_eq!(s.to_bits(), t.to_bits());
+                } else {
+                    assert!(t >= s && t < top, "{s} {t} {top}");
+                }
+            }
+        }
+        assert!(cut < full, "{cut} {full}");
+    }
+
+    #[test]
+    fn chance_prune_is_exact() {
+        check_chance_prune(1, (2, 0.5, 1.5));
+    }
+
+    #[test]
+    fn chance_prune_is_exact_steep() {
+        check_chance_prune(2, (2, 0.0, 4.0));
+    }
+
+    #[test]
+    fn chance_prune_is_exact_depth3() {
+        check_chance_prune(1, (3, 0.0, 1.5));
+    }
+
+    /// 期待値の窓: 途中で打ち切った値は、全部読んだ値と窓の同じ側にある。
+    #[test]
+    fn expect_window_is_sound() {
+        let c = ChanceExpect {
+            k: 1.5,
+            center: 0.5,
+        };
+        let vs = [f64::NEG_INFINITY, -2.0, 0.1, 0.5, 1.7, f64::INFINITY];
+        let ws = [0.6, 0.3, 0.1];
+        let eval = |v: [f64; 3], win: (f64, f64)| {
+            let mut e = Expect::new(c, win);
+            for (w, v) in ws.into_iter().zip(v) {
+                let cw = if win == FULL { FULL } else { e.child_window(w) };
+                // 子は窓の外なら窓の端の値だけを返す
+                let v = if v <= cw.0 { cw.0 } else { v.min(cw.1) };
+                if let Some(b) = e.add(w, v, cw) {
+                    return b;
+                }
+            }
+            e.value()
+        };
+        for a in vs {
+            for b in vs {
+                for d in vs {
+                    let t = eval([a, b, d], FULL);
+                    assert_eq!(
+                        t == f64::INFINITY,
+                        a + b + d == f64::INFINITY && a == b && b == d
+                    );
+                    for win in [
+                        (-1.0, 0.4),
+                        (0.4, 2.0),
+                        (f64::NEG_INFINITY, 1.0),
+                        (1.0, f64::INFINITY),
+                    ] {
+                        let r = eval([a, b, d], win);
+                        if t <= win.0 {
+                            assert!(t <= r && r <= win.0, "{t} {r} {win:?}");
+                        } else if t >= win.1 {
+                            assert!(win.1 <= r && r <= t, "{t} {r} {win:?}");
+                        } else {
+                            assert_eq!(t.to_bits(), r.to_bits());
+                        }
+                    }
+                }
             }
         }
     }
