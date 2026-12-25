@@ -1,0 +1,67 @@
+{
+ "name": "choice_lock_set_volatile",
+ "note": "持ち物なしのまま直接付与した固定は残り、制限も働く",
+ "seed": 3,
+ "teams": [
+  [
+   {
+    "name": "カビゴン",
+    "ability": "めんえき",
+    "item": "",
+    "moves": [
+     "のしかかり",
+     "なきごえ"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ],
+  [
+   {
+    "name": "ヤドラン",
+    "ability": "マイペース",
+    "item": "",
+    "moves": [
+     "まもる"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ]
+ ],
+ "commands": [
+  [
+   "MOVE_1",
+   "MOVE_1"
+  ],
+  [
+   "MOVE_0",
+   "MOVE_0"
+  ]
+ ],
+ "max_turns": 2,
+ "strict": true,
+ "setup": [
+  {
+   "volatiles": [
+    {
+     "name": "こだわり",
+     "move_name": "なきごえ"
+    }
+   ]
+  },
+  null
+ ]
+}

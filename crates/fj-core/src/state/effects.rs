@@ -176,6 +176,13 @@ impl ItemState {
     pub fn is_berry(&self) -> bool {
         self.name().name().ends_with("のみ")
     }
+    /// `is_choice` (`model/item.py`): こだわり系か (有効・無効によらない)。
+    pub fn is_choice(&self) -> bool {
+        matches!(
+            self.id,
+            Item::ChoiceScarf | Item::ChoiceBand | Item::ChoiceSpecs
+        )
+    }
 }
 
 /// `model/ailment.py:12-70`。
