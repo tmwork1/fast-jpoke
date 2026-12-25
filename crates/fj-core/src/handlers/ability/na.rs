@@ -108,7 +108,8 @@ pub fn のろわれボディ_maybe_disable_move(
     c: &mut AttackCtx,
     v: PyVal,
 ) -> HR<PyVal> {
-    if b.rng().random() < 0.3 {
+    let owner = c.defender.unwrap_or(c.attacker);
+    if b.event_chance(crate::state::Event::AbilityTrigger, owner, 0.3) {
         let def = c.defender;
         let init = VolatileInit {
             source: def,

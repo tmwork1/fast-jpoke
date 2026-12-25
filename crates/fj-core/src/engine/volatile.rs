@@ -102,7 +102,7 @@ impl Battle {
         let Some(target) = target else {
             return false;
         };
-        let count = self.rng().randint(2, 5) as i16;
+        let count = self.event_int(crate::state::Event::ConfusionTurns, target, 2, 5) as i16;
         self.apply_volatile(
             target,
             Volatile::Confusion,

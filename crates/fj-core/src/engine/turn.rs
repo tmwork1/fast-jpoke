@@ -593,6 +593,7 @@ pub(crate) mod test_util {
                 effect_chance_threshold: None,
                 double_battle: false,
                 open_sheet: false,
+                likely_events: false,
             },
             test: Default::default(),
             policies: Default::default(),
@@ -616,6 +617,7 @@ pub(crate) mod test_util {
             log: LogSink::default(),
             unsupported: false,
             chance: None,
+            event_key: None,
             suppress_berry_consumed: false,
         }
     }

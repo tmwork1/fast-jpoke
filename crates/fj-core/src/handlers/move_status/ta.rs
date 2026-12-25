@@ -199,7 +199,7 @@ pub fn つぼをつく_modify_attacker_stats(
     if candidates.is_empty() {
         return HR::cont(PyVal::Bool(false));
     }
-    let i = b.rng().choice_index(candidates.len());
+    let i = b.event_pick(crate::state::Event::Pick, a, candidates.len());
     let r = b.modify_stats(a, &[(candidates[i], 2)], Some(a), StatReason::None);
     HR::cont(PyVal::Stats(r))
 }
@@ -264,7 +264,7 @@ fn テクスチャー2_取得_変更候補タイプ(
 pub fn テクスチャー2_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let a = c.attacker;
     let candidates = テクスチャー2_取得_変更候補タイプ(b, a, def(c));
-    let i = b.rng().choice_index(candidates.len());
+    let i = b.event_pick(crate::state::Event::Pick, a, candidates.len());
     let ms = &mut b.mon_mut(a).mem_switch;
     ms.clear_type_changes();
     ms.move_override_types = Some([candidates[i]].into_iter().collect());

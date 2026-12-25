@@ -949,7 +949,11 @@ pub fn ほうし_maybe_inflict_ailment_on_contact(
     {
         return HR::cont(v);
     }
-    let r = b.rng().random();
+    if b.opt.likely_events {
+        return HR::cont(v); // 何も起きない方が起こりやすい
+    }
+    let def = c.defender.expect("ほうし: defender が無い");
+    let r = b.event_unit(crate::state::Event::AbilityTrigger, def);
     let Some(a) = _EFFECT_SPORE_AILMENTS
         .iter()
         .find(|(t, _)| r < *t)

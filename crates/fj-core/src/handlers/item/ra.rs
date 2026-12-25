@@ -153,7 +153,7 @@ fn red_card_try_force_switch(b: &mut Battle, c: &AttackCtx) {
     {
         return;
     }
-    let idx = cmds[b.rng().choice_index(cmds.len())];
+    let idx = cmds[b.event_pick(crate::state::Event::ForcedSwitch, foe, cmds.len())];
     b.run_switch_at(seat, idx, true);
 }
 

@@ -111,7 +111,8 @@ pub(super) fn force_switch_random(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -
     let seat = b.seat_of(c.defender.expect("force_switch: defender"));
     let commands = get_forced_switch_commands_at(b, seat);
     if !commands.is_empty() {
-        let i = b.rng().choice_index(commands.len());
+        let def = c.defender.expect("force_switch: defender");
+        let i = b.event_pick(crate::state::Event::ForcedSwitch, def, commands.len());
         b.run_switch_at(seat, commands[i], true);
     }
     HR::cont(v)
@@ -177,7 +178,8 @@ pub fn pivot(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
 
 /// `apply_bind_to_defender` (`handlers/move_attack.py:2709`, ON_DAMAGE_HIT): [R] randint(4,5) → 持続/倍率 emit → バインド。
 pub fn apply_bind_to_defender(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
-    let r = b.rng().randint(4, 5) as i32;
+    let def = c.defender.expect("bind: defender");
+    let r = b.event_int(crate::state::Event::BindTurns, def, 4, 5) as i32;
     let count = b.get_volatile_duration(c, Volatile::PartiallyTrapped, r);
     let ratio = b.emit::<ev::OnModifyBindDamage>(c, 1.0 / 8.0);
     let init = VolatileInit {
@@ -278,7 +280,7 @@ pub fn あばれる_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyV
     if b.mon(att).has_volatile(Volatile::Thrash) {
         return HR::cont(v);
     }
-    let count = b.rng().randint(2, 3) as i16;
+    let count = b.event_int(crate::state::Event::RampageTurns, att, 2, 3) as i16;
     let init = VolatileInit {
         count: Some(count),
         source: Some(att),

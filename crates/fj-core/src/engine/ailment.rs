@@ -18,7 +18,7 @@ impl Battle {
         }
         let mut count = opts.count;
         if a == Ailment::Sleep && count.is_none() {
-            count = Some(self.sleep_count(opts.elapsed_turns));
+            count = Some(self.sleep_count(target, opts.elapsed_turns));
         }
         let cur = &self.mon(target).ailment;
         let cur_active = cur.name() != Ailment::None;
@@ -92,12 +92,12 @@ impl Battle {
 
     /// jpoke `AilmentManager._sleep_count`: 付与時のカウント 2 (1/3) か 3 (2/3) から `elapsed` だけ減ってまだ眠っている
     /// ときの残り。[R] `elapsed` < 2 なら 1 回抽選する (呼び出し側が `elapsed` < 3 を保証する)。
-    fn sleep_count(&mut self, elapsed: u8) -> i8 {
+    fn sleep_count(&mut self, target: MonRef, elapsed: u8) -> i8 {
         let elapsed = elapsed as i8;
         if elapsed >= 2 {
             return 3 - elapsed;
         }
-        let total = if self.rng().random() < 1.0 / 3.0 {
+        let total = if self.event_chance(crate::state::Event::SleepTurns, target, 1.0 / 3.0) {
             2
         } else {
             3
@@ -124,7 +124,7 @@ impl Battle {
         let elapsed = elapsed.unwrap_or(0);
         let mut count = count;
         if a == Ailment::Sleep && count.is_none() {
-            count = Some(self.sleep_count(elapsed));
+            count = Some(self.sleep_count(target, elapsed));
         }
         self.unregister_effect(EffectRef::Ailment(old), Subject::Mon(target));
         let mut st = AilmentState::new(a, count);

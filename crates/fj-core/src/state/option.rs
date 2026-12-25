@@ -13,6 +13,8 @@ pub struct BattleOption {
     pub effect_chance_threshold: Option<f64>,
     pub double_battle: bool,
     pub open_sheet: bool,
+    /// 探索専用 (jpoke に無い): 行動判定・特性・持続ターンなどを、抽選せず最も起こりやすい結果にする (`state/event_rng.rs`)。
+    pub likely_events: bool,
 }
 
 impl Default for BattleOption {
@@ -27,6 +29,7 @@ impl Default for BattleOption {
             effect_chance_threshold: None,
             double_battle: false,
             open_sheet: false,
+            likely_events: false,
         }
     }
 }

@@ -92,6 +92,7 @@ fn battle(spe0: u16, spe1: u16) -> Battle {
             effect_chance_threshold: None,
             double_battle: false,
             open_sheet: false,
+            likely_events: false,
         },
         test: TestOption::default(),
         policies: Default::default(),
@@ -115,6 +116,7 @@ fn battle(spe0: u16, spe1: u16) -> Battle {
         log: LogSink::default(),
         unsupported: false,
         chance: None,
+        event_key: None,
         suppress_berry_consumed: false,
     }
 }

@@ -64,6 +64,9 @@ pub struct SimOverrides {
     pub critical_mode: Option<CriticalMode>,
     /// `Some(x)` なら `opt.effect_chance_threshold = x`: 確率が x 未満の追加効果は起きない (1.0 = 確実なものだけ残す)。
     pub effect_chance_threshold: Option<Option<f64>>,
+    /// 行動判定 (こおり・まひ・こんらん・メロメロ)・確率で発動する特性や持ち物・持続ターン・連続技の回数を、抽選せず
+    /// 最も起こりやすい結果にする (`BattleOption::likely_events`)。
+    pub likely_events: bool,
 }
 
 impl Default for SimOverrides {
@@ -74,6 +77,7 @@ impl Default for SimOverrides {
             accuracy_fix_threshold: Some(Some(1)),
             critical_mode: None,
             effect_chance_threshold: None,
+            likely_events: false,
         }
     }
 }
@@ -108,6 +112,9 @@ pub struct SearchConfig {
     /// jpoke `max_nodes` (evaluate_commands のトップでは無効 = jpoke 同様)。並列時は None 必須。
     pub max_nodes: Option<u64>,
     pub sim: SimOverrides,
+    /// 共通乱数: 同じ局面の子 (自分の手 × 相手の手の全部) で同じ乱数を使う (`Battle::branch_common`)。相手の応手の選択が
+    /// 「たまたま悪い標本」を拾わない。1 回の探索は 1 標本のままなので、確率は seed の違う盤面を複数読んで平均して表す。
+    pub common_rng: bool,
     pub aggregate: Aggregate,
     /// bot `EVAL_BOOST_W`。
     pub boost_w: f64,
@@ -146,6 +153,7 @@ impl Default for SearchConfig {
             growth: 100.0,
             max_nodes: None,
             sim: SimOverrides::default(),
+            common_rng: false,
             aggregate: Aggregate::Minimax,
             boost_w: 0.0,
             status_w: 0.0,
@@ -193,6 +201,9 @@ impl SearchConfig {
         }
         if let Some(t) = self.sim.effect_chance_threshold {
             sim.opt.effect_chance_threshold = t;
+        }
+        if self.sim.likely_events {
+            sim.opt.likely_events = true;
         }
     }
 }
