@@ -12,10 +12,10 @@
 //! Python の 2 引数 `min(a, b)` / `max(a, b)` は第 1 引数を優先する ([`pmin`] / [`pmax`])。
 
 use arrayvec::ArrayVec;
+use fj_core::engine::immunity::{floats, move_nullified};
 use fj_core::fj_data::{
     type_effectiveness, Ailment, MoveCategory, MoveData, SideField, Type, Volatile,
 };
-use fj_core::engine::immunity::{floats, move_nullified};
 use fj_core::{Battle, Pokemon};
 
 /// 重み (bot TUNABLE `FV_*`。既定は設計書 §3.2 の推奨初期値 = bot `DEFAULT_PARAMS`)。
