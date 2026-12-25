@@ -67,7 +67,7 @@ pub fn ゆびをふる_select_and_execute(
             !_METRONOME_EXCLUDED_MOVES.contains(&m.name()) && !m.data().has_flag(MoveFlag::Protect)
         })
         .collect();
-    let chosen = cands[b.rng().choice_index(cands.len())];
+    let chosen = cands[b.event_pick(crate::state::Event::Pick, att, cands.len())];
     b.mon_mut(att).mem_turn.metronome_active = true;
     let evs = [EventId::OnStatusHit];
     toggle_move_handlers(b, c.mv.id, att, &evs, false);

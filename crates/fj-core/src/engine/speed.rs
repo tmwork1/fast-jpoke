@@ -55,7 +55,7 @@ impl Battle {
             paired.push((k, m));
         }
         if paired.iter().all(|p| p.0 == paired[0].0) {
-            self.rng().shuffle(&mut actives);
+            self.event_shuffle(crate::state::Event::SpeedTie, &mut actives);
             actives
         } else {
             sort_desc_stable(&mut paired);
@@ -99,7 +99,7 @@ impl Battle {
                 j += 1;
             }
             // 長さ 1 のグループは RNG を消費しない (CPython shuffle と同じ)
-            self.rng().shuffle(&mut group);
+            self.event_shuffle(crate::state::Event::ActionTie, &mut group);
             out.extend(group);
             i = j;
         }

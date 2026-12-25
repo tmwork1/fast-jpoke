@@ -211,7 +211,7 @@ pub fn スターのみ_random_boost(b: &mut Battle, c: &mut EventCtx, v: i32) ->
             .filter(|s| m.boosts[s.idx()] < 6)
             .collect();
     if !cands.is_empty() {
-        let stat = cands[b.rng().choice_index(cands.len())];
+        let stat = cands[b.event_pick(crate::state::Event::Pick, mon, cands.len())];
         if !b
             .modify_stats(mon, &[(stat, 2)], None, StatReason::None)
             .is_empty()
@@ -259,7 +259,7 @@ pub fn せんせいのツメ_priority_boost(b: &mut Battle, c: &mut AttackCtx, v
     if b.mon(c.attacker).ability.name() == Ability::MyceliumMight && !c.mv.is_attack() {
         return HR::cont(v);
     }
-    if b.rng().random() < 0.2 {
+    if b.event_chance(crate::state::Event::QuickAction, c.attacker, 0.2) {
         return HR::cont(v + 1);
     }
     HR::cont(v)

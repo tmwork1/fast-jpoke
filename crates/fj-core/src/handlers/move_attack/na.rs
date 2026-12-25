@@ -313,7 +313,7 @@ pub fn なげつける_apply_item_effect(b: &mut Battle, c: &mut AttackCtx, v: P
                         .filter(|s| b.mon(def).boosts[*s as usize] < 6)
                         .collect();
                 if !cands.is_empty() {
-                    let stat = cands[b.rng().choice_index(cands.len())];
+                    let stat = cands[b.event_pick(crate::state::Event::Pick, def, cands.len())];
                     let boost = if is_ripen(b, def) { 4 } else { 2 };
                     effect_applied = !b
                         .modify_stats(def, &[(stat, boost)], src, StatReason::None)

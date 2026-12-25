@@ -77,7 +77,7 @@ pub fn だっぴ_cure_ailment(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<()>
     if !b.mon(mon).ailment.is_active() {
         return HR::cont(v);
     }
-    if b.rng().random() >= 0.3 {
+    if !b.event_chance(crate::state::Event::AbilityTrigger, mon, 0.3) {
         return HR::cont(v);
     }
     if b.remove_ailment(mon) {

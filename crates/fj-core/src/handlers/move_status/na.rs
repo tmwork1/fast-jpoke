@@ -184,7 +184,7 @@ pub fn ねごと_select_and_execute(b: &mut Battle, c: &mut AttackCtx, v: PyVal)
     if cands.is_empty() {
         return fail_hit(b, c, "ねごと_候補技なし");
     }
-    let i = cands[b.rng().choice_index(cands.len())];
+    let i = cands[b.event_pick(crate::state::Event::Pick, att, cands.len())];
     let chosen = ActiveMove::from_slot(att, i, &b.mon(att).moves[i as usize]);
     b.mon_mut(att).mem_turn.sleep_talk_active = true;
     let evs = [EventId::OnTryMove1, EventId::OnStatusHit];

@@ -132,7 +132,7 @@ pub fn しゅうかく_restore_berry(b: &mut Battle, c: &mut EventCtx, v: ()) ->
     } else {
         0.5
     };
-    if b.rng().random() >= chance {
+    if !b.event_chance(crate::state::Event::AbilityTrigger, mon, chance) {
         return HR::cont(v);
     }
     b.gain_item(mon, item);

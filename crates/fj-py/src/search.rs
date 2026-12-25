@@ -71,7 +71,8 @@ impl PySearchConfig {
                         fv_w = 0.0, fv_params = None, inner_nash_k = None, inner_center = 0.0, inner_worst_w = 0.0,
                         inner_iters = 100, collect_matrix = false, prune = false,
                         vf_w = 0.0, vf_path = None, root_adj = None,
-                        critical_mode = None, effect_chance_threshold = None, chance_k = None, chance_center = 0.0))]
+                        critical_mode = None, effect_chance_threshold = None, chance_k = None, chance_center = 0.0,
+                        common_rng = false, likely_events = false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
@@ -101,6 +102,8 @@ impl PySearchConfig {
         effect_chance_threshold: Option<f64>,
         chance_k: Option<f64>,
         chance_center: f64,
+        common_rng: bool,
+        likely_events: bool,
     ) -> PyResult<Self> {
         let vf = match vf_path {
             Some(p) if vf_w != 0.0 => Some(fj_search::ValueNet::load(p).map_err(bad)?),
@@ -155,7 +158,9 @@ impl PySearchConfig {
                     accuracy_fix_threshold: Some(accuracy_fix_threshold),
                     critical_mode,
                     effect_chance_threshold: effect_chance_threshold.map(Some),
+                    likely_events,
                 },
+                common_rng,
                 aggregate: Aggregate::from_weight(opp_worst_weight, win_value),
                 boost_w: eval_boost_w,
                 status_w: eval_status_w,

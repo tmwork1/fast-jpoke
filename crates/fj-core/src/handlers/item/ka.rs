@@ -127,7 +127,7 @@ pub fn きあいのハチマキ_survive_by_chance(
 ) -> HR<i32> {
     let mon = c.defender.expect("きあいのハチマキ: defender が無い");
     let hp = b.mon(mon).hp as i32;
-    if v >= hp && b.rng().random() < 0.1 {
+    if v >= hp && b.event_chance(crate::state::Event::ItemTrigger, mon, 0.1) {
         _announce_item_triggered(b, mon);
         return HR::cont(hp - 1);
     }

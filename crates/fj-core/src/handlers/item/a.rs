@@ -96,7 +96,13 @@ pub fn いかさまダイス_modify_hit_count(
             .map(|m| (m.min, m.max))
             .unwrap_or((1, 1));
     if (mn, mx) == (2, 5) {
-        return HR::cont(if b.rng().random() < 0.5 { 4 } else { 5 });
+        return HR::cont(
+            if b.event_chance(crate::state::Event::HitCount, c.attacker, 0.5) {
+                4
+            } else {
+                5
+            },
+        );
     }
     HR::cont(v)
 }
