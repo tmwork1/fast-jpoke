@@ -67,7 +67,7 @@ impl EventKey {
 }
 
 impl Battle {
-    /// 共通乱数の子: `branch` と同じだが、子の乱数は親の seed だけで決まり (`reseed_count` によらず、進めもしない)、
+    /// 共通乱数の子: `branch` と同じだが、子の乱数は親の seed とターンだけで決まり (`reseed_count` によらず、進めもしない)、
     /// 出来事は `EventKey` で決まる。同じ親から何回作っても同じ子になる。
     pub fn branch_common(&self) -> Battle {
         let mut new = self.branch_nth(0);
@@ -78,10 +78,10 @@ impl Battle {
         new.event_key = Some(EventKey::new(new.seed));
         new
     }
-    /// `branch_common` の子の seed (`child_seed` は 1 以上の番号を使うので重ならない)。
+    /// `branch_common` の子の seed (分岐の番号とは重ならない大きい番号を使う)。
     #[inline]
     pub fn common_child_seed(&self) -> u32 {
-        reseed(self.seed, 0)
+        reseed(self.seed, 1 << 31 | (self.turn as u32 & 0x7FFF_FFFF))
     }
 
     /// 確率 `p` の出来事が起きるか。[R] 既定は `random() < p`。`likely_events` なら `p > 0.5`。
