@@ -269,6 +269,41 @@ mod tests {
         assert!(b.validate_command(0, Command::Struggle));
     }
 
+    /// メガシンカは 1 チーム 1 回。済みの個体がひんしで控えにいても、本体でも観測でも 2 匹目は選べない。
+    #[test]
+    fn mega_evolution_is_once_per_team() {
+        use crate::handlers::prelude::*;
+        use crate::handlers::test_util::{battle_teams, mon as build};
+        let team = |a: &str, b: &str| {
+            [("リザードン", a), ("ルカリオ", b)].map(|(sp, item)| {
+                let mut m = build(
+                    Species::from_name(sp).unwrap(),
+                    Move::from_name("はねる").unwrap(),
+                );
+                m.item = Item::from_name(item).unwrap();
+                m
+            })
+        };
+        let t = team("リザードナイトY", "ルカリオナイト");
+        let mut b = battle_teams(&t, &t);
+        assert!(b.can_use_megaevol(0) && b.can_use_megaevol(1));
+        b.try_step([Command::Megaevol(0); 2]).unwrap();
+        b.try_step([Command::Switch(1); 2]).unwrap();
+        for dead in [false, true] {
+            if dead {
+                b.states[0].team[0].hp = 0;
+                b.states[1].team[0].hp = 0;
+            }
+            for me in 0..2 {
+                let obs = b.build_observation(me);
+                for seat in 0..2 {
+                    assert!(b.state(seat).team[1].can_megaevolve());
+                    assert!(!b.can_use_megaevol(seat) && !obs.can_use_megaevol(seat));
+                }
+            }
+        }
+    }
+
     /// 範囲外の技スロット・交代先は try_step が実行前に弾く (盤面不変)。チーム内なら選出外でも可。
     #[test]
     fn resolve_move_at_out_of_range_panics_with_typed_payload() {

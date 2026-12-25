@@ -26,7 +26,7 @@ fn may_float(mon: &Pokemon) -> bool {
 fn duel(a: &Pokemon, d: &Pokemon) -> (Battle, MonRef, MonRef) {
     let team = |m: &Pokemon| -> ArrayVec<Pokemon, 6> {
         let mut m = m.clone();
-        m.hp = m.max_hp();
+        m.hp = m.hp.max(1); // ひんしだとハンドラが動かない
         [m].into_iter().collect()
     };
     let mut b = Battle::new([team(a), team(d)], 0, 1, BattleOption::default());
@@ -55,6 +55,7 @@ pub fn floats(mon: &Pokemon) -> bool {
 }
 
 /// att が dfn に使う技 mv が、dfn の特性・持ち物で無効になるか (相性による無効は含まない)。技のタイプは元のタイプで見る。
+/// 残り HP で決まる優先度の上昇 (はやてのつばさ) は att の今の HP で見る。
 /// att のかたやぶり系・かがくへんかガス、特性を無視する技、dfn のとくせいガードを含む。
 pub fn move_nullified(att: &Pokemon, dfn: &Pokemon, mv: Move) -> bool {
     let md = mv.data();
@@ -125,6 +126,22 @@ mod tests {
         }
         assert!(hit("めんえき", "ふしぎなまもり", "", "メテオドライブ"));
         assert!(hit("めんえき", "めんえき", "", "じしん"));
+    }
+
+    #[test]
+    fn raised_priority_is_blocked() {
+        let foe = mon("じょおうのいげん", "");
+        let mut own = mon("はやてのつばさ", "");
+        let fly = M::from_name("つばさでうつ").unwrap();
+        assert!(move_nullified(&own, &foe, fly));
+        own.hp -= 1;
+        assert!(!move_nullified(&own, &foe, fly));
+        assert!(!hit(
+            "ヒーリングシフト",
+            "じょおうのいげん",
+            "",
+            "ドレインパンチ"
+        ));
     }
 
     #[test]
