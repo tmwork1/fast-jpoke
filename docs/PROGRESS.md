@@ -1222,3 +1222,6 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - 修正: 実行中の技を `MoveExecMon::running` に積み、`copy` / `branch_nth` の複製先で `finish_suspended_moves` (run_move の finally と同じ後始末)。
   勝敗ログの抑制区間も複製先では閉じる。技の途中でない複製の結果は変わらない。
 - 差分テスト: 固定シナリオ `copy_mid_move` (jpoke 側の修正が入っていないと不一致になる)。
+
+## タイプ相性表の修正 (branch fix/type-chart-fighting、2026-12-25)
+- jpoke の同名ブランチに追従: かくとう → どく・むし を 1.0 → 0.5。codegen の再生成だけ。
