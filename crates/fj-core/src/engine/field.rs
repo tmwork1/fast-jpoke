@@ -575,6 +575,7 @@ pub(crate) mod tests {
             use_command_snapshot: false,
             log: LogSink::default(),
             unsupported: false,
+            chance: None,
         }
     }
 

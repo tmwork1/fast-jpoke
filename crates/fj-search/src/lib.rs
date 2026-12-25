@@ -14,7 +14,9 @@ pub mod search;
 pub mod sim_eval;
 pub mod value_net;
 
-pub use config::{Aggregate, InnerValue, InterruptMode, SearchConfig, SimOverrides, Threads};
+pub use config::{
+    Aggregate, ChanceExpect, InnerValue, InterruptMode, SearchConfig, SimOverrides, Threads,
+};
 pub use fj_core;
 pub use future_value::{future_value, future_value_terms, FvCtx, FvParams, RootTables, FV_KEYS};
 pub use policy::{

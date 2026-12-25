@@ -9,6 +9,7 @@ pub mod ailment;
 pub mod command;
 pub mod damage;
 pub mod field;
+pub mod immunity;
 pub mod item;
 pub mod move_exec;
 pub mod observe;

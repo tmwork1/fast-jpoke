@@ -738,6 +738,15 @@ impl PyBattle {
                 .map_err(PyValueError::new_err)
         })
     }
+    /// 攻撃側 atk が dfn に使う技が、dfn の特性・持ち物で無効になるか (相性による無効は含まない。控えどうしでもよい)。
+    fn move_nullified(&self, atk: (u8, u8), dfn: (u8, u8), r#move: &str) -> PyResult<bool> {
+        let (a, d) = (self.mon_ref(atk.0, atk.1)?, self.mon_ref(dfn.0, dfn.1)?);
+        Ok(fj_core::engine::immunity::move_nullified(
+            self.inner.mon(a),
+            self.inner.mon(d),
+            convert::move_id(r#move)?,
+        ))
+    }
     /// jpoke `Battle.set_observation_estimates(observer, estimates)`: 席 `observer` の観測 (`probe` の探索を含む)
     /// で相手の未公開情報 (性格・努力値・未公開の特性/持ち物/技・未登場の選出) の代わりに入れる推定値を登録する。
     /// estimates: `{相手 team の添字: ObservationEstimate}` (jpoke の `ObservationEstimate`・`fast_jpoke.ObservationEstimate`・

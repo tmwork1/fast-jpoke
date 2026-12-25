@@ -411,7 +411,7 @@ class SearchConfig:     # frozen
     def __init__(self, *, max_depth=2, time_limit: float | None = 1.5, growth=100.0, max_nodes=None,
                  damage_roll="average", accuracy_fix_threshold: int | None = 1,
                  opp_worst_weight=1.0, win_value=100.0, eval_boost_w=0.0, eval_status_w=0.0,
-                 interrupt: Literal["fallback","nested"] = "nested", threads: int | None = None)  # None=逐次
+                 interrupt: Literal["fallback","nested"] = "nested", threads: int | None = None, ...)  # None=逐次。全引数は _native.pyi
 class ProbeResult:      # scores: dict[str, float] (挿入順), depth: int, nodes: int, depth_seconds: list[float], aborted_depth: int | None
 
 class BotParams:        # switch_ohko_penalty, mega_bonus, ability_immune: Mapping[str, str]

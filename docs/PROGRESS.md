@@ -1186,3 +1186,30 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
   `random_scenario_state` (ファジング) と固定シナリオ `resume_midgame` を追加。
 - 将来価値: 重み `FV_SLEEP_HP` を追加 (既定 0 = 従来とビット一致)。1 なら ねむり・こおり・ねむけ の損を、どく等と同じく
   「倒されるまでのターン数」でも頭打ちにする。残り HP がわずかな相手を、倒すより眠らせておく方が高く評価されていた。
+
+## 探索中の急所・追加効果の固定 (branch feature/chance-expect、2026-12-25)
+- `SearchConfig(critical_mode="guaranteed_only")` (`CriticalMode::GuaranteedOnly`、探索専用で jpoke に無い): 急所率 1 のときだけ急所。
+  急所の判定は従来どおり乱数を 1 回引く (他の乱数の並びは変わらない)。
+- `SearchConfig(effect_chance_threshold=x)`: 既存の `BattleOption::effect_chance_threshold` を探索 sim に入れる。1.0 なら確実な追加効果だけ残る。
+- どちらも既定 None = 盤面の設定のまま (従来とビット一致)。
+- 固定されず 1 標本のまま残る乱数: 同速の行動順、連続技の回数、行動の可否 (まひ・こんらん・メロメロ・こおり)、状態の続くターン数、
+  `resolve_secondary_chance` を通らない特性・持ち物の確率 (せいでんき等の接触反応、のろわれボディ、クイックドロウ、せんせいのツメ、
+  きあいのハチマキ、だっぴ、しゅうかく)、ランダムな選択 (ふきとばし等の交代先、ムラっけ、スターのみ、ねごと、ゆびをふる、
+  つぼをつく、テクスチャー2)、きまぐレーザー。
+
+## 命中・撃破乱数の期待値 (branch feature/chance-expect、2026-12-25)
+- `SearchConfig(chance_k=k, chance_center=c)` (`SearchConfig::chance`、探索専用で jpoke に無い。既定 None = 従来とビット一致):
+  1 回の step の中の命中と撃破乱数を分け、勝率 `1/(1+exp(-k(v-c)))` の期待値を評価値に戻す。決着は 1 / 0。分かれ目の無い step は従来と同じ値。
+- 仕組み: `Battle::chance` (`state/chance.rs`) が Some の間だけ分かれ目を記録する。同じ盤面・同じ乱数から結果を 1 つずつ変えて step をやり直す
+  (`Searcher::step_and_expect`)。同じ道筋の途中の交代先は読み直さない。`nodes` にはやり直しも数える。
+- 枝刈り: 子の窓は「残りの確率が全部勝ち / 全部負けでも外れる」値 (`Expect::child_window`)。枝刈りなしとビット一致。
+- 近似: 撃破乱数は倒せる目と倒せない目の 2 つで、それぞれ平均ダメージ。判定はその一撃のダメージと残り HP だけで見る。連続技とみがわりへの攻撃は
+  撃破乱数を分けず平均、命中は 1 発目だけ分ける (2 発目以降は `accuracy_fix_threshold` のまま)。1 step で最大 6 か所、超えた分は従来どおり。
+  急所・追加効果・行動の可否・同速などは分けず、全部の道筋で 1 標本のまま。
+
+## 特性・持ち物による技の無効の問い合わせ (branch fix/fv-immunity、2026-12-25)
+- `engine/immunity.rs`: `move_nullified(att, dfn, mv)` と `floats(mon)`。2 体だけの作業用の盤面で既存のハンドラを動かすので、控えどうしでも調べられ、
+  無効にする特性の表を持たない。かたやぶり系・かがくへんかガス・とくせいガード・特性を無視する技を含む。Python は `Battle.move_nullified`。
+- 将来価値の簡易ダメージと接地の判定をこれに替えた (どしょく・こんがりボディ・うなぎのぼり・ぼうおん・ぼうだん・かぜのり・ふうせん・くろいてっきゅう 等)。
+  価値関数の入力も同じ表を使うので、該当する個体がいる局面では値が変わる。
+- 攻撃側は今の残り HP のまま調べる (はやてのつばさ の優先度の上昇が、じょおうのいげん 等に防がれるかが変わる)。

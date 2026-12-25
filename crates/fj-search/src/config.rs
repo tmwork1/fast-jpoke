@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fj_core::{Command, DamageRoll};
+use fj_core::{Command, CriticalMode, DamageRoll};
 
 use crate::future_value::FvParams;
 use crate::value_net::ValueNet;
@@ -60,6 +60,10 @@ pub struct SimOverrides {
     pub damage_roll: Option<DamageRoll>,
     /// `Some(x)` なら `opt.accuracy_fix_threshold = x`。
     pub accuracy_fix_threshold: Option<Option<i32>>,
+    /// 急所の扱い (None = 盤面の設定のまま)。
+    pub critical_mode: Option<CriticalMode>,
+    /// `Some(x)` なら `opt.effect_chance_threshold = x`: 確率が x 未満の追加効果は起きない (1.0 = 確実なものだけ残す)。
+    pub effect_chance_threshold: Option<Option<f64>>,
 }
 
 impl Default for SimOverrides {
@@ -68,8 +72,18 @@ impl Default for SimOverrides {
         SimOverrides {
             damage_roll: Some(DamageRoll::Average),
             accuracy_fix_threshold: Some(Some(1)),
+            critical_mode: None,
+            effect_chance_threshold: None,
         }
     }
+}
+
+/// 命中と撃破乱数 (倒せる目 / 倒せない目) を木の中で分け、勝率 `1/(1+exp(-k(v-center)))` の尺度で期待値を取る設定。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChanceExpect {
+    pub k: f64,
+    /// 互角の評価値。
+    pub center: f64,
 }
 
 /// 並列度 (PHASE4_5 §2.5)。
@@ -115,6 +129,8 @@ pub struct SearchConfig {
     /// Some なら根でも枝刈りする (深さ 2 以上・逐次・行列なしのとき)。手ごとの `scores` への加点 (無い手は 0、`-inf` = 選ばれない手)。
     /// `score + 加点` が最大の手 (同点を含む) の score は枝刈りなしとビット一致。それ以外の手の score は上界。
     pub root_adj: Option<Vec<(Command, f64)>>,
+    /// Some なら確率の分かれ目を期待値で読む (`search::Expect`)。分かれ目の無い step は None のときとビット一致。
+    pub chance: Option<ChanceExpect>,
     /// bot `VF_W`: 学習した価値関数の混合比 (葉 = (1-w)*従来 + w*学習。0 = 無効 = 従来とビット一致)。
     pub vf_w: f64,
     /// 学習した価値関数 (`vf_w != 0` のとき必須。無ければ従来の評価)。
@@ -141,6 +157,7 @@ impl Default for SearchConfig {
             collect_matrix: false,
             prune: false,
             root_adj: None,
+            chance: None,
             vf_w: 0.0,
             vf: None,
         }
@@ -170,6 +187,12 @@ impl SearchConfig {
         }
         if let Some(t) = self.sim.accuracy_fix_threshold {
             sim.opt.accuracy_fix_threshold = t;
+        }
+        if let Some(m) = self.sim.critical_mode {
+            sim.opt.critical_mode = m;
+        }
+        if let Some(t) = self.sim.effect_chance_threshold {
+            sim.opt.effect_chance_threshold = t;
         }
     }
 }

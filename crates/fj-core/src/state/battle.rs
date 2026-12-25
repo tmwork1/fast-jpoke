@@ -8,6 +8,7 @@ use std::sync::Arc;
 use arrayvec::ArrayVec;
 use fj_data::{Ability, Item, Move, MoveCategory, Nature, Terrain, Type, Weather};
 
+use super::chance::ChanceScript;
 use super::enums::{Command, Phase};
 use super::field::{GlobalFields, SideFields, TerrainField, WeatherField};
 use super::option::{BattleOption, TestOption};
@@ -223,6 +224,8 @@ pub struct Battle {
     pub log: LogSink,
     /// 未移植ハンドラに到達した (§8.3)。
     pub unsupported: bool,
+    /// 探索専用: この step で命中・撃破乱数を分ける台本。分岐・観測には引き継がない。
+    pub chance: Option<Box<ChanceScript>>,
 }
 
 impl Battle {
@@ -278,6 +281,7 @@ impl Battle {
             use_command_snapshot: false,
             log: LogSink::default(),
             unsupported: false,
+            chance: None,
         }
     }
 
@@ -289,6 +293,7 @@ impl Battle {
         }
         // 処理区間中の一時フラグは複製先に引き継がない (`core/battle.py:483-493`)。
         new.late_field_activation = false;
+        new.chance = None;
         new
     }
 
@@ -372,6 +377,7 @@ impl Battle {
             use_command_snapshot,
             log: _,
             unsupported,
+            chance: _,
         } = self;
         Battle {
             seed: *seed,
@@ -411,6 +417,7 @@ impl Battle {
             use_command_snapshot: *use_command_snapshot,
             log: LogSink::default(),
             unsupported: *unsupported,
+            chance: None,
         }
     }
 

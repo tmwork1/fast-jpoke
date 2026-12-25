@@ -615,6 +615,7 @@ pub(crate) mod test_util {
             use_command_snapshot: false,
             log: LogSink::default(),
             unsupported: false,
+            chance: None,
             suppress_berry_consumed: false,
         }
     }

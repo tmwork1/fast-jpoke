@@ -12,6 +12,7 @@
 //! Python の 2 引数 `min(a, b)` / `max(a, b)` は第 1 引数を優先する ([`pmin`] / [`pmax`])。
 
 use arrayvec::ArrayVec;
+use fj_core::engine::immunity::{floats, move_nullified};
 use fj_core::fj_data::{
     type_effectiveness, Ailment, MoveCategory, MoveData, SideField, Type, Volatile,
 };
@@ -112,17 +113,6 @@ const COUNTER_MOVES: [&str; 7] = [
     "あくび",
 ];
 const SCREEN_BREAK_MOVES: [&str; 3] = ["かわらわり", "サイコファング", "レイジングブル"];
-const ABILITY_IMMUNE: [(&str, &str); 9] = [
-    ("ふゆう", "じめん"),
-    ("もらいび", "ほのお"),
-    ("ちょすい", "みず"),
-    ("かんそうはだ", "みず"),
-    ("ひらいしん", "でんき"),
-    ("ちくでん", "でんき"),
-    ("でんきエンジン", "でんき"),
-    ("そうしょく", "くさ"),
-    ("よびみず", "みず"),
-];
 
 // boosts の添字 (Stat 順: hp, atk, def, spa, spd, spe, ...)
 const ATK: usize = 1;
@@ -183,11 +173,7 @@ pub fn damage_fraction(att: &Pokemon, dfn: &Pokemon, md: &MoveData) -> f64 {
     } else {
         1.0
     };
-    let dab = dfn.ability.name().name();
-    if ABILITY_IMMUNE
-        .iter()
-        .any(|&(ab, t)| ab == dab && t == md.type_.name())
-    {
+    if move_nullified(att, dfn, md.id) {
         return 0.0;
     }
     let eff = type_effectiveness(md.type_, &dfn.types());
@@ -299,8 +285,7 @@ impl RootTables {
                 t.rock[s][iu] = type_effectiveness(Type::Rock, &types);
                 let ab = m.ability.name().name();
                 let item = m.item.name().name();
-                t.grounded[s][iu] =
-                    !(types.contains(&Type::Flying) || ab == "ふゆう" || item == "ふうせん");
+                t.grounded[s][iu] = !floats(m);
                 t.hazard_immune[s][iu] = item == "あつぞこブーツ" || ab == "マジックガード";
                 t.poison_immune[s][iu] =
                     types.contains(&Type::Poison) || types.contains(&Type::Steel);
