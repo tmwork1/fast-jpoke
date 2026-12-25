@@ -169,14 +169,24 @@ impl Battle {
         } else if min_hits == max_hits {
             max_hits
         } else if (min_hits, max_hits) == (2, 5) {
-            let roll = self.rng().random();
+            // 最も起こりやすいのは 2 回と 3 回 (同率)。平均に近い 3 回にする
+            let roll = if self.opt.likely_events {
+                0.5
+            } else {
+                self.event_unit(crate::state::Event::HitCount, ctx.attacker)
+            };
             MULTI_HIT_DISTRIBUTION_2_TO_5
                 .iter()
                 .find(|(t, _)| roll < *t)
                 .map(|x| x.1)
                 .unwrap_or(5)
         } else {
-            self.rng().randint(min_hits as i64, max_hits as i64) as i32
+            self.event_int(
+                crate::state::Event::HitCount,
+                ctx.attacker,
+                min_hits as i64,
+                max_hits as i64,
+            ) as i32
         };
         self.emit::<ev::OnModifyHitCount>(ctx, base)
     }

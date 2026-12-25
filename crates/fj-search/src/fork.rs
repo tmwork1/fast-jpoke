@@ -20,6 +20,16 @@ pub fn branch_index(i: usize, j: usize, n_opp: usize) -> u32 {
     (i * n_opp + j) as u32
 }
 
+/// `k` 番目の子 (`branch_index`)。共通乱数 (`cfg.common_rng`) なら番号によらず同じ乱数。
+#[inline]
+pub fn child(b: &Battle, k: u32, cfg: &SearchConfig) -> Battle {
+    if cfg.common_rng {
+        b.branch_common()
+    } else {
+        b.branch_nth(k)
+    }
+}
+
 /// `threads` 個のスレッドの専用 rayon プールを取得 (プロセス内でキャッシュ。Python の他スレッドと競合させない)。
 pub fn pool(threads: usize) -> Arc<rayon::ThreadPool> {
     type Pools = Mutex<Vec<(usize, Arc<rayon::ThreadPool>)>>;
@@ -71,8 +81,8 @@ where
             .map(|k| {
                 ctl.check_deadline()?;
                 // branch_nth は親の reseed_count からの相対 (= 逐次で k 回 branch した後の branch)。
-                let child = parent.branch_nth(k as u32);
-                eval_child(child, k / n_opp, k % n_opp)
+                let sim = child(parent, k as u32, cfg);
+                eval_child(sim, k / n_opp, k % n_opp)
             })
             .collect()
     });

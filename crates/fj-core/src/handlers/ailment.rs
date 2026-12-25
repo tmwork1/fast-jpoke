@@ -28,7 +28,7 @@ pub fn こおり_action(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> 
     }
     let thaw = match b.test.trigger_ailment {
         Some(t) => t,
-        None => b.rng().random() < 0.25,
+        None => b.event_chance(crate::state::Event::Thaw, mon, 0.25),
     };
     if thaw {
         b.remove_ailment(mon);
@@ -93,7 +93,7 @@ pub fn ねむり_check_action(b: &mut Battle, c: &mut AttackCtx, _v: bool) -> HR
 pub fn まひ_action(b: &mut Battle, c: &mut AttackCtx, _v: bool) -> HR<bool> {
     let trigger = match b.test.trigger_ailment {
         Some(t) => t,
-        None => b.rng().random() < 0.125,
+        None => b.event_chance(crate::state::Event::Paralysis, c.attacker, 0.125),
     };
     if trigger {
         action_blocked(b, c, "まひ");

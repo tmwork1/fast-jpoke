@@ -126,7 +126,7 @@ pub fn よちむ_reveal_strongest_move(b: &mut Battle, c: &mut EventCtx, v: ()) 
     let candidates: Vec<usize> = (0..moves.len())
         .filter(|&i| _move_power(moves[i]) == max_power)
         .collect();
-    let k = b.rng().choice_index(candidates.len());
+    let k = b.event_pick(crate::state::Event::Pick, mon, candidates.len());
     let slot = candidates[k];
     b.mon_mut(foe).moves[slot].revealed = true;
     _announce_ability_triggered(b, mon);

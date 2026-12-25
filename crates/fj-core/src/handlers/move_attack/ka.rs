@@ -48,13 +48,13 @@ pub fn かかとおとし_apply_confusion(
     if !roll_secondary(b, c, 0.3, AtkRole::Defender) {
         return HR::cont(v);
     }
-    let count = b.rng().randint(3, 5) as i16;
+    let def = c.defender.expect("かかとおとし: defender");
+    let count = b.event_int(crate::state::Event::ConfusionTurns, def, 3, 5) as i16;
     let init = VolatileInit {
         count: Some(count),
         source: Some(c.attacker),
         ..Default::default()
     };
-    let def = c.defender.expect("かかとおとし: defender");
     HR::cont(PyVal::Bool(b.apply_volatile(
         def,
         Volatile::Confusion,
@@ -192,10 +192,10 @@ pub fn きしかいせい_calc_power(
 /// `きまぐレーザー_maybe_double_power` (`:872`, ON_CALC_POWER_MODIFIER): [R] 30% で 2 倍。
 pub fn きまぐレーザー_maybe_double_power(
     b: &mut Battle,
-    _c: &mut AttackCtx,
+    c: &mut AttackCtx,
     v: i32,
 ) -> HR<i32> {
-    if b.rng().random() < 0.3 {
+    if b.event_chance(crate::state::Event::MovePower, c.attacker, 0.3) {
         return HR::cont(apply_fixed_modifier(v as i64, 8192) as i32);
     }
     HR::cont(v)

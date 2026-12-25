@@ -305,6 +305,10 @@ impl NestedCtx {
         ctl.fv = self.fv.clone();
         let r = b.with_observation(seat, |obs2| {
             obs2.policies[seat as usize] = SwitchPolicy::FallbackCopy;
+            if self.cfg.common_rng {
+                // このターンの後に読む次のターンと同じ乱数で交代先を選ばない (先の結果を知って選ぶことになる)
+                obs2.seed = obs2.child_seed(0);
+            }
             let mut s = Searcher {
                 me: self.me,
                 max_plies: self.max_plies,
@@ -428,12 +432,12 @@ impl<'a> Searcher<'a> {
                 // 応手ごとの値が要らなければ、これまでの最小以上と分かった応手は途中で切ってよい (最小は変わらない)
                 let cut = row.is_none() && plies > 1 && self.can_prune();
                 let mut worst = f64::INFINITY;
-                let mut rngs = child_rngs(b, opp.len()).into_iter();
+                let mut rngs = child_rngs(b, opp.len(), self.cfg.common_rng).into_iter();
                 for &o in opp {
                     if self.node_limit_reached()? {
                         break;
                     }
-                    let mut sim = branch_with(b, rngs.next());
+                    let mut sim = branch_with(b, rngs.next(), self.cfg.common_rng);
                     let hi = if cut { worst } else { f64::INFINITY };
                     let v = self.step_and_eval_in(&mut sim, m, o, plies, (FULL.0, hi))?;
                     if let Some(r) = row.as_deref_mut() {
@@ -445,12 +449,12 @@ impl<'a> Searcher<'a> {
             }
             Aggregate::Blend { w, win_value } => {
                 let mut vals = ArrayVec::<f64, 24>::new();
-                let mut rngs = child_rngs(b, opp.len()).into_iter();
+                let mut rngs = child_rngs(b, opp.len(), self.cfg.common_rng).into_iter();
                 for &o in opp {
                     if self.node_limit_reached()? {
                         break;
                     }
-                    let mut sim = branch_with(b, rngs.next());
+                    let mut sim = branch_with(b, rngs.next(), self.cfg.common_rng);
                     vals.push(self.step_and_eval(&mut sim, m, o, plies)?);
                 }
                 if let Some(r) = row {
@@ -655,7 +659,7 @@ impl<'a> Searcher<'a> {
             for t in 0..n {
                 self.ctl.check_deadline()?;
                 let j = order[t];
-                let mut sim = b.branch_nth(crate::fork::branch_index(i, j, n));
+                let mut sim = crate::fork::child(b, crate::fork::branch_index(i, j, n), self.cfg);
                 let v =
                     self.step_and_eval_in(&mut sim, m, opp[j], plies, (need, worst.min(beta)))?;
                 worst = py_min(worst, v);
@@ -719,7 +723,7 @@ impl<'a> Searcher<'a> {
             let mut worst = f64::INFINITY;
             for &j in &cols {
                 self.ctl.check_deadline()?;
-                let mut sim = b.branch_nth(crate::fork::branch_index(i, j, n));
+                let mut sim = crate::fork::child(b, crate::fork::branch_index(i, j, n), self.cfg);
                 let v = self.step_and_eval_in(&mut sim, my[i], opp[j], plies, (need, worst))?;
                 worst = py_min(worst, v);
                 if worst <= need && need > f64::NEG_INFINITY {
@@ -833,8 +837,14 @@ impl<'a> Searcher<'a> {
 /// `b` の次の `n` 個の子 (`branch` 順) の乱数を前もって初期化する (`Random::new_many` で 4 本ずつ)。
 /// 子の MT 初期化 (seed ごとの逐次計算) が探索 1 分岐の過半を占めるため。`Random::new(seed)` は seed の
 /// 純関数なので、遅延初期化 (`LazyRandom::Seeded`) と結果は同じ (子が乱数を使わなければ無駄になるだけ)。
-fn child_rngs(b: &Battle, n: usize) -> ArrayVec<Box<Random>, 24> {
+/// `common` (`cfg.common_rng`) なら全部同じ乱数。
+fn child_rngs(b: &Battle, n: usize, common: bool) -> ArrayVec<Box<Random>, 24> {
     let mut out = ArrayVec::new();
+    if common {
+        let r = Box::new(Random::new(b.common_child_seed() as u64));
+        out.extend((0..n.min(24)).map(|_| r.clone()));
+        return out;
+    }
     let n = n.min(24) as u32;
     let mut k = 0u32;
     while k < n {
@@ -864,8 +874,13 @@ fn child_rngs(b: &Battle, n: usize) -> ArrayVec<Box<Random>, 24> {
 
 /// `b.branch()` に事前初期化した乱数を付ける (`child_rngs` の対応する要素)。
 #[inline]
-fn branch_with(b: &mut Battle, rng: Option<Box<Random>>) -> Battle {
-    let mut sim = b.branch();
+fn branch_with(b: &mut Battle, rng: Option<Box<Random>>, common: bool) -> Battle {
+    let mut sim = if common {
+        b.advance_reseed(1);
+        b.branch_common()
+    } else {
+        b.branch()
+    };
     if let Some(r) = rng {
         sim.rng = LazyRandom::Live(r);
     }
@@ -1329,6 +1344,90 @@ mod tests {
                 assert_eq!(r0.fv_delta, r1.fv_delta);
                 assert_eq!(x.reseed_count, y.reseed_count);
                 assert!(r1.nodes < r0.nodes);
+            }
+        }
+    }
+
+    /// 共通乱数: 相手 (こおり) の行動が結果を変えない盤面では、応手 (同じ技 2 つ) の値が揃う。既定は標本ごとにばらつく。
+    /// 起こりやすい結果に固定すると、こおりは溶けないまま読む。枝刈り・並列・深さ 1 の回数によらず同じ。
+    #[test]
+    fn common_rng_shares_events_between_replies() {
+        use fj_core::fj_data::Ailment;
+        let row = |seed: u32, common_rng: bool, likely: bool| {
+            let mut b = battle3(seed);
+            let f = b.active(1).unwrap();
+            for i in 0..3 {
+                b.mon_mut(f).moves[i] =
+                    fj_core::MoveSlot::new(Move::from_name("シザークロス").unwrap());
+            }
+            b.force_ailment(f, Ailment::Freeze, None, None);
+            prep(&mut b);
+            let mut c = SearchConfig {
+                max_depth: 1,
+                collect_matrix: true,
+                common_rng,
+                ..cfg(
+                    Threads::Sequential,
+                    InterruptMode::Nested,
+                    Aggregate::Minimax,
+                )
+            };
+            c.sim.likely_events = likely;
+            c.sim.critical_mode = Some(fj_core::CriticalMode::GuaranteedOnly);
+            let m = iterative_deepening(&mut b, 0, &c).unwrap().matrix.unwrap();
+            m.vals[..3].to_vec()
+        };
+        let same = |r: &[f64]| r.iter().all(|v| *v == r[0]);
+        let seeds = 1..=12;
+        assert!(seeds.clone().any(|s| !same(&row(s, false, false))));
+        assert!(seeds.clone().all(|s| same(&row(s, true, false))));
+        let common: Vec<f64> = seeds.clone().map(|s| row(s, true, false)[0]).collect();
+        assert!(!same(&common), "seed が違えば結果も違う");
+        let frozen = common.iter().fold(f64::NEG_INFINITY, |a, &v| a.max(v));
+        for (s, c) in seeds.flat_map(|s| [(s, false), (s, true)]) {
+            assert_eq!(row(s, c, true), [frozen; 3]);
+        }
+    }
+
+    /// 共通乱数・固定でも、枝刈り = なし、並列 = 逐次。
+    #[test]
+    fn common_rng_prune_and_threads_are_exact() {
+        for seed in 1..=4 {
+            let b = if seed % 2 == 0 {
+                low_hp(battle3(seed))
+            } else {
+                battle_chance(seed)
+            };
+            for likely in [false, true] {
+                let mut off = SearchConfig {
+                    collect_matrix: true,
+                    common_rng: true,
+                    fv_w: 0.5,
+                    ..cfg(
+                        Threads::Sequential,
+                        InterruptMode::Nested,
+                        Aggregate::Minimax,
+                    )
+                };
+                off.sim.likely_events = likely;
+                let run = |c: &SearchConfig| {
+                    let mut o = b.clone();
+                    let r = iterative_deepening(&mut o, 0, c).unwrap();
+                    (bits(&r.scores), r.matrix, r.fv_delta, o.reseed_count)
+                };
+                let base = run(&off);
+                for (prune, threads) in [
+                    (true, Threads::Sequential),
+                    (false, Threads::Rayon(2)),
+                    (true, Threads::Rayon(2)),
+                ] {
+                    let c = SearchConfig {
+                        prune,
+                        threads,
+                        ..off.clone()
+                    };
+                    assert_eq!(base, run(&c), "seed={seed} {prune} {threads:?}");
+                }
             }
         }
     }

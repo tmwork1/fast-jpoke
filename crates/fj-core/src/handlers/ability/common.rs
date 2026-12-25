@@ -223,7 +223,9 @@ pub(crate) fn _apply_contact_counter_ailment(
     chance: f64,
 ) -> HR<PyVal> {
     let defender = c.defender.expect("defender が無い");
-    if b.is_contact_reaction(c) && b.rng().random() < chance {
+    if b.is_contact_reaction(c)
+        && b.event_chance(crate::state::Event::AbilityTrigger, defender, chance)
+    {
         let opts = AilmentOpts {
             source: Some(defender),
             ..Default::default()

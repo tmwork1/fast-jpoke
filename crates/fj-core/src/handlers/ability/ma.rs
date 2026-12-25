@@ -285,7 +285,7 @@ pub fn ムラっけ_boost_stats(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<(
         .filter(|s| b.mon(mon).boosts[s.idx()] < 6)
         .collect();
     if !up.is_empty() {
-        let s = up[b.rng().choice_index(up.len())];
+        let s = up[b.event_pick(crate::state::Event::Pick, mon, up.len())];
         raised = Some(s);
         changed = _modify_stats_moody(b, mon, s, 2) || changed;
     }
@@ -294,7 +294,7 @@ pub fn ムラっけ_boost_stats(b: &mut Battle, c: &mut EventCtx, v: ()) -> HR<(
         .filter(|s| b.mon(mon).boosts[s.idx()] > -6 && Some(*s) != raised)
         .collect();
     if !down.is_empty() {
-        let s = down[b.rng().choice_index(down.len())];
+        let s = down[b.event_pick(crate::state::Event::Pick, mon, down.len())];
         changed = _modify_stats_moody(b, mon, s, -1) || changed;
     }
     if changed {
@@ -419,7 +419,7 @@ pub fn メロメロボディ_maybe_infatuate_attacker(
         && ag != Gender::None
         && ag != dg
         && b.is_contact_reaction(c)
-        && b.rng().random() < 0.3
+        && b.event_chance(crate::state::Event::AbilityTrigger, defender, 0.3)
     {
         let init = VolatileInit {
             source: Some(defender),

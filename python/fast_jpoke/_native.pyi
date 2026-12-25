@@ -61,6 +61,8 @@ class SearchConfig:
         root_adj: Mapping[str, float] | None = None,   # 根の枝刈り (最善手の score だけ正確、他は上界)。手ごとの加点
         critical_mode: Literal["normal", "always", "guaranteed_only"] | None = None,   # 探索中の急所。guaranteed_only = 確定急所だけ (None = 盤面の設定のまま)
         effect_chance_threshold: float | None = None,   # 確率がこれ未満の追加効果は起きない (1.0 = 確実なものだけ残す。None = 盤面の設定のまま)
+        common_rng: bool = False,        # 同じ局面の子 (自分の手 × 相手の手) で同じ乱数を使う。確率は Battle の seed を変えて複数回読み、平均して表す
+        likely_events: bool = False,     # 行動判定・確率で発動する特性や持ち物・持続ターン・連続技の回数を、抽選せず最も起こりやすい結果にする
         chance_k: float | None = None,   # 命中と撃破乱数を木の中で分け、勝率 1/(1+exp(-k(v-center))) の期待値で読む (None = 分けない)
         chance_center: float = 0.0,
     ) -> None: ...

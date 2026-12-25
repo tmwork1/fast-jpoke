@@ -239,6 +239,8 @@ pub struct Battle {
     pub unsupported: bool,
     /// 探索専用: この step で命中・撃破乱数を分ける台本。分岐・観測には引き継がない。
     pub chance: Option<Box<ChanceScript>>,
+    /// 探索専用: Some なら出来事の抽選を鍵で決める (`branch_common`)。
+    pub event_key: Option<super::EventKey>,
 }
 
 impl Battle {
@@ -295,6 +297,7 @@ impl Battle {
             log: LogSink::default(),
             unsupported: false,
             chance: None,
+            event_key: None,
         }
     }
 
@@ -307,6 +310,7 @@ impl Battle {
         // 処理区間中の一時フラグは複製先に引き継がない (`core/battle.py:483-493`)。
         new.late_field_activation = false;
         new.chance = None;
+        new.event_key = None;
         new.close_suspended_sections();
         new
     }
@@ -401,6 +405,7 @@ impl Battle {
             log: _,
             unsupported,
             chance: _,
+            event_key: _,
         } = self;
         Battle {
             seed: *seed,
@@ -441,6 +446,7 @@ impl Battle {
             log: LogSink::default(),
             unsupported: *unsupported,
             chance: None,
+            event_key: None,
         }
     }
 

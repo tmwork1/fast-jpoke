@@ -562,7 +562,7 @@ pub fn こんらん_try_action(b: &mut Battle, c: &mut AttackCtx, _v: bool) -> H
     }
     let confused = match b.test.trigger_volatile {
         Some(t) => t,
-        None => b.rng().random() < 1.0 / 3.0,
+        None => b.event_chance(crate::state::Event::Confusion, mon, 1.0 / 3.0),
     };
     if !confused {
         return HR::cont(true);
@@ -1018,7 +1018,11 @@ pub fn ねむけ_remove_and_apply_sleep(
     if b.switching_out == Some(me) {
         return HR::cont(v);
     }
-    let count = if b.rng().random() < 1.0 / 3.0 { 2 } else { 3 };
+    let count = if b.event_chance(crate::state::Event::SleepTurns, me, 1.0 / 3.0) {
+        2
+    } else {
+        3
+    };
     let opts = AilmentOpts {
         count: Some(count),
         ..Default::default()
@@ -1392,7 +1396,7 @@ pub fn メロメロ_try_action(b: &mut Battle, c: &mut AttackCtx, _v: bool) -> H
     b.log(LogSrc::Mon(c.attacker), LogCode::VolatileDisplay, p);
     let blocked = match b.test.trigger_volatile {
         Some(t) => t,
-        None => b.rng().random() < 0.5,
+        None => b.event_chance(crate::state::Event::Attract, c.attacker, 0.5),
     };
     if blocked {
         return block_action(b, c, ReasonStr::Volatile(Volatile::Attract));

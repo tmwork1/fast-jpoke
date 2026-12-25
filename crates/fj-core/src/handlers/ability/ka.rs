@@ -629,7 +629,7 @@ pub fn クイックドロウ_maybe_fast_attack(
     c: &mut AttackCtx,
     v: i32,
 ) -> HR<i32> {
-    if !c.mv.is_attack() || b.rng().random() >= 0.3 {
+    if !c.mv.is_attack() || !b.event_chance(crate::state::Event::QuickAction, c.attacker, 0.3) {
         return HR::cont(v);
     }
     _announce_ability_triggered(b, c.attacker);

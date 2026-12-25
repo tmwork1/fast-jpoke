@@ -928,7 +928,12 @@ pub fn プレゼント_check_heal_full(b: &mut Battle, c: &mut AttackCtx, v: boo
 
 /// `プレゼント_roll_outcome` (`handlers/move_attack.py:3254`, ON_TRY_MOVE_1): [R] 1 回で威力決定。
 pub fn プレゼント_roll_outcome(b: &mut Battle, c: &mut AttackCtx, v: bool) -> HR<bool> {
-    let roll = b.rng().random();
+    // 最も起こりやすいのは威力 40
+    let roll = if b.opt.likely_events {
+        0.0
+    } else {
+        b.event_unit(crate::state::Event::MovePower, c.attacker)
+    };
     let bp = if roll < 0.40 {
         Some(40)
     } else if roll < 0.70 {

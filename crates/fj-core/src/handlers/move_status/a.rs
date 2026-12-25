@@ -64,7 +64,7 @@ pub fn blow(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let seat = def(c).seat();
     let commands = get_forced_switch_commands_at(b, seat);
     if !commands.is_empty() {
-        let i = b.rng().choice_index(commands.len());
+        let i = b.event_pick(crate::state::Event::ForcedSwitch, def(c), commands.len());
         b.run_switch_at(seat, commands[i], true);
     }
     HR::cont(v)

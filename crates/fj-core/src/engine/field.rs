@@ -552,6 +552,7 @@ pub(crate) mod tests {
                 effect_chance_threshold: None,
                 double_battle: false,
                 open_sheet: false,
+                likely_events: false,
             },
             test: TestOption::default(),
             policies: Default::default(),
@@ -576,6 +577,7 @@ pub(crate) mod tests {
             log: LogSink::default(),
             unsupported: false,
             chance: None,
+            event_key: None,
         }
     }
 
