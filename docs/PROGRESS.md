@@ -1225,6 +1225,7 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 
 ## タイプ相性表の修正 (branch fix/type-chart-fighting、2026-12-25)
 - jpoke の同名ブランチに追従: かくとう → どく・むし を 1.0 → 0.5。codegen の再生成だけ。
+
 ## 探索の共通乱数と、起こりやすい結果への固定 (branch fix/common-rng、2026-12-25)
 - 背景: 探索は (自分の手 × 相手の手) の各マスを別の乱数の 1 標本で読み、応手の最小を取るので、たまたま悪い標本の応手が選ばれていた
   (例: こおり の相手が溶けた列だけが最悪値になる)。
