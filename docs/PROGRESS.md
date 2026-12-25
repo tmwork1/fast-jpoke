@@ -1236,3 +1236,10 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - `SearchConfig(likely_events=True)`: 上の出来事を最も起こりやすい結果にする (確率は p > 0.5 のときだけ起きる、持続ターンは中央 (ねむりは 3)、
   2〜5 回の連続技は 3 回)。同速とランダムな選択は起こりやすさに差が無いので抽選のまま。
 - どちらも既定オフ・互いに独立。枝刈り・並列の有無で結果は変わらない。
+
+## 持ち物を失うと解ける こだわり (branch fix/choice-lock-item-lost、2026-12-26)
+- jpoke の同名ブランチに追従。`Battle::change_item`: 新しい持ち物がこだわり系 (`ItemState::is_choice`) でなければ、揮発状態 こだわり を外す
+  (持ち物の増減のログの直後、登録と ON_ITEM_GAINED の前)。別のこだわり系に替わったときは残る。
+- `こだわり_restrict_commands`: 持ち物が無効 (マジックルーム・ぶきよう) の間は制限しない。
+- 持ち物なしのまま直接付与した固定は残り、制限も働く (観測盤面の持ち物の差し替えは `change_item` を通らない)。
+- 差分テスト: 固定シナリオ `choice_lock_*` 5 件。

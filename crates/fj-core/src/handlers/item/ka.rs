@@ -533,6 +533,13 @@ mod tests {
             .get_volatile(Volatile::ChoiceLock)
             .unwrap();
         assert_eq!(v.move_name, Some(Move::Tackle));
+
+        // 別のこだわり系に替わると残り、こだわり系でなくなると解ける
+        let me = c.attacker;
+        b.change_item(me, Item::ChoiceScarf, false);
+        assert!(b.mon(me).has_volatile(Volatile::ChoiceLock));
+        b.change_item(me, Item::None, false);
+        assert!(!b.mon(me).has_volatile(Volatile::ChoiceLock));
     }
 
     #[test]

@@ -505,8 +505,11 @@ pub fn くちばしキャノン_end_heating__ON_TURN_END(
     HR::cont(v)
 }
 
-/// `こだわり_restrict_commands` (`:537`)。
+/// `こだわり_restrict_commands` (`:537`)。持ち物が無効の間は、固定を残したまま制限しない。
 pub fn こだわり_restrict_commands(b: &mut Battle, c: &mut EventCtx, v: CmdList) -> HR<CmdList> {
+    if !b.mon(src(c)).item.enabled() {
+        return HR::cont(v);
+    }
     restrict_commands(b, c, v, Volatile::ChoiceLock)
 }
 

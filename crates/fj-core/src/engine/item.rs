@@ -2,7 +2,7 @@
 //! disabled 理由の追加は登録を外さない (有効性判定で弾かれる)。
 
 use arrayvec::ArrayVec;
-use fj_data::{DisableReason, Item};
+use fj_data::{DisableReason, Item, Volatile};
 
 use crate::event::{ev, EffectRef, EventCtx};
 use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
@@ -97,6 +97,11 @@ impl Battle {
                     reason: ReasonStr::Empty,
                 },
             );
+        }
+
+        // こだわりによる技の固定は、持ち物がこだわり系でなくなった時点で解ける
+        if !self.mon(mon).item.is_choice() {
+            self.remove_volatile(mon, Volatile::ChoiceLock, ReasonStr::Empty);
         }
 
         if is_active && item != Item::None {
