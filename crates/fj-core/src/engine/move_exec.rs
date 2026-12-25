@@ -8,7 +8,8 @@ use crate::event::{ev, AttackCtx, EffectRef, PyVal};
 use crate::log::{LogCode, LogSrc, Payload, ReasonStr};
 use crate::py::{clamp_critic, clamp_stats};
 use crate::state::{
-    ActiveMove, Battle, CriticalMode, DamageRoll, HpReason, LastMove, MonRef, Stat, Subject,
+    ActiveMove, Battle, CriticalMode, DamageRoll, HpReason, LastMove, MonRef, MoveExecMon,
+    RunningMove, Stat, Subject,
 };
 
 /// `CRIT_RATES` (`core/move_executor.py:21`)。
@@ -46,11 +47,13 @@ fn failure(mv: &ActiveMove, reason: &'static str) -> Payload {
 }
 
 impl Battle {
-    /// `reset_monitoring_flags` (`:69`)。run_move_depth は戻さない。
+    /// `reset_monitoring_flags` (`:69`)。run_move_depth / running は戻さない。
     pub fn reset_move_monitor(&mut self) {
-        let depth = self.mx.run_move_depth;
-        self.mx = Default::default();
-        self.mx.run_move_depth = depth;
+        self.mx = MoveExecMon {
+            run_move_depth: self.mx.run_move_depth,
+            running: std::mem::take(&mut self.mx.running),
+            ..Default::default()
+        };
     }
     /// `is_nested_move_execution` (`:102`)。
     pub fn is_nested_move_execution(&self) -> bool {
@@ -78,9 +81,31 @@ impl Battle {
         self.register_effect(EffectRef::Move(ctx.mv.id), true, Subject::Mon(att));
 
         self.mx.run_move_depth += 1;
+        self.mx.running.push(RunningMove {
+            user: att,
+            attacker: ctx.attacker,
+            defender: ctx.defender,
+            mv: ctx.mv.clone(),
+        });
         self.run_move_body(&mut ctx);
 
-        // ---- finally ----
+        self.mx.running.pop();
+        self.finish_move(att, ctx);
+    }
+
+    /// `finish_suspended_moves`: 実行中だった技を、ネストの内側から順に後始末して終わらせる。
+    ///
+    /// 盤面の複製先で呼ぶ。技の途中 (強制交代で出たポケモンの ききかいひ の交代先を方策に問い合わせるとき等) の
+    /// 複製では、複製元の `run_move` の残りが実行されない。後始末をしないと、技のハンドラ (主体の照合をしない) が
+    /// 残り、以後の別の技でもその効果が発動する。
+    pub fn finish_suspended_moves(&mut self) {
+        while let Some(r) = self.mx.running.pop() {
+            self.finish_move(r.user, AttackCtx::new(r.attacker, r.defender, r.mv));
+        }
+    }
+
+    /// `_finish_move` (run_move の finally)。`att` は技のハンドラを登録した主体。
+    fn finish_move(&mut self, att: MonRef, mut ctx: AttackCtx) {
         self.mx.run_move_depth -= 1;
         self.reset_active_move(&mut ctx.mv);
 
@@ -386,6 +411,10 @@ impl Battle {
             let old_att = ctx.attacker;
             ctx.attacker = def;
             ctx.defender = Some(old_att);
+            if let Some(r) = self.mx.running.last_mut() {
+                r.attacker = ctx.attacker;
+                r.defender = ctx.defender;
+            }
         }
 
         let hit_count = self.resolve_hit_count(ctx);
@@ -677,6 +706,51 @@ mod tests {
         assert_eq!(s.id, fj_data::Move::AuraSphere);
         assert_eq!(s.category, MoveCategory::Special);
         assert_eq!(s.base_power, Some(80));
+    }
+
+    /// ドラゴンテールで引きずり出された ききかいひ の交代先を問い合わせる時点 (技の途中) の複製から進めても、
+    /// 技のハンドラが残らない (残ると まとわりつく で相手が強制交代し、場に居ない相手に付いた バインド で panic)。
+    #[test]
+    fn copy_mid_move_finishes_the_move() {
+        use crate::handlers::test_util::*;
+        use crate::state::{Command, Interrupt, SwitchPolicy};
+        use fj_data::{Ability, Move, SideField, Species};
+        use std::sync::{Arc, Mutex};
+
+        let mut bench = mon(Species::Golisopod, Move::AquaJet);
+        bench.ability = Ability::EmergencyExit;
+        let mut foe = mon(Species::Archaludon, Move::DragonTail);
+        foe.moves.push(Move::Splash);
+        let mut b = battle_teams(
+            &[mon(Species::Toxapex, Move::Infestation), bench],
+            &[foe, mon(Species::Snorlax, Move::Splash)],
+        );
+        b.test.accuracy = Some(100);
+        b.activate_side(0, SideField::StealthRock, 1);
+        b.states[0].team[1].hp = 100;
+
+        let copies = Arc::new(Mutex::new(Vec::new()));
+        let out = copies.clone();
+        b.policies[0] = SwitchPolicy::External(Arc::new(move |b: &mut Battle, _| {
+            out.lock().unwrap().extend([b.copy(false), b.branch()]);
+            Command::Switch(0)
+        }));
+        b.step([Command::Move(0), Command::Move(0)]);
+        assert!(!b.is_nested_move_execution() && b.mx.running.is_empty());
+
+        let copies = std::mem::take(&mut *copies.lock().unwrap());
+        assert_eq!(copies.len(), 2);
+        for mut c in copies {
+            assert_eq!(c.states[0].interrupt, Interrupt::Emergency);
+            assert!(!c.is_nested_move_execution());
+            assert!(!c.reg.has_any(crate::event::EventId::OnDamageHit));
+            c.step([Command::Switch(0), Command::Move(1)]);
+            c.states[0].required_command_type = None;
+            c.step([Command::Move(0), Command::Move(1)]);
+            let foe = active(&c, 1);
+            assert_eq!(c.mon(foe).name(), Species::Archaludon);
+            assert!(c.mon(foe).has_volatile(Volatile::PartiallyTrapped));
+        }
     }
 
     /// `GuaranteedOnly`: 確定急所だけ急所になり、乱数の消費は `Normal` と同じ。

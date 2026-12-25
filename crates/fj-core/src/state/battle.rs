@@ -9,6 +9,7 @@ use arrayvec::ArrayVec;
 use fj_data::{Ability, Item, Move, MoveCategory, Nature, Terrain, Type, Weather};
 
 use super::chance::ChanceScript;
+use super::effects::ActiveMove;
 use super::enums::{Command, Phase};
 use super::field::{GlobalFields, SideFields, TerrainField, WeatherField};
 use super::option::{BattleOption, TestOption};
@@ -104,6 +105,18 @@ pub struct MoveExecMon {
     pub critical: Option<bool>,
     /// `_run_move_depth` (reset では戻さない)。
     pub run_move_depth: u8,
+    /// `_running_moves`: 実行中の run_move。ネストの外側から順 (reset では戻さない)。
+    pub running: Vec<RunningMove>,
+}
+
+/// 実行中の技。盤面の複製先で後始末するのに要る分だけ (`Battle::finish_suspended_moves`)。
+#[derive(Clone, Debug)]
+pub struct RunningMove {
+    /// 技のハンドラを登録した主体 (反射で ctx の攻守が入れ替わっても変わらない)。
+    pub user: MonRef,
+    pub attacker: MonRef,
+    pub defender: Option<MonRef>,
+    pub mv: ActiveMove,
 }
 
 /// DamageCalculator の監視値 (`core/damage.py:24-52`)。
@@ -294,6 +307,7 @@ impl Battle {
         // 処理区間中の一時フラグは複製先に引き継がない (`core/battle.py:483-493`)。
         new.late_field_activation = false;
         new.chance = None;
+        new.close_suspended_sections();
         new
     }
 
@@ -320,7 +334,16 @@ impl Battle {
         new.rng = LazyRandom::Seeded(new.seed);
         new.decision_rng = LazyRandom::Seeded(decision_seed(new.seed));
         new.late_field_activation = false;
+        new.close_suspended_sections();
         new
+    }
+
+    /// 複製元の処理の途中で開いていた区間を、複製先で閉じる (続きは複製先では実行されない)。
+    fn close_suspended_sections(&mut self) {
+        self.tc.deferred_flush_depth = 0;
+        if !self.mx.running.is_empty() {
+            self.finish_suspended_moves();
+        }
     }
 
     /// `branch_nth(k)` の子の seed (子の rng を事前に初期化する用: `Random::new_many`)。
