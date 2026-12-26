@@ -25,6 +25,7 @@ use crate::config::{Aggregate, ChanceExpect, InnerValue, InterruptMode, SearchCo
 use crate::eval::{blend, evaluate, py_min};
 use crate::future_value::{future_value_terms, FvCtx};
 use crate::matrix_game::node_value;
+use crate::ordered;
 use crate::policy::Belief;
 use crate::value_net::{self, Version};
 
@@ -95,12 +96,21 @@ pub struct SearchCtl {
     pub matrix: Mutex<Option<RootMatrix>>,
     /// 1 つ浅い深さの利得行列 (根の枝刈り `cfg.root_adj` の順番決めにだけ使う)。
     pub hint: Option<RootMatrix>,
+    /// 覚えた値 (`ordered`) を使い回してよい範囲の番号。1 回の反復深化とその入れ子探索で共通。
+    pub(crate) run: u64,
+}
+
+/// 新しい `SearchCtl::run`。
+fn next_run() -> u64 {
+    static RUN: AtomicU64 = AtomicU64::new(1);
+    RUN.fetch_add(1, Ordering::Relaxed)
 }
 
 impl SearchCtl {
     pub fn new(deadline: Option<Instant>) -> SearchCtl {
         SearchCtl {
             deadline,
+            run: next_run(),
             ..SearchCtl::default()
         }
     }
@@ -279,6 +289,7 @@ struct NestedCtx {
     cfg: SearchConfig,
     deadline: Option<Instant>,
     fv: Option<Arc<FvCtx>>,
+    run: u64,
 }
 
 impl NestedCtx {
@@ -291,6 +302,9 @@ impl NestedCtx {
             .first()
             .copied()
             .unwrap_or(Command::Struggle);
+        if let Some(c) = ordered::forced_choice(&b.state(seat).last_available) {
+            return c;
+        }
         // 確率分岐: 同じ道筋で選んだ交代先は読み直さない
         if let Some(c) = b.chance.as_mut().and_then(|s| s.replay_choice()) {
             return c;
@@ -303,21 +317,30 @@ impl NestedCtx {
         }
         let mut ctl = SearchCtl::new(self.deadline);
         ctl.fv = self.fv.clone();
+        ctl.run = self.run;
+        let mut s = Searcher {
+            me: self.me,
+            max_plies: self.max_plies,
+            cfg: &self.cfg,
+            ctl: &ctl,
+            belief: None,
+            searching: true,
+            nodes: 0,
+        };
+        // 同じ盤面で選んだ手は使い回す
+        let key = s
+            .ordered()
+            .then(|| b.common_key() ^ ((self.max_plies as u128) << 32 | b.reseed_count as u128));
+        if let Some(c) = key.and_then(|k| ordered::known_choice(self.run, k)) {
+            NESTED.with(|n| n.set(prev));
+            return c;
+        }
         let r = b.with_observation(seat, |obs2| {
             obs2.policies[seat as usize] = SwitchPolicy::FallbackCopy;
             if self.cfg.common_rng {
                 // このターンの後に読む次のターンと同じ乱数で交代先を選ばない (先の結果を知って選ぶことになる)
                 obs2.seed = obs2.child_seed(0);
             }
-            let mut s = Searcher {
-                me: self.me,
-                max_plies: self.max_plies,
-                cfg: &self.cfg,
-                ctl: &ctl,
-                belief: None,
-                searching: true,
-                nodes: 0,
-            };
             let r = s.best_command(obs2, self.max_plies);
             (r, s.nodes)
         });
@@ -330,6 +353,9 @@ impl NestedCtx {
             }
             n.set(o);
         });
+        if let (Some(k), Ok((c, _))) = (key, &r.0) {
+            ordered::record_choice(self.run, k, *c);
+        }
         let c = r.0.map_or(first, |(c, _)| c);
         if let Some(s) = b.chance.as_mut() {
             s.record_choice(c);
@@ -431,6 +457,9 @@ impl<'a> Searcher<'a> {
             Aggregate::Minimax => {
                 // 応手ごとの値が要らなければ、これまでの最小以上と分かった応手は途中で切ってよい (最小は変わらない)
                 let cut = row.is_none() && plies > 1 && self.can_prune();
+                if cut && self.ordered() {
+                    return self.root_row(b, m, opp, plies);
+                }
                 let mut worst = f64::INFINITY;
                 let mut rngs = child_rngs(b, opp.len(), self.cfg.common_rng).into_iter();
                 for &o in opp {
@@ -493,7 +522,7 @@ impl<'a> Searcher<'a> {
     }
 
     /// 探索 sim を 1 ターン進める (`configure_sim` → step → `nodes += 1`)。
-    fn step(&mut self, sim: &mut Battle, m: Command, o: Command) -> Result<(), Abort> {
+    pub(crate) fn step(&mut self, sim: &mut Battle, m: Command, o: Command) -> Result<(), Abort> {
         self.cfg.configure_sim(sim);
         let cmds = if self.me == 0 { [m, o] } else { [o, m] };
         let r = sim.try_step(cmds);
@@ -596,13 +625,16 @@ impl<'a> Searcher<'a> {
         if sim.judge_winner().is_some() || plies <= 1 {
             return Ok(self.leaf_eval(sim));
         }
+        if self.ordered() {
+            return self.inner(sim, plies - 1, window);
+        }
         Ok(self.best_command_in(sim, plies - 1, window)?.1)
     }
 
     /// bot `_ProbePlayer.evaluate` (`decision.py`): jpoke の評価 (+ EVAL_*) に、有限なら `FV_W * Φ` を足す。
     /// depth 1 の根の手の評価中 (`FV_ACC` が Some) は `Φ - Φ根` を積む (bot `_fv_acc`)。
     #[inline]
-    fn leaf_eval(&self, b: &mut Battle) -> f64 {
+    pub(crate) fn leaf_eval(&self, b: &mut Battle) -> f64 {
         let mut v = evaluate(b, self.me, self.cfg.boost_w, self.cfg.status_w);
         if let Some(fv) = self.ctl.fv.as_deref() {
             if !v.is_infinite() {
@@ -632,7 +664,7 @@ impl<'a> Searcher<'a> {
     }
 
     /// 枝刈りしてよいか (値と手が枝刈りなしと一致する条件)。depth 1 で Φ の増分を集める間は全部の葉が要る。
-    fn can_prune(&self) -> bool {
+    pub(crate) fn can_prune(&self) -> bool {
         self.cfg.prune
             && self.cfg.max_nodes.is_none()
             && matches!(self.cfg.aggregate, Aggregate::Minimax)
@@ -749,7 +781,7 @@ impl<'a> Searcher<'a> {
         plies: u8,
         window: (f64, f64),
     ) -> Result<(Command, f64), Abort> {
-        let (me, op) = (self.me, self.op());
+        let me = self.me;
         let (my, opp) = if plies == self.max_plies {
             let (my, opp) = self.toplevel_commands(b);
             if my.is_empty() || opp.is_empty() {
@@ -757,13 +789,7 @@ impl<'a> Searcher<'a> {
             }
             (my, opp)
         } else {
-            let old = b.phase;
-            b.phase = Phase::Action;
-            let my = b.available_commands(me);
-            let opp = b.available_commands(op);
-            b.state_mut(me).required_command_type = Some(CommandType::Any);
-            b.state_mut(op).required_command_type = Some(CommandType::Any);
-            b.phase = old;
+            let (my, opp) = self.inner_commands(b);
             if my.is_empty() || opp.is_empty() {
                 let v = self.leaf_eval(b);
                 return Ok((Command::Struggle, v));
@@ -793,6 +819,9 @@ impl<'a> Searcher<'a> {
                 );
                 return Ok((my[i], v));
             }
+        }
+        if self.ordered() && window == FULL {
+            return self.best_top(b, &my, &opp, plies);
         }
         if self.can_prune() {
             return self.best_pruned(b, &my, &opp, plies, window);
@@ -829,6 +858,7 @@ impl<'a> Searcher<'a> {
                     cfg: self.cfg.clone(),
                     deadline: self.ctl.deadline,
                     fv: self.ctl.fv.clone(),
+                    run: self.ctl.run,
                 });
                 SwitchPolicy::External(Arc::new(move |b: &mut Battle, seat: u8| {
                     ctx.choose(b, seat)
@@ -1072,6 +1102,8 @@ pub fn iterative_deepening(
         collect_matrix: true,
         ..cfg.clone()
     });
+    let run = next_run();
+    ordered::reset();
     for depth in 1..=cfg.max_depth {
         if depth > 1 {
             if let Some(tl) = cfg.time_limit {
@@ -1088,6 +1120,7 @@ pub fn iterative_deepening(
         };
         let mut ctl = SearchCtl::new(deadline);
         ctl.fv = fv.clone();
+        ctl.run = run;
         ctl.hint = hint.take();
         let c = shallow.as_ref().filter(|_| depth == 1 && cfg.max_depth > 1);
         let r = evaluate_commands(obs, me, depth, c.unwrap_or(cfg), None, &ctl);

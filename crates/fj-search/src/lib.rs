@@ -8,6 +8,7 @@ pub mod eval;
 pub mod fork;
 pub mod future_value;
 pub mod matrix_game;
+mod ordered;
 pub mod playout;
 pub mod policy;
 pub mod search;
