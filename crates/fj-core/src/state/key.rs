@@ -107,8 +107,10 @@ impl Hash for VolatileState {
             move_name,
             hp,
             bind_damage_ratio,
+            missed_boosts,
         } = self;
         (id, revealed, disabled, count, move_name, hp).hash(h);
+        missed_boosts.hash(h);
         bind_damage_ratio.to_bits().hash(h);
     }
 }
@@ -238,6 +240,21 @@ impl Battle {
 mod tests {
     use crate::handlers::test_util::battle1;
     use fj_data::Species;
+
+    /// たくわえる で上がらなかった回数が違えば、解けたときの戻り方が違うので別の鍵。
+    #[test]
+    fn volatile_missed_boosts_are_in_the_key() {
+        use super::*;
+        let key = |missed| {
+            let mut v = VolatileState::new(fj_data::Volatile::Stockpile, &VolatileInit::default());
+            v.missed_boosts = missed;
+            let mut h = KeyHasher::new();
+            v.hash(&mut h);
+            h.finish128()
+        };
+        assert_eq!(key([0, 1]), key([0, 1]));
+        assert!(key([0, 0]) != key([0, 1]) && key([0, 1]) != key([1, 0]));
+    }
 
     /// 同じ盤面は同じ鍵。乱数の状態では変わらず、HP・seed・ターン・技の PP では変わる。
     #[test]
