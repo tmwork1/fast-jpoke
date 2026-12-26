@@ -3,6 +3,7 @@
 //! マネージャー (TurnController/MoveExecutor/...) が持っていた可変状態は全て Battle に平坦化する。
 //! 振る舞いは `impl Battle` を engine/* と event/* に分散して実装する (各ファイルの所有者が実装)。
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use arrayvec::ArrayVec;
@@ -58,6 +59,14 @@ pub enum LazyRandom {
     Live(Box<Random>),
 }
 
+/// 初期化した直後の MT を seed ごとに残す数。共通乱数の探索 (`branch_common`) では、同じ親の子が全部同じ seed になる。
+const SEEDED_N: usize = 16;
+type SeededSlot = Option<(u32, Box<Random>)>;
+
+thread_local! {
+    static SEEDED: RefCell<[SeededSlot; SEEDED_N]> = const { RefCell::new([const { None }; SEEDED_N]) };
+}
+
 impl LazyRandom {
     /// 必要なら展開して返す。
     #[inline]
@@ -77,7 +86,17 @@ impl LazyRandom {
     #[cold]
     #[inline(never)]
     fn materialize(&mut self, s: u32) {
-        *self = LazyRandom::Live(Box::new(Random::new(s as u64)));
+        *self = LazyRandom::Live(Box::new(SEEDED.with_borrow_mut(|c| {
+            let slot = &mut c[s as usize % SEEDED_N];
+            match slot {
+                Some((k, r)) if *k == s => (**r).clone(),
+                _ => {
+                    let r = Random::new(s as u64);
+                    *slot = Some((s, Box::new(r.clone())));
+                    r
+                }
+            }
+        })));
     }
 }
 
