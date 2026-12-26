@@ -969,12 +969,66 @@ struct SetNet {
 
 impl Layer {
     fn apply(&self, x: &[f32], y: &mut [f32]) {
+        #[cfg(target_arch = "x86_64")]
+        if std::arch::is_x86_feature_detected!("avx") {
+            // SAFETY: AVX があることを確かめた。
+            unsafe { self.apply_avx(x, y) };
+            return;
+        }
+        self.apply_each(x, y);
+    }
+
+    fn apply_each(&self, x: &[f32], y: &mut [f32]) {
         for ((o, w), b) in y
             .iter_mut()
             .zip(self.w.chunks_exact(self.n_in))
             .zip(&self.b)
         {
             *o = dot(w, x) + b;
+        }
+    }
+
+    /// `apply_each` と同じ値 (足す順番も同じ) を、出力 8 個ずつまとめて計算する。
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx")]
+    fn apply_avx(&self, x: &[f32], y: &mut [f32]) {
+        use std::arch::x86_64::*;
+        const ROWS: usize = 8;
+        let n = self.n_in;
+        let x = &x[..n];
+        let (blocks, tail) = x.as_chunks::<8>();
+        // 全部 0 の塊は足しても変わらない (重みは有限で、和は +0 から始まる)
+        let mut used: arrayvec::ArrayVec<u16, 256> = arrayvec::ArrayVec::new();
+        if blocks.len() > used.capacity() {
+            return self.apply_each(x, y);
+        }
+        used.extend((0..blocks.len() as u16).filter(|&c| blocks[c as usize] != [0.0; 8]));
+        let done = self.b.len().min(y.len()) / ROWS * ROWS;
+        for r in (0..done).step_by(ROWS) {
+            let rows: [&[f32]; ROWS] =
+                std::array::from_fn(|q| &self.w[(r + q) * n..(r + q + 1) * n]);
+            let mut acc = [_mm256_setzero_ps(); ROWS];
+            for &c in &used {
+                let at = c as usize * 8;
+                // SAFETY: at + 8 <= n で、x も各行も長さ n。
+                let v = unsafe { _mm256_loadu_ps(x.as_ptr().add(at)) };
+                for (a, row) in acc.iter_mut().zip(&rows) {
+                    let w = unsafe { _mm256_loadu_ps(row.as_ptr().add(at)) };
+                    *a = _mm256_add_ps(*a, _mm256_mul_ps(w, v));
+                }
+            }
+            for q in 0..ROWS {
+                let mut lanes = [0.0f32; 8];
+                // SAFETY: lanes は 8 個。
+                unsafe { _mm256_storeu_ps(lanes.as_mut_ptr(), acc[q]) };
+                let rest = &rows[q][n - tail.len()..];
+                y[r + q] = lanes.iter().sum::<f32>()
+                    + rest.iter().zip(tail).map(|(p, q)| p * q).sum::<f32>()
+                    + self.b[r + q];
+            }
+        }
+        for q in done..self.b.len().min(y.len()) {
+            y[q] = dot(&self.w[q * n..(q + 1) * n], x) + self.b[q];
         }
     }
 }
@@ -1223,16 +1277,15 @@ impl ValueNet {
         x[..p].copy_from_slice(pre);
         x[p..p + m].copy_from_slice(a);
         x[p + m..n].copy_from_slice(b);
+        let mut y = [0.0f32; 1024];
         let last = self.layers.len() - 1;
         for (q, l) in self.layers.iter().enumerate() {
-            let mut y = [0.0f32; 1024];
             debug_assert_eq!(l.n_in, n);
-            for (o, w) in l.w.chunks_exact(l.n_in).enumerate() {
-                let v = dot(w, &x[..n]) + l.b[o];
-                y[o] = if q == last { v } else { v.max(0.0) };
-            }
+            l.apply(&x[..n], &mut y[..l.n_out]);
             n = l.n_out;
-            x[..n].copy_from_slice(&y[..n]);
+            for (a, &v) in x[..n].iter_mut().zip(&y[..n]) {
+                *a = if q == last { v } else { v.max(0.0) };
+            }
         }
         x[0]
     }
@@ -1379,6 +1432,28 @@ mod tests {
         assert_eq!(at(0, "a_first"), 0.5);
         assert_eq!(at(0, "a_edge"), -at(1, "a_edge"));
         assert!(at(0, "phi_boost") > 0.0);
+    }
+
+    /// まとめて計算する版は、1 個ずつの版とビット一致 (0 の塊・8 で割り切れない大きさを含む)。
+    #[test]
+    fn layer_batch_matches_each() {
+        for (n_in, n_out) in [(172, 32), (32, 1), (19, 11), (8, 8), (5, 9)] {
+            let f = |k: usize| ((k * 7919 % 1009) as f32 - 454.0) / 377.0;
+            let l = Layer {
+                n_in,
+                n_out,
+                w: (0..n_in * n_out).map(f).collect(),
+                b: (0..n_out).map(f).collect(),
+            };
+            let x: Vec<f32> = (0..n_in)
+                .map(|k| if k / 8 % 3 == 1 { 0.0 } else { f(k + 5) })
+                .collect();
+            let (mut a, mut b) = (vec![0.0f32; n_out], vec![0.0f32; n_out]);
+            l.apply(&x, &mut a);
+            l.apply_each(&x, &mut b);
+            let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+            assert_eq!(bits(&a), bits(&b));
+        }
     }
 
     /// 版 2 の重み: 足した分の係数が 0 なら版 1 と同じ値、0 でなければ残りターンで値が変わる。
