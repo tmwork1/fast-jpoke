@@ -6,6 +6,7 @@ pub mod effects;
 pub mod enums;
 pub mod event_rng;
 pub mod field;
+mod key;
 pub mod memory;
 pub mod option;
 pub mod player;

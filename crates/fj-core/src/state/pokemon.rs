@@ -61,7 +61,7 @@ impl PokemonBuild {
 }
 
 /// `model/pokemon.py:31-138`。
-#[derive(Debug)] // Clone は state/pod.rs (ビット複製)
+#[derive(Debug, Hash)] // Clone は state/pod.rs (ビット複製)
 pub struct Pokemon {
     /// `self.data` (フォルム変更・メガで変わる)。
     pub species: Species,

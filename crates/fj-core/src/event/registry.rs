@@ -9,7 +9,7 @@ use super::gen_handlers::{effect_handlers, HandlerKey};
 use crate::state::{Battle, Subject};
 
 /// 登録エントリ。
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub struct Entry {
     pub ev: EventId,
     pub key: HandlerKey,

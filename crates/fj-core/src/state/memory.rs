@@ -8,7 +8,7 @@ use super::effects::MoveSlot;
 use super::enums::{BoostSource, Gender, Stat};
 
 /// `memory["turn"]` (`reset_turn_state` `model/pokemon.py:216` でクリア)。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Hash)]
 pub struct TurnMem {
     pub stat_lowered: bool,
     pub stat_raised: bool,
@@ -55,7 +55,7 @@ impl SwitchMem {
 }
 
 /// `memory["battle"]` (クリアなし)。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Hash)]
 pub struct BattleMem {
     pub last_lost_item: Item,
     /// 既定 -1。

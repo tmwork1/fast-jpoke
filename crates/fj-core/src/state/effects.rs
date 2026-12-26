@@ -46,7 +46,7 @@ impl Disabled {
 }
 
 /// `model/ability.py:20-48`。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Hash)]
 pub struct AbilityState {
     pub id: Ability,
     pub revealed: bool,
@@ -126,7 +126,7 @@ impl AbilityState {
 }
 
 /// `model/item.py:10-80`。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Hash)]
 pub struct ItemState {
     pub id: Item,
     pub revealed: bool,
@@ -186,7 +186,7 @@ impl ItemState {
 }
 
 /// `model/ailment.py:12-70`。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Hash)]
 pub struct AilmentState {
     pub id: Ailment,
     pub disabled: Disabled,
@@ -288,7 +288,7 @@ impl Default for VolatileInit {
 }
 
 /// 技スロット (`model/move.py:11-45`)。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Hash)]
 pub struct MoveSlot {
     pub id: Move,
     pub pp: u8,
@@ -328,7 +328,7 @@ impl MoveSlot {
 /// 実行中の技 (DESIGN §1.6)。`slot=Some` のときは pp をスロットで読み書きし、
 /// ty/category/base_power の書き換えはスロットにもミラーする (`Battle::set_active_move_*` 経由)。
 /// わるあがき・FORCED・ON_MODIFY_MOVE の差し替え・ゆびをふる等の一時技は `slot=None`。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub struct ActiveMove {
     pub id: Move,
     pub ty: Type,
@@ -379,7 +379,7 @@ impl ActiveMove {
 
 /// `Pokemon.last_move` (DESIGN §1.6)。`last_move_type()` は実行中の当該技なら ActiveMove.ty、
 /// そうでなければデータ値 (`model/pokemon.py:471-473`)。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Hash)]
 pub struct LastMove {
     pub id: Move,
     pub slot: Option<(MonRef, u8)>,

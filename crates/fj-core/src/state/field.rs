@@ -5,7 +5,7 @@ use fj_data::{Field, FieldKind, GlobalField, SideField, Terrain, Weather};
 use super::effects::Disabled;
 
 /// `model/field.py` Field の可変部。`is_active = count > 0`。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Hash)]
 pub struct FieldSlot {
     pub count: i8,
     /// ねがいごと用。
@@ -25,7 +25,7 @@ impl FieldSlot {
 
 /// 排他場 (天候・地形, `ExclusiveFieldManager` `core/field_manager.py:136-264`)。owners=(0,1)。
 /// slot 添字は `Weather as usize` / `Terrain as usize` (0 = なし、未使用)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub struct ExclusiveField<Id: Copy, const N: usize> {
     pub current: Id,
     pub slots: [FieldSlot; N],
@@ -33,7 +33,7 @@ pub struct ExclusiveField<Id: Copy, const N: usize> {
 }
 
 /// 重ね場 (全体: owners=(0,1), サイド: owners=(seat,), `StackableFieldManager` `:265-333`)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub struct StackField<const N: usize> {
     pub slots: [FieldSlot; N],
 }

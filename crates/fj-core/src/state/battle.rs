@@ -101,7 +101,7 @@ impl LazyRandom {
 }
 
 /// TurnController の状態 (`core/turn_controller.py:27-43`)。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Hash)]
 pub struct TurnCtl {
     pub action_order: ArrayVec<u8, 4>,
     /// (勝者席, 敗者席)。
@@ -110,7 +110,7 @@ pub struct TurnCtl {
 }
 
 /// MoveExecutor の監視フラグ (`core/move_executor.py:49-80`)。ハンドラが参照する。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Hash)]
 pub struct MoveExecMon {
     pub accuracy: Option<i32>,
     pub action_success: Option<bool>,
@@ -129,7 +129,7 @@ pub struct MoveExecMon {
 }
 
 /// 実行中の技。盤面の複製先で後始末するのに要る分だけ (`Battle::finish_suspended_moves`)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub struct RunningMove {
     /// 技のハンドラを登録した主体 (反射で ctx の攻守が入れ替わっても変わらない)。
     pub user: MonRef,
@@ -139,7 +139,7 @@ pub struct RunningMove {
 }
 
 /// DamageCalculator の監視値 (`core/damage.py:24-52`)。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Hash)]
 pub struct DamageMon {
     pub final_power: Option<i32>,
     pub final_attack: Option<i32>,
