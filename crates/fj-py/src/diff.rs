@@ -176,6 +176,9 @@ fn apply_setup(b: &mut Battle, scenario: &J) -> PyResult<()> {
         if let Some(n) = s.get("ability_count").and_then(J::as_i64) {
             b.set_ability_count(mon, n as u8);
         }
+        if let Some(n) = s.get("times_hit").and_then(J::as_i64) {
+            b.mon_mut(mon).mem_switch.times_hit = n as u8;
+        }
         let m = b.mon_mut(mon);
         match s.get("types") {
             Some(J::Arr(ts)) => {

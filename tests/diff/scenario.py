@@ -17,7 +17,7 @@
                                                    # 省略可: 開始直後に席ごとの場の個体へ適用
                                                    #   (Battle.set_type_override / set_ability_activated)。ほかに
                                                    #   "ability_count" / "fainted_count": int
-                                                   #   (Battle.set_ability_count / set_fainted_count)、
+                                                   #   (Battle.set_ability_count / set_fainted_count)、"times_hit": int (set_times_hit)、
                                                    #   "ailment": {"name", "count"?, "elapsed_turns"?} (force=True)、
                                                    #   "side": [[名前, count, amount | null], ...]、
                                                    #   "last_move": {"name": 技名 | null, "succeeded"?}、
@@ -47,7 +47,7 @@ MON_KEYS = {"name", "ability", "item", "moves", "nature", "level", "gender", "te
 TOP_KEYS = {"seed", "teams", "commands", "max_turns", "options", "strict", "name", "note",
             "battle_kwargs", "obs_estimates", "setup"}
 
-SETUP_KEYS = {"types", "ability_activated", "ability_count", "fainted_count", "ailment", "side", "last_move",
+SETUP_KEYS = {"types", "ability_activated", "ability_count", "fainted_count", "times_hit", "ailment", "side", "last_move",
               "volatiles"}
 
 SCENARIO_DIR = Path(__file__).parent / "scenarios"

@@ -107,6 +107,8 @@ def apply_setup(battle: Battle, scenario: dict[str, Any]) -> None:
             battle.set_fainted_count(battle.players[seat], s["fainted_count"])
         if "ability_count" in s:
             battle.set_ability_count(mon, s["ability_count"])
+        if "times_hit" in s:
+            battle.set_times_hit(mon, s["times_hit"])
 
 
 def run_jpoke(scenario: dict[str, Any], strict: bool | None = None,

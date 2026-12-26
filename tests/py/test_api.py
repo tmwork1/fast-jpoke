@@ -282,6 +282,21 @@ def test_slow_start_count_ends_after_remaining_turn():
     assert b.get_ability_count(0, 0) == 5 and b.calc_damages((0, 0), (1, 1), "のしかかり")[0] > slow * 1.8
 
 
+def test_set_times_hit_decides_rage_fist_power():
+    b = n.Battle([{"name": "コノヨザル", "moves": ["ふんどのこぶし"]}, SNORLAX],
+                 [{"name": "ピカチュウ", "moves": ["ダブルアタック"]}] * 2, n_selected=2, open_sheet=True)
+    b.start(([0, 1], [0, 1]))
+    base, n_logs = b.calc_damages((0, 0), (1, 0), "ふんどのこぶし")[0], len(b.event_logs(None))
+    b.set_times_hit(0, 0, 3)
+    assert (b.get_times_hit(0, 0), len(b.event_logs(None))) == (3, n_logs)
+    assert 3.7 < b.calc_damages((0, 0), (1, 0), "ふんどのこぶし")[0] / base < 4.3      # 50 → 200
+    b.step("SWITCH_1", "MOVE_0")
+    assert (b.get_times_hit(0, 0), b.get_times_hit(0, 1)) == (0, 2)                     # 退場で 0、連続技は 2 回
+    for bad in (lambda: b.set_times_hit(0, 0, 1), lambda: b.set_times_hit(0, 1, -1)):
+        with pytest.raises(ValueError):
+            bad()
+
+
 def test_set_type_override_none_restores_original():
     b = _protean_battle()
     b.set_volatile(0, 0, "みずびたし")

@@ -253,6 +253,7 @@ impl Battle {
         let gender = t.gender;
         let raw: [u16; 6] = std::array::from_fn(|i| t.get_raw_stat(i));
         let boosts = t.boosts;
+        let times_hit = t.mem_switch.times_hit;
 
         let s = self.mon_mut(source);
         s.mem_switch.pre_transform_moves = Some(s.moves.clone());
@@ -266,6 +267,7 @@ impl Battle {
             s.set_raw_stat(idx, v);
         }
         s.boosts = boosts;
+        s.mem_switch.times_hit = times_hit;
 
         self.apply_volatile(source, Volatile::Transform, Default::default());
     }

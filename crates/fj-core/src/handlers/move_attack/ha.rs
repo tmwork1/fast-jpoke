@@ -739,15 +739,14 @@ pub fn ふんか_calc_power(b: &mut Battle, c: &mut AttackCtx, _v: Option<i32>) 
     HR::cont(Some((150 * a.hp as i32 / a.max_hp() as i32).max(1)))
 }
 
-/// `ふんどのこぶし_calc_power` (`handlers/move_attack.py:3165`, ON_CALC_POWER_MODIFIER): 瀕死の選出数だけ倍率加算。
-pub fn ふんどのこぶし_calc_power(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32> {
-    let st = b.state(b.seat_of(c.attacker));
-    let fainted = st
-        .selection()
-        .iter()
-        .filter(|&&i| !st.team[i as usize].alive())
-        .count() as i32;
-    HR::cont(v * (1 + fainted))
+/// `ふんどのこぶし_calc_power` (ON_MODIFY_BASE_POWER): 攻撃を受けた回数 1 回につき +50 (最大 350)。
+pub fn ふんどのこぶし_calc_power(
+    b: &mut Battle,
+    c: &mut AttackCtx,
+    v: Option<i32>,
+) -> HR<Option<i32>> {
+    let n = b.mon(c.attacker).mem_switch.times_hit as i32;
+    HR::cont(v.map(|x| (x + 50 * n).min(350)))
 }
 
 /// `ぶきみなじゅもん_reduce_defender_pp` (`handlers/move_attack.py:3177`, ON_DAMAGE_HIT): 最後に PP を消費した技の PP -3。
