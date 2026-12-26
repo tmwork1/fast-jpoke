@@ -160,6 +160,7 @@ fn mon_state(m: &Pokemon) -> J {
             m.ability.activated_since_switch_in.into(),
         ),
         ("ability_count", J::Int(m.ability.count as i64)),
+        ("times_hit", J::Int(m.mem_switch.times_hit as i64)),
         (
             "last_move",
             m.last_move_name().map(|n| J::from(n.name())).into(),

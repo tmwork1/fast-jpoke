@@ -58,6 +58,7 @@ fn check_switch_mem(x: &SwitchMem) {
         pre_transform_gender,
         paradox_boost_stat,
         paradox_boost_source,
+        times_hit,
     } = x;
     c(failed_or_immobile);
     c(acted);
@@ -73,6 +74,7 @@ fn check_switch_mem(x: &SwitchMem) {
     c(pre_transform_gender);
     c(paradox_boost_stat);
     c(paradox_boost_source);
+    c(times_hit);
 }
 
 unsafe impl Pod for Pokemon {}

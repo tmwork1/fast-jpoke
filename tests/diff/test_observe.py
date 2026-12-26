@@ -80,6 +80,7 @@ def _mon(m) -> dict[str, Any]:
         "ability_revealed": m.ability.revealed,
         "ability_activated": m.ability.activated_since_switch_in,
         "ability_count": m.ability.count,
+        "times_hit": m.times_hit,
         "types": list(m.types),
         "base_ability": m.base_ability,
         "item": m.item.base_name,

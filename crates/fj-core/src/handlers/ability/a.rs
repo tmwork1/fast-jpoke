@@ -71,7 +71,7 @@ pub fn アイスフェイス_block_physical(b: &mut Battle, c: &mut AttackCtx, v
     }
     let m = b.mon_mut(def);
     m.set_form(Species::EiscueNoice, HpPolicy::KeepAbsolute);
-    m.mem_turn.hits_taken = m.mem_turn.hits_taken.wrapping_add(1);
+    m.count_hit();
     _announce_ability_triggered(b, def);
     HR::cont(0)
 }

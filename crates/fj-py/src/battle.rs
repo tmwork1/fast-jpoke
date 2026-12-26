@@ -550,6 +550,19 @@ impl PyBattle {
         Self::check_seat(seat)?;
         Ok(self.inner.state(seat).total_fainted_count)
     }
+    /// jpoke `set_times_hit(mon, count)`: この登場で攻撃技を受けた回数 (盤面の再現用)。ふんどのこぶし の威力が
+    /// 1 回につき +50 (最大 350)。退場で 0。イベント・ログなし。場に出ていない個体・負の値は ValueError。
+    fn set_times_hit(&mut self, seat: u8, idx: u8, count: i32) -> PyResult<()> {
+        let r = self.active_ref(seat, idx)?;
+        let c = u8::try_from(count).map_err(|_| bad(format!("count: 0..255 ({count})")))?;
+        self.inner.mon_mut(r).mem_switch.times_hit = c;
+        Ok(())
+    }
+    /// jpoke `get_times_hit(mon)`。
+    fn get_times_hit(&self, seat: u8, idx: u8) -> PyResult<u8> {
+        let r = self.mon_ref(seat, idx)?;
+        Ok(self.inner.mon(r).mem_switch.times_hit)
+    }
     /// jpoke `set_last_move(mon, name, succeeded)`: この登場で最後に行った行動 (盤面の再現用)。まもる系・みちづれの
     /// 連続使用、アンコール・かなしばり等の対象、であいがしら等の判定に効く。イベント・ログ・PP の消費なし。
     /// `name=None` は技を出していない (`succeeded=True` なら登場後に未行動)。場に出ていない個体・不明な技は ValueError。

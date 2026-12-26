@@ -520,7 +520,7 @@ pub fn こらえる_endure(b: &mut Battle, c: &mut AttackCtx, v: i32) -> HR<i32>
     let mut v = v;
     if v >= hp {
         if hp <= 1 {
-            b.mon_mut(mon).mem_turn.hits_taken += 1;
+            b.mon_mut(mon).count_hit();
         }
         v = hp - 1;
     }

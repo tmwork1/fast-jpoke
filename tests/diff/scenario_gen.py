@@ -326,6 +326,13 @@ def random_scenario_state(seed: int, max_turns: int = 12) -> dict[str, Any]:
         if extra.random() < 0.5:
             team[extra.randrange(2)]["ability"] = extra.choice(["スロースタート", "そうだいしょう"])
             setup[k] = {**(setup[k] or {}), "ability_count": extra.randint(0, 6), "fainted_count": extra.randint(0, 6)}
+    # 攻撃を受けた回数と、それ・ひんしの延べ回数で威力が決まる技 (同上)
+    extra = random.Random(seed ^ 0x41751)
+    for k, team in enumerate(teams):
+        if extra.random() < 0.5:
+            mon = team[0 if extra.random() < 0.7 else 1]
+            mon["moves"] = [extra.choice(["ふんどのこぶし", "おはかまいり"]), *mon["moves"][1:]]
+            setup[k] = {**(setup[k] or {}), "times_hit": extra.randint(0, 7), "fainted_count": extra.randint(0, 6)}
     return {
         "name": f"fuzzs-{seed}",
         "seed": rng.getrandbits(32),

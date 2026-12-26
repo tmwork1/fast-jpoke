@@ -10342,7 +10342,7 @@ pub static MOVE_DATA: [MoveData; 719] = [
         flags: 0x80008,
         exist: true,
         handlers: &[
-            HandlerDecl { event: EventKind::Event(Event::OnCalcPowerModifier), func: HandlerFn::AtkRageFistCalcPower, arg: HandlerArg::None, source: HandlerSource::Move, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: true, allow_fainted_subject: true, ignored_disable_reasons: &[] },
+            HandlerDecl { event: EventKind::Event(Event::OnModifyBasePower), func: HandlerFn::AtkRageFistCalcPower, arg: HandlerArg::None, source: HandlerSource::Move, role: Role::Attacker, side: Side::SelfSide, priority: 100, once: false, skip_subject_check: true, allow_fainted_subject: true, ignored_disable_reasons: &[] },
         ],
         lethal_handlers: &[],
     },

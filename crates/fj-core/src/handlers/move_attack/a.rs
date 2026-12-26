@@ -474,7 +474,8 @@ pub fn エレクトロビーム_weather_skip(
     HR::cont(v)
 }
 
-/// `おはかまいり_calc_power` (`:559`, ON_MODIFY_BASE_POWER): `value * (1 + 控えのひんし数)`。
+/// `おはかまいり_calc_power` (`:559`, ON_MODIFY_BASE_POWER): `value * (1 + ひんしの延べ回数)`
+/// (最大 100。下限はいまひんしの控えの数)。
 pub fn おはかまいり_calc_power(
     b: &mut Battle,
     c: &mut AttackCtx,
@@ -486,6 +487,7 @@ pub fn おはかまいり_calc_power(
         .iter()
         .filter(|&&i| st.team[i as usize].fainted())
         .count() as i32;
+    let fainted = fainted.max(st.total_fainted_count as i32).min(100);
     HR::cont(v.map(|x| x * (1 + fainted)))
 }
 

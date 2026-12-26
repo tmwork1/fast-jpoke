@@ -278,7 +278,7 @@ pub fn ばけのかわ_block_damage(b: &mut Battle, c: &mut AttackCtx, _v: i32) 
     let def = c.defender.expect("ばけのかわ: defender が無い");
     b.add_ability_disabled_reason(def, DisableReason::Consumed);
     b.modify_hp(def, HpDelta::Ratio(-1.0 / 8.0), None, HpReason::None);
-    b.mon_mut(def).mem_turn.hits_taken += 1;
+    b.mon_mut(def).count_hit();
     _announce_ability_triggered(b, def);
     HR::cont(0)
 }

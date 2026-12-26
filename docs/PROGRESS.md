@@ -1265,3 +1265,8 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - jpoke `feature/bot-feedback-ability-count` に追従: `Battle.set_ability_count` / `get_ability_count` / `set_fainted_count` / `get_fainted_count`
   (スロースタート の経過、そうだいしょう の補正率、これから登場する そうだいしょう)。観測でも未公開の特性のカウントを引き継ぐ。
 - 差分テスト: 正規化した状態に `ability_count` を追加。固定シナリオ `setup_ability_count_*` と、途中盤面のファジングに 2 特性を追加。
+
+## 攻撃を受けた回数 (branch feature/times-hit、2026-12-26)
+- jpoke `feature/times-hit` に追従: `mem_switch.times_hit` (この登場で攻撃技を受けた回数。退場で 0、へんしん で写る) と `Battle.set_times_hit` / `get_times_hit`。
+  ふんどのこぶし はこの回数で威力を決める (ON_MODIFY_BASE_POWER)。おはかまいり は `total_fainted_count` (下限はいまひんしの控えの数、最大 100)。
+- 差分テスト: 正規化した状態に `times_hit` を追加。固定シナリオ `times_hit_rage_fist` `setup_times_hit_transform` `setup_last_respects_total` と、途中盤面のファジングに 2 技を追加。
