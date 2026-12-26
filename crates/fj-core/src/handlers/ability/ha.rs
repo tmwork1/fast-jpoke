@@ -1012,7 +1012,7 @@ pub fn ほろびのボディ_apply_perish_song_on_contact(
     let mut triggered = false;
     for mon in [defender, attacker] {
         let init = VolatileInit {
-            count: Some(3),
+            count: Some(4),
             source: Some(defender),
             ..Default::default()
         };
