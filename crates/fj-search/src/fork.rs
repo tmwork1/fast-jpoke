@@ -51,7 +51,8 @@ pub fn pool(threads: usize) -> Arc<rayon::ThreadPool> {
 }
 
 /// トップの `score_commands` の並列版 (jpoke `tree_search_player.py:300-329` と同じ結果)。
-/// `max_nodes` 指定時は呼ばない (呼び出し側でエラー)。`obs.reseed_count` は `|my|*|opp|` 進む。
+/// `max_nodes` 指定時は呼ばない (呼び出し側でエラー)。`rows[i]` は `my[i]` の、根の全部の手 (`n_all` 個) の中での番号。
+/// `obs.reseed_count` は `n_all*|opp|` 進む。
 /// 子ごとの評価は `eval_child(child, i, j)` (探索 sim の step・evaluate_node を行う。search.rs が渡す)。
 ///
 /// エラーは (i,j) 走査順で最初のもの (他タスクの不正コマンドでは止まらないので、締切なしなら
@@ -59,6 +60,7 @@ pub fn pool(threads: usize) -> Arc<rayon::ThreadPool> {
 pub fn par_score_commands<F>(
     obs: &mut Battle,
     my: &[Command],
+    (rows, n_all): (&[usize], usize),
     opp: &[Command],
     cfg: &SearchConfig,
     ctl: &SearchCtl,
@@ -80,13 +82,14 @@ where
             .into_par_iter()
             .map(|k| {
                 ctl.check_deadline()?;
+                let (i, j) = (k / n_opp, k % n_opp);
                 // branch_nth は親の reseed_count からの相対 (= 逐次で k 回 branch した後の branch)。
-                let sim = child(parent, k as u32, cfg);
-                eval_child(sim, k / n_opp, k % n_opp)
+                let sim = child(parent, branch_index(rows[i], j, n_opp), cfg);
+                eval_child(sim, i, j)
             })
             .collect()
     });
-    obs.advance_reseed(n as u32);
+    obs.advance_reseed((n_all * n_opp) as u32);
     let mut out = Vec::with_capacity(my.len());
     for (i, &c) in my.iter().enumerate() {
         let row = &vals[i * n_opp..(i + 1) * n_opp];

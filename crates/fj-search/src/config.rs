@@ -136,6 +136,9 @@ pub struct SearchConfig {
     /// Some なら根でも枝刈りする (深さ 2 以上・逐次・行列なしのとき)。手ごとの `scores` への加点 (無い手は 0、`-inf` = 選ばれない手)。
     /// `score + 加点` が最大の手 (同点を含む) の score は枝刈りなしとビット一致。それ以外の手の score は上界。
     pub root_adj: Option<Vec<(Command, f64)>>,
+    /// 根で読む自分の手 (None = 全部)。選べない手は無視する。読んだ手の score・行列の行は、全部読んだときとビット一致
+    /// (子の乱数は全部の手の中での番号で決める)。深さ 1 から効く。
+    pub root_commands: Option<Vec<Command>>,
     /// Some なら確率の分かれ目を期待値で読む (`search::Expect`)。分かれ目の無い step は None のときとビット一致。
     pub chance: Option<ChanceExpect>,
     /// bot `VF_W`: 学習した価値関数の混合比 (葉 = (1-w)*従来 + w*学習。0 = 無効 = 従来とビット一致)。
@@ -165,6 +168,7 @@ impl Default for SearchConfig {
             collect_matrix: false,
             prune: false,
             root_adj: None,
+            root_commands: None,
             chance: None,
             vf_w: 0.0,
             vf: None,

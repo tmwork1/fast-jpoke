@@ -680,10 +680,13 @@ impl<'a> Searcher<'a> {
     }
 
     /// 根の枝刈り版 `score_commands` (`cfg.root_adj`)。`score + adj` が最大の手と、その同点の手の score は正確。
+    /// `rows[i]` は `my[i]` の、根の全部の手 (`n_all` 個) の中での番号。
+    #[allow(clippy::too_many_arguments)]
     fn root_pruned(
         &mut self,
         b: &mut Battle,
         my: &[Command],
+        (rows, n_all): (&[usize], usize),
         opp: &[Command],
         plies: u8,
         adj: &[(Command, f64)],
@@ -723,7 +726,8 @@ impl<'a> Searcher<'a> {
             let mut worst = f64::INFINITY;
             for &j in &cols {
                 self.ctl.check_deadline()?;
-                let mut sim = crate::fork::child(b, crate::fork::branch_index(i, j, n), self.cfg);
+                let k = crate::fork::branch_index(rows[i], j, n);
+                let mut sim = crate::fork::child(b, k, self.cfg);
                 let v = self.step_and_eval_in(&mut sim, my[i], opp[j], plies, (need, worst))?;
                 worst = py_min(worst, v);
                 if worst <= need && need > f64::NEG_INFINITY {
@@ -735,7 +739,7 @@ impl<'a> Searcher<'a> {
                 top = top.max(worst + adj[i]);
             }
         }
-        b.advance_reseed((my.len() * n) as u32);
+        b.advance_reseed((n_all * n) as u32);
         Ok(Scores(my.iter().copied().zip(out).collect()))
     }
 
@@ -922,10 +926,14 @@ pub fn evaluate_commands(
         searching: false,
         nodes: 0,
     };
-    let (my, opp) = s.toplevel_commands(obs);
+    let (all, opp) = s.toplevel_commands(obs);
     if opp.is_empty() {
         return Ok(Scores::default());
     }
+    // 根で読む手 (`cfg.root_commands`) と、その全部の手の中での番号
+    let picked = |c: &Command| cfg.root_commands.as_ref().is_none_or(|r| r.contains(c));
+    let rows: Vec<usize> = (0..all.len()).filter(|&i| picked(&all[i])).collect();
+    let my: Vec<Command> = rows.iter().map(|&i| all[i]).collect();
     let saved = obs.policies.clone();
     s.wire_policies(obs);
     // Φ の増分 (bot `_fv_acc`) を集めるのは depth 1 の根だけ (bot: `max_plies == 1`)。
@@ -934,12 +942,17 @@ pub fn evaluate_commands(
     let mut mat: Option<Vec<f64>> = cfg
         .collect_matrix
         .then(|| Vec::with_capacity(my.len() * opp.len()));
+    let root_prune = cfg.root_adj.is_some() && max_plies > 1 && s.can_prune();
     let r = match cfg.threads {
-        Threads::Sequential if collect || mat.is_some() => {
+        Threads::Sequential if collect || mat.is_some() || my.len() < all.len() && !root_prune => {
             // score_commands (respect_node_limit=false) と同じ走査。手ごとに葉の増分を積む。
             let mut scores = Scores::default();
             let mut res = Ok(());
-            for &m in my.iter() {
+            for (i, &m) in all.iter().enumerate() {
+                if !rows.contains(&i) {
+                    obs.advance_reseed(opp.len() as u32); // 読まない手の分も乱数の番号を進める
+                    continue;
+                }
                 FV_ACC.with(|a| *a.borrow_mut() = collect.then(Vec::new));
                 let v = s.score_command_into(obs, m, &opp, max_plies, mat.as_mut());
                 let acc = FV_ACC.with(|a| a.borrow_mut().take()).unwrap_or_default();
@@ -958,9 +971,10 @@ pub fn evaluate_commands(
             }
             res.map(|_| scores)
         }
-        Threads::Sequential if cfg.root_adj.is_some() && max_plies > 1 && s.can_prune() => {
+        Threads::Sequential if root_prune => {
             let adj = cfg.root_adj.as_deref().unwrap();
-            s.root_pruned(obs, &my, &opp, max_plies, adj, ctl.hint.as_ref())
+            let rows = (&rows[..], all.len());
+            s.root_pruned(obs, &my, rows, &opp, max_plies, adj, ctl.hint.as_ref())
         }
         Threads::Sequential => s.score_commands(obs, &my, &opp, max_plies, false),
         Threads::Rayon(_) => {
@@ -991,7 +1005,8 @@ pub fn evaluate_commands(
                 }
                 v
             };
-            let r = crate::fork::par_score_commands(obs, &my, &opp, cfg, ctl, eval_child)
+            let rows = (&rows[..], all.len());
+            let r = crate::fork::par_score_commands(obs, &my, rows, &opp, cfg, ctl, eval_child)
                 .map(|v| Scores(v.into_iter().collect()));
             if let Some(m) = mat.as_mut() {
                 *m = cells.into_inner().unwrap();
@@ -1349,6 +1364,79 @@ mod tests {
                 assert_eq!(r0.fv_delta, r1.fv_delta);
                 assert_eq!(x.reseed_count, y.reseed_count);
                 assert!(r1.nodes < r0.nodes);
+            }
+        }
+    }
+
+    /// 根で読む手を絞っても、読んだ手の score・行列の行・Φ の増分と、進む乱数の数は、全部読んだときと一致する。
+    #[test]
+    fn root_commands_rows_match_full() {
+        for seed in 1..=4 {
+            let b = if seed % 2 == 0 {
+                low_hp(battle3(seed))
+            } else {
+                battle_chance(seed)
+            };
+            for (depth, common_rng) in [(2, false), (2, true), (3, true)] {
+                let full = SearchConfig {
+                    max_depth: depth,
+                    collect_matrix: true,
+                    prune: true,
+                    common_rng,
+                    fv_w: 0.5,
+                    ..cfg(
+                        Threads::Sequential,
+                        InterruptMode::Nested,
+                        Aggregate::Minimax,
+                    )
+                };
+                let run = |c: &SearchConfig| {
+                    let mut o = b.clone();
+                    let r = iterative_deepening(&mut o, 0, c).unwrap();
+                    (r, o.reseed_count)
+                };
+                let (r0, n0) = run(&full);
+                let m0 = r0.matrix.unwrap();
+                let n = m0.opp.len();
+                // 先頭でない手を、並びと違う順で指定する。選べない手 (Struggle) は無視
+                let last = m0.my.len() - 1;
+                let pick = vec![m0.my[last], Command::Struggle, m0.my[1]];
+                for (threads, matrix, adj) in [
+                    (Threads::Sequential, true, None),
+                    (Threads::Rayon(2), true, None),
+                    (Threads::Sequential, false, None),
+                    (Threads::Sequential, false, Some(vec![])),
+                ] {
+                    let tag = format!("seed={seed} d={depth} {common_rng} {threads:?} {matrix}");
+                    let pruned = adj.is_some();
+                    let (r, k) = run(&SearchConfig {
+                        root_commands: Some(pick.clone()),
+                        collect_matrix: matrix,
+                        root_adj: adj,
+                        threads,
+                        ..full.clone()
+                    });
+                    assert_eq!(k, n0, "{tag}");
+                    assert!(r.nodes < r0.nodes);
+                    let got: Vec<Command> = r.scores.0.iter().map(|x| x.0).collect();
+                    assert_eq!(got, [m0.my[1], m0.my[last]], "{tag}");
+                    let want: Vec<f64> = got.iter().map(|&c| r0.scores.get(c).unwrap()).collect();
+                    let top = want.iter().fold(f64::NEG_INFINITY, |a, &x| a.max(x));
+                    for (x, w) in r.scores.0.iter().zip(&want) {
+                        if !pruned || *w == top {
+                            assert_eq!(x.1.to_bits(), w.to_bits(), "{tag}");
+                        }
+                    }
+                    for d in &r.fv_delta {
+                        assert!(r0.fv_delta.contains(d), "{tag}");
+                    }
+                    if let Some(m) = r.matrix {
+                        assert_eq!((&m.my, &m.opp), (&got, &m0.opp));
+                        for (row, i) in m.vals.chunks(n).zip([1, last]) {
+                            assert_eq!(row, &m0.vals[i * n..(i + 1) * n], "{tag}");
+                        }
+                    }
+                }
             }
         }
     }

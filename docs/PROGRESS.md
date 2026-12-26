@@ -1260,3 +1260,8 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 ## ほろびのうたのカウント (branch fix/perish-count、2026-12-26)
 - jpoke の同名ブランチに追従。`ほろびのうた_apply` / `ほろびのボディ_apply_perish_song_on_contact` の付与を count=3 → 4 (使ったターンの終了時に残り3、4回目のターン終了でひんし)。外から入れる count の意味は不変。
 - 差分テスト: 固定シナリオ `perish_song` / `perish_body`。
+
+## 根で読む自分の手の指定 (branch feature/root-subset、2026-12-26)
+- `SearchConfig(root_commands=[...])`: 根の自分の手を指定したものだけ読む (既定 None = 全部、選べない手は無視)。浅く読んだ上位の手だけを
+  深く読み直すため。子の乱数は全部の手の中での番号で決めるので、読んだ手の score・行列の行・Φ の増分は、全部読んだときとビット一致
+  (テスト `root_commands_rows_match_full`。枝刈り・並列・共通乱数の有無によらない)。

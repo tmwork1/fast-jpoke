@@ -85,7 +85,7 @@ impl PySearchConfig {
                         inner_iters = 100, collect_matrix = false, prune = false,
                         vf_w = 0.0, vf_path = None, root_adj = None,
                         critical_mode = None, effect_chance_threshold = None, chance_k = None, chance_center = 0.0,
-                        common_rng = false, likely_events = false))]
+                        common_rng = false, likely_events = false, root_commands = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         max_depth: u8,
@@ -117,6 +117,7 @@ impl PySearchConfig {
         chance_center: f64,
         common_rng: bool,
         likely_events: bool,
+        root_commands: Option<Vec<String>>,
     ) -> PyResult<Self> {
         let vf = match vf_path {
             Some(p) if vf_w != 0.0 => Some(fj_search::ValueNet::load(p).map_err(bad)?),
@@ -198,6 +199,13 @@ impl PySearchConfig {
                         d.iter()
                             .map(|(k, v)| Ok((convert::command(k)?, *v)))
                             .collect::<PyResult<Vec<_>>>()
+                    })
+                    .transpose()?,
+                root_commands: root_commands
+                    .map(|v| {
+                        v.iter()
+                            .map(|k| convert::command(k))
+                            .collect::<PyResult<_>>()
                     })
                     .transpose()?,
                 chance: match chance_k {
