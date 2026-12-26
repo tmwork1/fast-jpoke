@@ -696,6 +696,7 @@ pub(crate) mod tests {
             move_name: None,
             hp: 0,
             bind_damage_ratio: 0.125,
+            missed_boosts: [0; 2],
         });
         assert!(!b.set_volatile(A, Volatile::Confusion, None, None));
         assert!(!b.remove_volatile(A, Volatile::Transform, Default::default()));
