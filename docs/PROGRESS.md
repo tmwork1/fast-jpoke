@@ -1243,3 +1243,7 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - `こだわり_restrict_commands`: 持ち物が無効 (マジックルーム・ぶきよう) の間は制限しない。
 - 持ち物なしのまま直接付与した固定は残り、制限も働く (観測盤面の持ち物の差し替えは `change_item` を通らない)。
 - 差分テスト: 固定シナリオ `choice_lock_*` 5 件。
+
+## ほろびのうたのカウント (branch fix/perish-count、2026-12-26)
+- jpoke の同名ブランチに追従。`ほろびのうた_apply` / `ほろびのボディ_apply_perish_song_on_contact` の付与を count=3 → 4 (使ったターンの終了時に残り3、4回目のターン終了でひんし)。外から入れる count の意味は不変。
+- 差分テスト: 固定シナリオ `perish_song` / `perish_body`。
