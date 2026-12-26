@@ -13,7 +13,7 @@ Snapshot (JSON 化可能な dict, キー順も固定):
 SideState: {"active": int | None, "fields": {name: count}, "team": [MonState, ...]}
 MonState: {"species", "hp", "max_hp", "ailment": [name, count, elapsed] | None,
            "ranks": {stat: n} (0 は省略), "volatiles": {name: count},
-           "ability", "item", "tera": bool, "types": [名前, ...], "ability_activated": bool,
+           "ability", "item", "tera": bool, "types": [名前, ...], "ability_activated": bool, "ability_count": int, "times_hit": int,
            "last_move": 名前 | None, "failed_or_immobile": bool, "moves": [[name, pp], ...]}
 ログ行: `idx|LogCode名|pokemon|payload` (payload は `json.dumps(asdict, ensure_ascii=False, sort_keys=True)`)。
 
@@ -52,6 +52,8 @@ def _mon_state(mon) -> dict[str, Any]:
         "tera": mon.is_terastallized,
         "types": list(mon.types),
         "ability_activated": mon.ability.activated_since_switch_in,
+        "ability_count": mon.ability.count,
+        "times_hit": mon.times_hit,
         "last_move": mon.last_move_name,
         "failed_or_immobile": mon.failed_or_immobile_last_turn,
         "moves": [[mv.base_name, mv.pp] for mv in mon.moves],

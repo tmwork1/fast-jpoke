@@ -279,7 +279,7 @@ pub fn みねうち_modify_damage(b: &mut Battle, c: &mut AttackCtx, v: i32) -> 
     let def = c.defender.unwrap();
     let hp = b.mon(def).hp as i32;
     if hp <= 1 {
-        b.mon_mut(def).mem_turn.hits_taken += 1;
+        b.mon_mut(def).count_hit();
         return HR::cont(0);
     }
     HR::cont(v.min(hp - 1))

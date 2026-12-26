@@ -100,6 +100,12 @@ pub struct Pokemon {
 }
 
 impl Pokemon {
+    /// jpoke `Pokemon.count_hit`: 攻撃技を 1 回受けたことを数える (`hits_taken` と `times_hit`)。
+    #[inline]
+    pub fn count_hit(&mut self) {
+        self.mem_turn.hits_taken = self.mem_turn.hits_taken.saturating_add(1);
+        self.mem_switch.times_hit = self.mem_switch.times_hit.saturating_add(1);
+    }
     /// `model/pokemon.py:59-138`。
     pub fn new(b: &PokemonBuild) -> Pokemon {
         let data = b.species.data();

@@ -7,6 +7,9 @@ use super::memory::SwitchMem;
 use super::{Battle, SwitchPolicy};
 use crate::event::registry::Registry;
 
+/// 攻撃を受けた回数は、ここから先は威力が変わらない (50 + 50 × 回数、上限 350)。
+const TIMES_HIT_MAX: u8 = 6;
+
 /// 128 bit のハッシュ。小さい値を詰めて 64 bit ずつ、独立な 2 本に混ぜる。
 struct KeyHasher {
     a: u64,
@@ -141,6 +144,7 @@ impl Hash for SwitchMem {
             pre_transform_gender,
             paradox_boost_stat,
             paradox_boost_source,
+            times_hit,
         } = self;
         (failed_or_immobile, acted, pp_consumed_moves).hash(h);
         (ability_override_type, volatile_override_type).hash(h);
@@ -149,6 +153,7 @@ impl Hash for SwitchMem {
         transform_weight.map(f64::to_bits).hash(h);
         (pre_transform_moves, pre_transform_gender).hash(h);
         (paradox_boost_stat, paradox_boost_source).hash(h);
+        times_hit.min(&TIMES_HIT_MAX).hash(h);
     }
 }
 
@@ -253,6 +258,7 @@ mod tests {
             |b: &mut crate::Battle| b.states[0].team[0].boosts[2] = 1,
             |b: &mut crate::Battle| b.states[0].total_fainted_count += 1,
             |b: &mut crate::Battle| b.states[0].team[0].ability.count += 1,
+            |b: &mut crate::Battle| b.states[0].team[0].mem_switch.times_hit += 1,
         ] {
             let mut c = b.clone();
             f(&mut c);
@@ -260,6 +266,6 @@ mod tests {
         }
         keys.sort();
         keys.dedup();
-        assert_eq!(keys.len(), 9);
+        assert_eq!(keys.len(), 10);
     }
 }

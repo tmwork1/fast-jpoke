@@ -536,7 +536,7 @@ impl Battle {
         };
         {
             let d = self.mon_mut(def);
-            d.mem_turn.hits_taken = d.mem_turn.hits_taken.saturating_add(1);
+            d.count_hit();
             d.mem_turn.last_damage_taken = (actual as u16, Some(cat));
         }
 

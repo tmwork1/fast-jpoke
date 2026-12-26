@@ -145,6 +145,18 @@ impl Battle {
         m.mem_switch.acted = name.is_some() || !succeeded;
     }
 
+    /// jpoke `Battle.set_ability_count(target, count)`: 特性が登場後に数えている値を設定する (盤面の再現用)。
+    /// そうだいしょう は最大 5。イベント・ログなし。場に出ていない個体の拒否は呼び出し側。
+    pub fn set_ability_count(&mut self, target: MonRef, count: u8) {
+        let a = &mut self.mon_mut(target).ability;
+        let top = if a.id == fj_data::Ability::SupremeOverlord {
+            5
+        } else {
+            u8::MAX
+        };
+        a.count = i16::from(count.min(top));
+    }
+
     /// `modify_stats(target, stats, source, reason)` (`core/status_manager.py:136-192`)。
     /// stats は dict の順を保つ。戻り値は実変化のみ (空 = 偽)。
     pub fn modify_stats(
@@ -241,6 +253,7 @@ impl Battle {
         let gender = t.gender;
         let raw: [u16; 6] = std::array::from_fn(|i| t.get_raw_stat(i));
         let boosts = t.boosts;
+        let times_hit = t.mem_switch.times_hit;
 
         let s = self.mon_mut(source);
         s.mem_switch.pre_transform_moves = Some(s.moves.clone());
@@ -254,6 +267,7 @@ impl Battle {
             s.set_raw_stat(idx, v);
         }
         s.boosts = boosts;
+        s.mem_switch.times_hit = times_hit;
 
         self.apply_volatile(source, Volatile::Transform, Default::default());
     }

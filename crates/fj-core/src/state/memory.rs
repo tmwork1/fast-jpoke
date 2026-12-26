@@ -40,6 +40,8 @@ pub struct SwitchMem {
     pub pre_transform_gender: Option<Gender>,
     pub paradox_boost_stat: Option<Stat>,
     pub paradox_boost_source: BoostSource,
+    /// jpoke `Pokemon.times_hit`: この登場で攻撃技を受けた回数 (ふんどのこぶし)。退場で 0。
+    pub times_hit: u8,
 }
 
 impl SwitchMem {
