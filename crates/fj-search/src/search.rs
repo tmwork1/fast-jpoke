@@ -26,7 +26,7 @@ use crate::eval::{blend, evaluate, py_min};
 use crate::future_value::{future_value_terms, FvCtx};
 use crate::matrix_game::node_value;
 use crate::policy::Belief;
-use crate::value_net::{self, SideX};
+use crate::value_net::{self, Version};
 
 /// 候補手ごとのスコア (挿入順 = my_commands 順。jpoke の dict と同順)。
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1124,14 +1124,18 @@ pub fn probe(b: &mut Battle, me: u8, cfg: &SearchConfig) -> Result<ProbeResult, 
     })
 }
 
+/// [`vf_samples`] の結果: 根と子の、陣営ごとの特徴量。
+pub type VfSamples = ([Vec<f32>; 2], Option<[Vec<f32>; 2]>);
+
 /// 学習データ用: 席 `me` の観測 (probe の根と同じ) の特徴量と、観測上で `cmds` (席順の手) を 1 手進めた子
-/// (探索の葉と同じ sim 設定) の特徴量。子は決着・不正な手なら None。`b` は変えない。
+/// (探索の葉と同じ sim 設定) の特徴量 (版 `version`)。子は決着・不正な手なら None。`b` は変えない。
 pub fn vf_samples(
     b: &Battle,
     me: u8,
     cfg: &SearchConfig,
     cmds: Option<[Command; 2]>,
-) -> Result<([SideX; 2], Option<[SideX; 2]>), SearchError> {
+    version: Version,
+) -> Result<VfSamples, SearchError> {
     catch_unwind(AssertUnwindSafe(|| {
         let mut b = b.clone();
         b.phase = Phase::Action;
@@ -1143,7 +1147,8 @@ pub fn vf_samples(
         }
         let mut obs = b.build_observation(me);
         let t = crate::future_value::RootTables::build(&obs, me, cfg.fv);
-        let feats = |b: &Battle| value_net::features(b, &t, &future_value_terms(b, &t).1);
+        let feats =
+            |b: &Battle| value_net::features_of(version, b, &t, &future_value_terms(b, &t).1);
         let root = feats(&obs);
         let Some(cmds) = cmds else {
             return (root, None);
@@ -1652,7 +1657,7 @@ mod tests {
     #[test]
     fn prune_is_exact_with_value_net() {
         let n = value_net::N_SIDE;
-        let mut s = format!("fjvf {} {n} 2.0 2 4 1", value_net::VERSION);
+        let mut s = format!("fjvf 1 {n} 2.0 2 4 1");
         s += &" 1.0".repeat(n);
         for i in 0..(2 * n * 4 + 4 + 4 + 1) {
             s += &format!(" {}", ((i * 7919 % 1009) as f32 - 504.0) / 1000.0);

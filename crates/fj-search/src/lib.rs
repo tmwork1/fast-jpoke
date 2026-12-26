@@ -12,6 +12,7 @@ pub mod playout;
 pub mod policy;
 pub mod search;
 pub mod sim_eval;
+pub mod value_ext;
 pub mod value_net;
 
 pub use config::{
