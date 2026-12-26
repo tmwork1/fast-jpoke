@@ -1,0 +1,103 @@
+{
+ "name": "setup_ability_count_supreme_overlord",
+ "note": "そうだいしょう: 2 匹分の補正で始まり、交代して出直すと延べ回数 1 で決め直す",
+ "seed": 7,
+ "teams": [
+  [
+   {
+    "name": "ドドゲザン",
+    "ability": "そうだいしょう",
+    "item": "",
+    "moves": [
+     "アイアンヘッド"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   },
+   {
+    "name": "カビゴン",
+    "ability": "あついしぼう",
+    "item": "",
+    "moves": [
+     "のしかかり"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ],
+  [
+   {
+    "name": "カビゴン",
+    "ability": "あついしぼう",
+    "item": "",
+    "moves": [
+     "てっぺき"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   },
+   {
+    "name": "ピカチュウ",
+    "ability": "せいでんき",
+    "item": "",
+    "moves": [
+     "でんこうせっか"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ]
+ ],
+ "commands": [
+  [
+   "MOVE_0",
+   "SWITCH_1",
+   "SWITCH_0",
+   "MOVE_0"
+  ],
+  [
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0"
+  ]
+ ],
+ "max_turns": 6,
+ "strict": false,
+ "options": {
+  "n_selected": 2
+ },
+ "setup": [
+  {
+   "ability_count": 2,
+   "fainted_count": 1
+  },
+  null
+ ]
+}

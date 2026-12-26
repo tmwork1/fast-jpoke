@@ -247,6 +247,41 @@ def test_set_type_override_is_silent_and_kept_by_copy_and_step(types):
     assert b.get_type_override(0, 0) == ["こおり"] and b.get_ability_activated(0, 0) == (types != ["こおり"])
 
 
+def _count_battle(ability):
+    me = {"name": "カビゴン", "ability": ability, "moves": ["のしかかり"]}
+    b = n.Battle([me, SNORLAX], [{**SNORLAX, "moves": ["てっぺき"]}] * 2, n_selected=2, open_sheet=True)
+    b.start(([0, 1], [0, 1]))
+    return b
+
+
+def test_set_ability_count_and_fainted_count():
+    b = _count_battle("そうだいしょう")
+    base, n_logs = b.calc_damages((0, 0), (1, 0), "のしかかり")[0], len(b.event_logs(None))
+    b.set_ability_count(0, 0, 2)
+    b.set_fainted_count(0, 1)
+    assert (b.get_ability_count(0, 0), b.get_fainted_count(0), len(b.event_logs(None))) == (2, 1, n_logs)
+    assert 1.15 < b.calc_damages((0, 0), (1, 0), "のしかかり")[0] / base < 1.25
+    b.step("SWITCH_1", "MOVE_0")
+    with pytest.raises(ValueError):
+        b.set_ability_count(0, 0, 1)
+    b.step("SWITCH_0", "MOVE_0")
+    assert b.get_ability_count(0, 0) == 1       # 登場し直すと、延べ回数から決め直す
+    b.set_ability_count(0, 0, 9)
+    assert b.get_ability_count(0, 0) == 5
+    for bad in (lambda: b.set_ability_count(0, 0, -1), lambda: b.set_fainted_count(0, -1)):
+        with pytest.raises(ValueError):
+            bad()
+
+
+def test_slow_start_count_ends_after_remaining_turn():
+    b = _count_battle("スロースタート")
+    slow = b.calc_damages((0, 0), (1, 0), "のしかかり")[0]
+    b.set_ability_count(0, 0, 4)
+    assert b.copy().calc_damages((0, 0), (1, 0), "のしかかり")[0] == slow
+    b.step("MOVE_0", "SWITCH_1")
+    assert b.get_ability_count(0, 0) == 5 and b.calc_damages((0, 0), (1, 1), "のしかかり")[0] > slow * 1.8
+
+
 def test_set_type_override_none_restores_original():
     b = _protean_battle()
     b.set_volatile(0, 0, "みずびたし")
