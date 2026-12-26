@@ -13,7 +13,7 @@ use fj_core::{Battle, BattleOption, Command, CommandType, Phase, SwitchPolicy};
 use crate::config::SearchConfig;
 use crate::future_value::{future_value_terms, FvCtx};
 use crate::search::{Abort, SearchCtl, SearchError, Searcher};
-use crate::value_net::{self, SideX};
+use crate::value_net::{self, Version};
 
 /// 本番の後処理と同じ量 (`MEGA_BONUS`, `SWITCH_OHKO_PENALTY`)。
 const MEGA: f64 = 0.15;
@@ -178,13 +178,13 @@ fn root_obs(b: &Battle, me: u8) -> Battle {
 #[derive(Clone, Debug)]
 pub struct LeafSample {
     pub ply: u8,
-    pub x: [SideX; 2],
+    pub x: [Vec<f32>; 2],
     pub raw: (Vec<u16>, Vec<f32>),
     pub win: f32,
 }
 
 /// 根 `b` の探索木から葉を `n` 個標本し (両者の手は一様。深さ 1 と 2 が半々)、それぞれ `k` 回最後まで続ける。
-/// 盤面は探索と同じ作り方 (平均ダメージ・必中扱い) で葉まで進め、続きは本物の乱数で打つ。決着した葉は除く。
+/// 特徴量は版 `version` のもの。盤面は探索と同じ作り方 (平均ダメージ・必中扱い) で葉まで進め、続きは本物の乱数で打つ。決着した葉は除く。
 pub fn leaf_samples(
     b: &Battle,
     me: u8,
@@ -192,6 +192,7 @@ pub fn leaf_samples(
     n: usize,
     k: u32,
     seed: u64,
+    version: Version,
 ) -> Result<Vec<LeafSample>, SearchError> {
     guard(|| {
         let obs = root_obs(b, me);
@@ -216,7 +217,8 @@ pub fn leaf_samples(
                     continue 'leaf;
                 }
             }
-            let x = value_net::features(&sim, &fv.tables, &future_value_terms(&sim, &fv.tables).1);
+            let phi = future_value_terms(&sim, &fv.tables).1;
+            let x = value_net::features_of(version, &sim, &fv.tables, &phi);
             let raw = value_net::raw_board(&sim, &fv.tables);
             real_dice(&mut sim, &obs.opt);
             let mut w = 0.0;
@@ -344,7 +346,7 @@ mod tests {
         let (_, o1, w) = rollout_matrix(&b, 0, &cfg, 4, Some(&opp[..1])).unwrap();
         assert_eq!(o1, opp[..1]);
         assert_eq!(w, [v[0], v[2], v[4]]);
-        let l = leaf_samples(&b, 0, &cfg, 4, 2, 1).unwrap();
+        let l = leaf_samples(&b, 0, &cfg, 4, 2, 1, Version::V1).unwrap();
         assert!(l
             .iter()
             .all(|s| s.raw.1.len() == 6 * value_net::RAW_MON + value_net::RAW_GLOBAL));

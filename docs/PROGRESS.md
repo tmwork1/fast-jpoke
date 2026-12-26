@@ -1144,7 +1144,7 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
   `SearchConfig(vf_w, vf_path)`、葉 = `(1-vf_w)*従来 + vf_w*logit/k`。既定 `vf_w=0` で無効 (従来どおり)。
 - `Battle.vf_samples` (学習データ用の特徴量)、`SearchConfig.vf_value` (検査用)。学習・評価の手順は bot `scripts/value_net/`。
 - bot 統合: `VF_W` / `VF_MODEL` (重みは bot `decision.VF_DIR/vf<番号>.txt`)。観測は `OBS_FULL_LINEUP`・`OBS_KEEP_STATS` = 1 が前提。
-- 特徴量の定義や順番を変えたら `VERSION` を上げる (古い重みは読み込みエラーになる)。
+- 特徴量の定義や順番を変えるときは新しい版を足す (「価値関数の特徴量の版」の節)。
 
 ## 盤面同期: 画面で確定した値をそのまま入れる (branch sync/set-boosts、2026-12-22)
 - jpoke `feature/bot-feedback-set-boosts` に追従: `Battle.set_boosts` (全能力を絶対値で設定、無い能力は 0)、
@@ -1243,3 +1243,16 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - `こだわり_restrict_commands`: 持ち物が無効 (マジックルーム・ぶきよう) の間は制限しない。
 - 持ち物なしのまま直接付与した固定は残り、制限も働く (観測盤面の持ち物の差し替えは `change_item` を通らない)。
 - 差分テスト: 固定シナリオ `choice_lock_*` 5 件。
+
+## 価値関数の特徴量の版 (branch feature/value-features-v3、2026-12-26)
+- 背景: 版 1 (86 個) は「何が付いているか」だけで残りターンを持たず、ほろびのうた・天候・トリックルームの残りや まもる の連続使用が変わっても
+  値が動かなかった。
+- `value_net::Version`: 版 2 (117 個) は、版 1 を先頭にそのまま残し、後ろに `value_ext::EXT_FEATURES` の 31 個を足す。重みファイルは先頭の
+  `<版> <特徴量数>` で見分ける。版 1 の重みでは足した分を計算しない (値・葉の時間とも以前と同じ。葉 1 回 約 2.5us、版 2 は 3.0us、天候・フィールドが
+  あるときだけダメージ表を計算し直すので 約 4.5us)。
+- 足したもの: ほろびの残り、まもる系が選べるか・次は失敗するか、アンコール・かなしばり・かいふくふうじ・じごくづき・バインドの残り、選べる技の割合と
+  封じで失っているダメージ、ねむり・こおり の経過、次のターン終了時の HP の増減、ねがいごと・みらいよち の予約、天候・フィールド・トリックルームの
+  残りと「それが有ることでの対面表の差 x 残り」・HP の増減。
+- 入れないもの: ちょうはつの残り (phi_taunt にある)、壁・おいかぜの残り (版 1 にある)、もうどく の段階 (a_tox にある。HP の増減には反映)、こんらんの残り
+  (実戦では見えない)。未対応: ウェザーボール・ソーラービーム・朝の日差し系の天候による変化、サイコフィールドの先制技の無効。
+- Python: `vf_samples` / `leaf_samples` の `version` (既定 1)、`value_feature_names(version)`。

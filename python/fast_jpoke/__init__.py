@@ -12,6 +12,7 @@ _NATIVE_NAMES = (
     "check_team", "PreparedTeam", "Battle",
     "SearchConfig", "ProbeResult", "BotParams", "BotPolicy",
     "SimOutcome", "sim_eval_many", "calc_lethal", "LethalHitResult", "solve_matrix_game",
+    "value_feature_names",
 )
 
 try:
@@ -33,6 +34,7 @@ try:
         check_team,
         sim_eval_many,
         solve_matrix_game,
+        value_feature_names,
     )
 except ImportError:  # 古いネイティブビルド (S5-PY 未マージ等): あるものだけ公開する
     for _name in _NATIVE_NAMES:

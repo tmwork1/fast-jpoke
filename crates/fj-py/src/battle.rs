@@ -811,14 +811,15 @@ impl PyBattle {
     }
     /// 学習価値関数 (fj_search::value_net) の学習データ用。席 `seat` の観測の特徴量 `(root, child)`。
     /// child は `cmds` (席順の Command 名) を探索と同じ設定で 1 手進めた盤面 (決着・不正な手・cmds なしは None)。
-    /// 各要素は `(自分側の特徴量, 相手側の特徴量)`。
+    /// 各要素は `(自分側の特徴量, 相手側の特徴量)`。`version` は特徴量の版 (`value_feature_names`)。
     #[allow(clippy::type_complexity)]
-    #[pyo3(signature = (seat, cfg, cmds = None))]
+    #[pyo3(signature = (seat, cfg, cmds = None, version = 1))]
     fn vf_samples(
         &self,
         seat: u8,
         cfg: &PySearchConfig,
         cmds: Option<(String, String)>,
+        version: u32,
     ) -> PyResult<((Vec<f32>, Vec<f32>), Option<(Vec<f32>, Vec<f32>)>)> {
         Self::check_seat(seat)?;
         self.require_started()?;
@@ -826,14 +827,17 @@ impl PyBattle {
             Some((a, b)) => Some([convert::command(&a)?, convert::command(&b)?]),
             None => None,
         };
-        let v = |x: [fj_search::value_net::SideX; 2]| (x[0].to_vec(), x[1].to_vec());
-        let (r, c) =
-            fj_search::vf_samples(&self.inner, seat, &cfg.inner, cmds).map_err(search_err)?;
+        let version = crate::search::feature_version(version)?;
+        let v = |[a, b]: [Vec<f32>; 2]| (a, b);
+        let (r, c) = fj_search::vf_samples(&self.inner, seat, &cfg.inner, cmds, version)
+            .map_err(search_err)?;
         Ok((v(r), c.map(v)))
     }
     /// 探索の葉の標本 `n` 個 (深さ 1 / 2 半々) と、そこから `k` 回最後まで続けた席 `seat` の勝率 (fj_search::playout)。
     /// `(深さ, 自分側の特徴量, 相手側の特徴量, 生の盤面の ID, 生の盤面の数値, 勝率)` の列。
+    /// `version` は `vf_samples` と同じ。
     #[allow(clippy::type_complexity)]
+    #[pyo3(signature = (seat, cfg, n, k, seed, version = 1))]
     fn leaf_samples(
         &self,
         py: Python<'_>,
@@ -842,17 +846,19 @@ impl PyBattle {
         n: usize,
         k: u32,
         seed: u64,
+        version: u32,
     ) -> PyResult<Vec<(u8, Vec<f32>, Vec<f32>, Vec<u16>, Vec<f32>, f32)>> {
         Self::check_seat(seat)?;
         self.require_started()?;
+        let version = crate::search::feature_version(version)?;
         let (b, c) = (&self.inner, &cfg.inner);
         let r = py
-            .detach(|| fj_search::playout::leaf_samples(b, seat, c, n, k.max(1), seed))
+            .detach(|| fj_search::playout::leaf_samples(b, seat, c, n, k.max(1), seed, version))
             .map_err(search_err)?;
         Ok(r.into_iter()
             .map(|s| {
-                let (i, v) = s.raw;
-                (s.ply, s.x[0].to_vec(), s.x[1].to_vec(), i, v, s.win)
+                let ((i, v), [a, b]) = (s.raw, s.x);
+                (s.ply, a, b, i, v, s.win)
             })
             .collect())
     }

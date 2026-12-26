@@ -20,6 +20,19 @@ fn bad(msg: impl Into<String>) -> PyErr {
     PyValueError::new_err(msg.into())
 }
 
+/// 価値関数の特徴量の版の番号 → `Version` (未知の版は ValueError)。
+pub fn feature_version(n: u32) -> PyResult<fj_search::value_net::Version> {
+    fj_search::value_net::Version::from_number(n)
+        .ok_or_else(|| bad(format!("特徴量の版 {n} は無い (1 か 2)")))
+}
+
+/// 価値関数の特徴量の名前 (陣営あたり。`Battle.vf_samples` の並び)。
+#[pyfunction]
+#[pyo3(signature = (version = 1))]
+fn value_feature_names(version: u32) -> PyResult<Vec<&'static str>> {
+    Ok(feature_version(version)?.names())
+}
+
 /// `{"FV_HORIZON": 3.0, ...}` (bot の TUNABLE 名) → `FvParams` (無いキーは既定、未知のキーは ValueError)。
 pub fn fv_params_from(m: Option<&Bound<'_, PyAny>>) -> PyResult<FvParams> {
     let mut p = FvParams::default();
@@ -207,18 +220,24 @@ impl PySearchConfig {
     fn vf_logit(&self, me: Vec<f32>, op: Vec<f32>, ids: Vec<u16>, num: Vec<f32>) -> PyResult<f32> {
         use fj_search::value_net::{RAW_GLOBAL, RAW_IDS, RAW_MON};
         let net = self.inner.vf.as_ref().ok_or_else(|| bad("vf_w = 0"))?;
-        let x = |v: Vec<f32>| v.try_into().map_err(|_| bad("特徴量の数が違う"));
+        let n = net.version().n_side();
+        if me.len() != n || op.len() != n {
+            return Err(bad("特徴量の数が違う"));
+        }
         if ids.len() != 6 * RAW_IDS || num.len() != 6 * RAW_MON + RAW_GLOBAL {
             return Err(bad("生の盤面の数が違う"));
         }
-        Ok(net.logit_raw(&x(me)?, &x(op)?, Some(&(ids, num))))
+        Ok(net.logit_raw(&me, &op, Some(&(ids, num))))
     }
 
     /// 学習した価値関数の値 (`Battle.vf_samples` の (自分, 相手) の特徴量から。検査用)。
     fn vf_value(&self, me: Vec<f32>, op: Vec<f32>) -> PyResult<f64> {
         let net = self.inner.vf.as_ref().ok_or_else(|| bad("vf_w = 0"))?;
-        let x = |v: Vec<f32>| v.try_into().map_err(|_| bad("特徴量の数が違う"));
-        Ok(net.value(&x(me)?, &x(op)?))
+        let n = net.version().n_side();
+        if me.len() != n || op.len() != n {
+            return Err(bad("特徴量の数が違う"));
+        }
+        Ok(net.value(&me, &op))
     }
 
     #[getter]
@@ -471,5 +490,6 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyBotParams>()?;
     m.add_class::<PyBotPolicy>()?;
     m.add_function(wrap_pyfunction!(solve_matrix_game, m)?)?;
+    m.add_function(wrap_pyfunction!(value_feature_names, m)?)?;
     Ok(())
 }
