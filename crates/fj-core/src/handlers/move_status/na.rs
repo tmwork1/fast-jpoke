@@ -276,25 +276,18 @@ pub fn ねをはる_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyV
 /// `のみこむ_apply` (`:2274`): たくわえ回数に応じて回復 → ランクを戻す → たくわえる 解除。
 pub fn のみこむ_apply(b: &mut Battle, c: &mut AttackCtx, v: PyVal) -> HR<PyVal> {
     let mon = c.attacker;
-    let count = b
+    let st = b
         .mon(mon)
         .get_volatile(Volatile::Stockpile)
-        .expect("のみこむ: たくわえる が無い (jpoke KeyError)")
-        .count
-        .unwrap_or(0);
+        .expect("のみこむ: たくわえる が無い (jpoke KeyError)");
+    let (count, revert) = (st.count.unwrap_or(0), st.stockpile_revert());
     let r = match count.min(3) {
         2 => 0.5,
         3 => 1.0,
         _ => 0.25,
     };
     b.modify_hp(mon, HpDelta::Ratio(r), None, HpReason::None);
-    let n = -(count as i8);
-    b.modify_stats(
-        mon,
-        &[(Stat::Def, n), (Stat::Spd, n)],
-        Some(mon),
-        StatReason::None,
-    );
+    b.modify_stats(mon, &revert, Some(mon), StatReason::None);
     b.remove_volatile(mon, Volatile::Stockpile, ReasonStr::Empty);
     HR::cont(v)
 }

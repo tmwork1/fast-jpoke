@@ -35,6 +35,13 @@ pub fn たくわえる_apply(b: &mut Battle, c: &mut AttackCtx, _v: PyVal) -> HR
             .unwrap();
         v.count = Some(v.count.unwrap_or(0) + 1);
     }
+    // 上限等で変わらなかった分は、はきだす・のみこむ で戻さない
+    let missed = |s: Stat| u8::from(!result.iter().any(|&(x, _)| x == s));
+    let (d, s) = (missed(Stat::Def), missed(Stat::Spd));
+    if let Some(v) = b.mon_mut(mon).get_volatile_mut(Volatile::Stockpile) {
+        v.missed_boosts[0] += d;
+        v.missed_boosts[1] += s;
+    }
     HR::cont(PyVal::Stats(result))
 }
 

@@ -649,12 +649,12 @@ pub fn はきだす_reset_stockpile(b: &mut Battle, c: &mut LethalCtx, d: Dist) 
     let Some(v) = b.mon(mon).get_volatile(Volatile::Stockpile) else {
         return d;
     };
-    let count = v.count.unwrap_or(0) as i32;
-    if count == 0 {
+    if v.count.unwrap_or(0) == 0 {
         return d;
     }
-    boost(b, mon, Stat::Def, -count);
-    boost(b, mon, Stat::Spd, -count);
+    for (stat, n) in v.stockpile_revert() {
+        boost(b, mon, stat, n as i32);
+    }
     pop_volatile(b, mon, Volatile::Stockpile);
     d
 }

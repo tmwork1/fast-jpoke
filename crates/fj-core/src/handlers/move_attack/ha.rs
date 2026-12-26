@@ -421,17 +421,11 @@ pub fn はきだす_apply_after(b: &mut Battle, c: &mut AttackCtx, v: ()) -> HR<
     let Some(st) = b.mon(mon).get_volatile(Volatile::Stockpile) else {
         return HR::cont(v);
     };
-    let count = st.count.unwrap_or(0);
-    if count == 0 {
+    if st.count.unwrap_or(0) == 0 {
         return HR::cont(v);
     }
-    let n = -(count as i8);
-    b.modify_stats(
-        mon,
-        &[(Stat::Def, n), (Stat::Spd, n)],
-        Some(mon),
-        StatReason::None,
-    );
+    let revert = st.stockpile_revert();
+    b.modify_stats(mon, &revert, Some(mon), StatReason::None);
     b.remove_volatile(mon, Volatile::Stockpile, ReasonStr::Empty);
     HR::cont(v)
 }

@@ -6,7 +6,7 @@
 
 use fj_data::{Ability, Ailment, DisableReason, Item, Move, MoveCategory, Type, Volatile};
 
-use super::enums::AbilityStateKind;
+use super::enums::{AbilityStateKind, Stat};
 use super::refs::MonRef;
 
 /// 無効化理由の集合 (bit = `DisableReason as u16`)。
@@ -242,9 +242,20 @@ pub struct VolatileState {
     pub hp: u16,
     /// 既定 1/8。
     pub bind_damage_ratio: f64,
+    /// jpoke `missed_boosts`: たくわえる を使ったのにランクが変わらなかった回数 (ぼうぎょ, とくぼう)。
+    pub missed_boosts: [u8; 2],
 }
 
 impl VolatileState {
+    /// jpoke `Volatile.stockpile_revert`: たくわえる が解けるときに戻す (ぼうぎょ, とくぼう) の変化量。
+    pub fn stockpile_revert(&self) -> [(Stat, i8); 2] {
+        let n = self.count.unwrap_or(0);
+        let r = |missed: u8| -((n - i16::from(missed)).max(0) as i8);
+        [
+            (Stat::Def, r(self.missed_boosts[0])),
+            (Stat::Spd, r(self.missed_boosts[1])),
+        ]
+    }
     /// `Volatile(name, count, move_name, hp, bind_damage_ratio)` (`model/volatile.py:30`)。
     pub fn new(id: Volatile, init: &VolatileInit) -> Self {
         VolatileState {
@@ -255,6 +266,7 @@ impl VolatileState {
             move_name: init.move_name,
             hp: init.hp,
             bind_damage_ratio: init.bind_damage_ratio,
+            missed_boosts: [0; 2],
         }
     }
     /// `count = max(0, count-1)` (`model/volatile.py:49`)。
