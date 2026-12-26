@@ -320,6 +320,12 @@ def random_scenario_state(seed: int, max_turns: int = 12) -> dict[str, Any]:
         if vols:
             s["volatiles"] = vols
         setup.append(s or None)
+    # 特性のカウントとひんしの回数 (乱数を分けて、上の抽選の列は変えない)
+    extra = random.Random(seed ^ 0xC0417)
+    for k, team in enumerate(teams):
+        if extra.random() < 0.5:
+            team[extra.randrange(2)]["ability"] = extra.choice(["スロースタート", "そうだいしょう"])
+            setup[k] = {**(setup[k] or {}), "ability_count": extra.randint(0, 6), "fainted_count": extra.randint(0, 6)}
     return {
         "name": f"fuzzs-{seed}",
         "seed": rng.getrandbits(32),

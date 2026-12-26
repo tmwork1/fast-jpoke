@@ -1,0 +1,104 @@
+{
+ "name": "setup_ability_count_slow_start",
+ "note": "スロースタート: 3 回過ぎた所から始まり、2 ターン後に切れる。交代で数え直す",
+ "seed": 7,
+ "teams": [
+  [
+   {
+    "name": "レジギガス",
+    "ability": "スロースタート",
+    "item": "",
+    "moves": [
+     "のしかかり"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   },
+   {
+    "name": "カビゴン",
+    "ability": "あついしぼう",
+    "item": "",
+    "moves": [
+     "のしかかり"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ],
+  [
+   {
+    "name": "カビゴン",
+    "ability": "あついしぼう",
+    "item": "",
+    "moves": [
+     "てっぺき"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   },
+   {
+    "name": "ピカチュウ",
+    "ability": "せいでんき",
+    "item": "",
+    "moves": [
+     "でんこうせっか"
+    ],
+    "evs": [
+     32,
+     0,
+     32,
+     0,
+     32,
+     0
+    ]
+   }
+  ]
+ ],
+ "commands": [
+  [
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "SWITCH_1",
+   "SWITCH_0",
+   "MOVE_0"
+  ],
+  [
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0"
+  ]
+ ],
+ "max_turns": 6,
+ "strict": false,
+ "options": {
+  "n_selected": 2
+ },
+ "setup": [
+  {
+   "ability_count": 3
+  },
+  null
+ ]
+}

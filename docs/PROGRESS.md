@@ -1260,3 +1260,8 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 ## ほろびのうたのカウント (branch fix/perish-count、2026-12-26)
 - jpoke の同名ブランチに追従。`ほろびのうた_apply` / `ほろびのボディ_apply_perish_song_on_contact` の付与を count=3 → 4 (使ったターンの終了時に残り3、4回目のターン終了でひんし)。外から入れる count の意味は不変。
 - 差分テスト: 固定シナリオ `perish_song` / `perish_body`。
+
+## 特性のカウントとひんしの延べ回数の設定 (branch feature/ability-count、2026-12-26)
+- jpoke `feature/bot-feedback-ability-count` に追従: `Battle.set_ability_count` / `get_ability_count` / `set_fainted_count` / `get_fainted_count`
+  (スロースタート の経過、そうだいしょう の補正率、これから登場する そうだいしょう)。観測でも未公開の特性のカウントを引き継ぐ。
+- 差分テスト: 正規化した状態に `ability_count` を追加。固定シナリオ `setup_ability_count_*` と、途中盤面のファジングに 2 特性を追加。

@@ -103,6 +103,10 @@ def apply_setup(battle: Battle, scenario: dict[str, Any]) -> None:
             battle.set_type_override(mon, s["types"])
         if "ability_activated" in s:
             battle.set_ability_activated(mon, s["ability_activated"])
+        if "fainted_count" in s:
+            battle.set_fainted_count(battle.players[seat], s["fainted_count"])
+        if "ability_count" in s:
+            battle.set_ability_count(mon, s["ability_count"])
 
 
 def run_jpoke(scenario: dict[str, Any], strict: bool | None = None,
