@@ -1,0 +1,52 @@
+{
+ "name": "perish_song",
+ "note": "ほろびのうた: 4回目のターン終了でひんしになる",
+ "seed": 5,
+ "teams": [
+  [
+   {
+    "name": "ラプラス",
+    "moves": [
+     "ほろびのうた",
+     "なきごえ"
+    ]
+   },
+   {
+    "name": "カビゴン",
+    "moves": [
+     "なきごえ"
+    ]
+   }
+  ],
+  [
+   {
+    "name": "ヤドラン",
+    "moves": [
+     "なきごえ"
+    ]
+   },
+   {
+    "name": "コイキング",
+    "moves": [
+     "なきごえ"
+    ]
+   }
+  ]
+ ],
+ "commands": [
+  [
+   "MOVE_0",
+   "MOVE_1",
+   "MOVE_1",
+   "MOVE_1"
+  ],
+  [
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0",
+   "MOVE_0"
+  ]
+ ],
+ "max_turns": 6,
+ "strict": false
+}

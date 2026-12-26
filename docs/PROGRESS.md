@@ -1256,3 +1256,7 @@ bot `future_value.py` / `decision._ProbePlayer` (ffaa10f) の Φ を fast-jpoke 
 - 入れないもの: ちょうはつの残り (phi_taunt にある)、壁・おいかぜの残り (版 1 にある)、もうどく の段階 (a_tox にある。HP の増減には反映)、こんらんの残り
   (実戦では見えない)。未対応: ウェザーボール・ソーラービーム・朝の日差し系の天候による変化、サイコフィールドの先制技の無効。
 - Python: `vf_samples` / `leaf_samples` の `version` (既定 1)、`value_feature_names(version)`。
+
+## ほろびのうたのカウント (branch fix/perish-count、2026-12-26)
+- jpoke の同名ブランチに追従。`ほろびのうた_apply` / `ほろびのボディ_apply_perish_song_on_contact` の付与を count=3 → 4 (使ったターンの終了時に残り3、4回目のターン終了でひんし)。外から入れる count の意味は不変。
+- 差分テスト: 固定シナリオ `perish_song` / `perish_body`。

@@ -23,7 +23,8 @@ pub const N_EXT: usize = EXT_FEATURES.len();
 
 /// 足す特徴量の名前 (並び = 版 1 の後ろの添字)。a_ は場の個体 (居なければ 0)、`*_turns` は残りターン。
 pub const EXT_FEATURES: [&str; 31] = [
-    // ほろびのうた: 倒れるまでのターン終了の回数 (1 / 2 / 3 以上)
+    // ほろびのうた: 倒れるまでのターン終了の回数 (1 / 2 / 3 以上。付与直後の 4 は 3 以上に入る。
+    // 使ったターンの終了で 3 になるので、ターンの境目では 3・2・1)
     "a_perish1",
     "a_perish2",
     "a_perish3",
@@ -737,6 +738,30 @@ mod tests {
         ] {
             changes(&with(v, 3, slam), &with(v, 2, slam), 0, &[name]);
         }
+    }
+
+    /// ほろびのうた を使ってから倒れるまで、残りの 3 個の印が順に立つこと。
+    #[test]
+    fn perish_song_counts_down_to_the_faint() {
+        let mut b = battle(
+            &[M("カビゴン", "", "", &["ほろびのうた", "はねる"])],
+            &[M("ハッサム", "", "", &["はねる"])],
+        );
+        let names = ["a_perish1", "a_perish2", "a_perish3"];
+        let mut seen = vec![];
+        for t in 0..4 {
+            let cmd = Command::Move(u8::from(t > 0));
+            b.try_step([cmd, Command::Move(0)]).unwrap();
+            let x = feats(&b, 0);
+            seen.push(names.map(|n| at(&x, 1, n)));
+        }
+        let on = |q: usize| std::array::from_fn(|i| if i == q { 1.0 } else { 0.0 });
+        assert_eq!(seen, [on(2), on(1), on(0), [0.0; 3]]);
+        assert_eq!(b.states[1].team[0].hp, 0);
+        // 付与直後の 4 も「3 以上」
+        let mut b = plain();
+        vol(&mut b, 0, Volatile::PerishSong, 4, None);
+        assert_eq!(at(&feats(&b, 0), 0, "a_perish3"), 1.0);
     }
 
     #[test]

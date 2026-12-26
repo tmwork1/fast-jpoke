@@ -415,7 +415,8 @@ pub fn ほたるび_boost_attacker_spa(b: &mut Battle, c: &mut AttackCtx, v: PyV
     modify_attacker_stats(b, c, v, &[(Stat::Spa, 3)], 1.0)
 }
 
-/// `ほろびのうた_apply` (`:2767`): 場の全員に count=3 (使用者以外は おうごんのからだ/ぼうおん で防ぐ)。
+/// `ほろびのうた_apply` (`:2767`): 場の全員に count=4 (使用者以外は おうごんのからだ/ぼうおん で防ぐ)。
+/// 使ったターンの終了時に残り3となり、4回目のターン終了でひんしになる。
 pub fn ほろびのうた_apply(b: &mut Battle, c: &mut AttackCtx, _v: PyVal) -> HR<PyVal> {
     let mut triggered = false;
     for mon in b.actives() {
@@ -423,7 +424,7 @@ pub fn ほろびのうた_apply(b: &mut Battle, c: &mut AttackCtx, _v: PyVal) ->
             continue;
         }
         let init = VolatileInit {
-            count: Some(3),
+            count: Some(4),
             source: Some(c.attacker),
             ..Default::default()
         };
@@ -590,7 +591,7 @@ mod tests {
         let me = c.attacker;
         assert_eq!(
             b.mon(me).get_volatile(Volatile::PerishSong).unwrap().count,
-            Some(3)
+            Some(4)
         );
         assert!(!b.mon(foe_of(&b, 0)).has_volatile(Volatile::PerishSong));
     }
