@@ -97,20 +97,25 @@ pub struct SearchCtl {
     /// 1 つ浅い深さの利得行列 (根の枝刈り `cfg.root_adj` の順番決めにだけ使う)。
     pub hint: Option<RootMatrix>,
     /// 覚えた値 (`ordered`) を使い回してよい範囲の番号。1 回の反復深化とその入れ子探索で共通。
-    pub(crate) run: u64,
+    /// 値は席・設定・Φ の表で変わるので、`SearchCtl` はそれらが同じ探索にだけ使う。
+    pub(crate) run: RunId,
 }
 
-/// 新しい `SearchCtl::run`。
-fn next_run() -> u64 {
-    static RUN: AtomicU64 = AtomicU64::new(1);
-    RUN.fetch_add(1, Ordering::Relaxed)
+/// 探索の番号 (`SearchCtl::run`)。`default()` は毎回新しい番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RunId(u64);
+
+impl Default for RunId {
+    fn default() -> RunId {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        RunId(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
 }
 
 impl SearchCtl {
     pub fn new(deadline: Option<Instant>) -> SearchCtl {
         SearchCtl {
             deadline,
-            run: next_run(),
             ..SearchCtl::default()
         }
     }
@@ -289,7 +294,7 @@ struct NestedCtx {
     cfg: SearchConfig,
     deadline: Option<Instant>,
     fv: Option<Arc<FvCtx>>,
-    run: u64,
+    run: RunId,
 }
 
 impl NestedCtx {
@@ -1102,7 +1107,7 @@ pub fn iterative_deepening(
         collect_matrix: true,
         ..cfg.clone()
     });
-    let run = next_run();
+    let run = RunId::default();
     ordered::reset();
     for depth in 1..=cfg.max_depth {
         if depth > 1 {
@@ -1554,6 +1559,41 @@ mod tests {
                     };
                     assert_eq!(base, run(&c), "seed={seed} {prune} {threads:?}");
                 }
+            }
+        }
+    }
+
+    /// 共通乱数の並べ替え探索 (`ordered`): 自分にターン途中の交代がある局面で、根の手の値と入れ子探索の選ぶ手が、
+    /// 枝刈りなしとビット一致。読む数は減る。
+    #[test]
+    fn ordered_search_is_exact() {
+        for (seed, depth) in [(1, 2), (3, 3)] {
+            let mut b = battle3(seed);
+            if depth == 3 {
+                // 手を減らし、すぐ倒れる HP にして小さくする
+                for m in b.states.iter_mut().flat_map(|s| s.team.iter_mut()) {
+                    m.moves.truncate(1);
+                    m.hp = m.hp / 3 + 1;
+                }
+                prep(&mut b);
+            }
+            for me in 0..2 {
+                let run = |prune| {
+                    let c = SearchConfig {
+                        max_depth: depth,
+                        common_rng: true,
+                        fv_w: 0.5,
+                        prune,
+                        ..SearchConfig::default()
+                    };
+                    let mut o = b.clone();
+                    let r = iterative_deepening(&mut o, me, &c).unwrap();
+                    (bits(&r.scores), r.fv_delta, o.reseed_count, r.nodes)
+                };
+                let (full, fast) = (run(false), run(true));
+                assert_eq!(full.0, fast.0, "seed={seed} me={me}");
+                assert_eq!((full.1, full.2), (fast.1, fast.2));
+                assert!(fast.3 < full.3, "{} {}", fast.3, full.3);
             }
         }
     }

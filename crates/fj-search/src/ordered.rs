@@ -14,7 +14,7 @@ use arrayvec::ArrayVec;
 use fj_core::{Battle, CmdList, Command, CommandType, Phase};
 
 use crate::eval::py_min;
-use crate::search::{Abort, Searcher};
+use crate::search::{Abort, RunId, Searcher};
 
 /// 鍵 (`common_key`) は既に混ざっているので、下位の語をそのまま使う。
 #[derive(Default)]
@@ -77,7 +77,7 @@ const N_CMD: usize = 24;
 
 /// 1 回の探索 (`SearchCtl::run`) の間、スレッドごとに覚えておくもの。
 struct Memo {
-    run: u64,
+    run: RunId,
     nodes: KeyMap<Node>,
     /// ターン途中の交代で選んだ手。
     choice: KeyMap<Command>,
@@ -98,7 +98,7 @@ pub(crate) fn reset() {
     FORCE.set(None);
 }
 
-fn memo<R>(run: u64, f: impl FnOnce(&mut Memo) -> R) -> R {
+fn memo<R>(run: RunId, f: impl FnOnce(&mut Memo) -> R) -> R {
     MEMO.with_borrow_mut(|m| {
         let m = m.get_or_insert_with(|| Memo {
             run,
@@ -168,11 +168,11 @@ pub(crate) fn forced_choice(options: &[Command]) -> Option<Command> {
 }
 
 /// 入れ子探索の結果を使い回す。`key` は問い合わせた盤面。
-pub(crate) fn known_choice(run: u64, key: u128) -> Option<Command> {
+pub(crate) fn known_choice(run: RunId, key: u128) -> Option<Command> {
     memo(run, |m| m.choice.get(&key).copied())
 }
 
-pub(crate) fn record_choice(run: u64, key: u128, c: Command) {
+pub(crate) fn record_choice(run: RunId, key: u128, c: Command) {
     memo(run, |m| m.choice.insert(key, c));
 }
 
